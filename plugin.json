@@ -1,0 +1,17 @@
+{
+  "name": "agent-wholly-reach",
+  "displayName": "Agent Wholly Reach",
+  "version": "3.1.0",
+  "description": "全源只读取证 CLI 与路由器：覆盖 30+ 社媒 47 条归一化路由（含四层突破：匿名→官方API→本人授权会话→客户端桥）+ 全球一手源（GDELT/arXiv/PubMed/OpenAlex/SEC/WorldBank/GitHub/多语种维基/Sitemap/长文档表格）+ 评论定量分析 + Markdown/CSV/JSONL 导出。",
+  "author": {
+    "name": "Agent Wholly Reach contributors"
+  },
+  "suggestedPrompts": [
+    "直接抓这条微博/知乎/B站/小红书/YouTube/Reddit 链接的评论，导出 Markdown 和 JSONL",
+    "一键对这条帖子的评论做定量分析，输出爆发时间线、主题聚类与简报",
+    "用一手源（SEC 财报 / arXiv 引文 / GDELT 全球新闻 / GitHub 源码）深挖这个主题",
+    "检查哪些平台边界现在可以通过官方 API 或本人授权路线突破"
+  ],
+  "homepage": "https://github.com/hghasegawa718-pixel/agent-wholly-reach",
+  "repository": "https://github.com/hghasegawa718-pixel/agent-wholly-reach"
+}

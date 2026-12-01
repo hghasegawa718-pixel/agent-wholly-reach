@@ -1,0 +1,61 @@
+{
+  "schema": "reddit-old-json-html-shell-boundary-v1",
+  "generated_at": "2026-11-20T22:20:41.978707+00:00",
+  "conditions": {
+    "authentication": "anonymous",
+    "proxy": "http://127.0.0.1:7890",
+    "tls_impersonation": "chrome via curl_cffi",
+    "captcha_bypass": false,
+    "identity_rotation": false,
+    "cookies_read": false
+  },
+  "initial_probe": {
+    "status_by_target": [
+      {
+        "name": "www_json",
+        "status": 403,
+        "bytes": 189908
+      },
+      {
+        "name": "old_json",
+        "status": 200,
+        "bytes": 339894
+      },
+      {
+        "name": "api_json",
+        "status": 403,
+        "bytes": 189908
+      },
+      {
+        "name": "shreddit",
+        "status": 403,
+        "bytes": 189908
+      },
+      {
+        "name": "compact",
+        "status": 200,
+        "bytes": 8426
+      }
+    ]
+  },
+  "repeat": [
+    {
+      "file": "old-json-exact-0-200-cab0e9270589.body",
+      "sha256": "cab0e92705892959731275d794ed8d3659844c24f13358514ce56a23ee4b3a18",
+      "bytes": 339884
+    },
+    {
+      "file": "old-json-exact-1-200-af1336c2944c.body",
+      "sha256": "af1336c2944c0563f0d52efdc0d1dbde54209b899df2417c95115948c4d46019",
+      "bytes": 340032
+    },
+    {
+      "file": "old-json-exact-2-200-b03e2c9c7617.body",
+      "sha256": "b03e2c9c76172bd0a5e5c6fd9f3e89d6d8620467269438499379eb6049573e48",
+      "bytes": 339683
+    }
+  ],
+  "finding": "HTTP 200 from old.reddit.com .json routes is an HTML login/register shell (MagicLinkRegisterStep, lor2), not a Reddit Listing JSON. The same curl_cffi fingerprint that returns 200 does not expose comments. www.reddit.com and api.reddit.com .json and shreddit partial remain HTTP 403.",
+  "conclusion": "No new anonymous real-time Reddit tree from this route.; complete=False",
+  "complete": false
+}

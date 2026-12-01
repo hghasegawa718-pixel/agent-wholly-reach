@@ -1,0 +1,38 @@
+{
+  "schema": "anonymous-boundary-index-v1",
+  "version": "1.6.158",
+  "generated_at": "2026-11-20T23:11:12.388637+00:00",
+  "files": [
+    {
+      "name": "bilibili-dynamic-legacy-pn-probe.json",
+      "sha256": "3db64899417d3e6418fa64caf1a5cff42488dd4884ed97d5e254abf7928ced95",
+      "bytes": 3254
+    },
+    {
+      "name": "dianping-review-window-boundary.json",
+      "sha256": "dbc9bdf0b135efaaacf26872775d4c96e4af62fbaf3dfe196e7baf1f21bb136d",
+      "bytes": 962
+    },
+    {
+      "name": "douyin-reply-legacy-probe.json",
+      "sha256": "52f60412f2afc80929424efeda041784f929b85e62b2188c91264c813997bf34",
+      "bytes": 956
+    },
+    {
+      "name": "instagram-child-reply-script-scan.json",
+      "sha256": "63170d7eb3a58151e9d17f36ebd03cd457448aa7c76df3bf3de44deacac261f0",
+      "bytes": 1744
+    },
+    {
+      "name": "instagram-igwatcher-replies-result.json",
+      "sha256": "e5e09f7921d62310d5d7ab6827293e6bab703a2847f27d3190e7bdf099fea66a",
+      "bytes": 88023
+    },
+    {
+      "name": "xhs-guest-direct-boundary.json",
+      "sha256": "4973aa1829537f9e25b1b80bca5765759b71b7dd653f9e8b0b9e0cac02839571",
+      "bytes": 1100
+    }
+  ],
+  "complete": false
+}

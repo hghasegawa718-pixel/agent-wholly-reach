@@ -1,0 +1,3 @@
+# 0.3.454 research_platform_search proxy fix
+
+Q2 exposed `UnboundLocalError: cannot access local variable 'build_opener'` in the agent-wholly-reach copy of `research_platform_search.py`. The deep-research-loop copy already had a top-level `from urllib.request import ProxyHandler, Request, build_opener, urlopen`, base-platform domain routing and direct dispatch for legacy platforms. The file is now byte-identical in both skills (SHA-256 `3d7574e8c76140422673be894afeb46825ef83331903a99d513a8812b3ae90d7`). No credentials, cookies, browser profiles or proxy identity are stored. This is a transport-adapter fix; it does not claim that a platform has relevant content.

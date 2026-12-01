@@ -1,0 +1,41 @@
+{
+  "schema": "anonymous-window-boundary-v1",
+  "generated_at": "2026-11-20T22:22:37.202942+00:00",
+  "target": {
+    "dynamic_id": "1256741885056122905",
+    "oid": "411665573",
+    "hint": 2125
+  },
+  "conditions": {
+    "authentication": "anonymous",
+    "proxy": "http://127.0.0.1:7890",
+    "cookies_or_tokens_read": false,
+    "captcha_bypass": false,
+    "identity_rotation": false
+  },
+  "configuration": {
+    "root_modes": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "page_sizes": [
+      49
+    ],
+    "max_root_pages": 90
+  },
+  "result": {
+    "unique_nodes": 1783,
+    "child_nodes_added": 1,
+    "parent_edges": 1,
+    "complete": false
+  },
+  "evidence": {
+    "file": "work\\social-v130\\evidence-1165\\bilibili-dynamic-four-modes\\bilibili-dynamic-reply-tree-result.json",
+    "sha256": "258157a9c3b4b164de65dcfb415a6d2cf1e5080387c9a2a8639981e4872ea456",
+    "receipts": 194
+  },
+  "finding": "Four root sorts with page size 49 still converge on 1783 unique nodes. Mode 1 returned 0 rows in two pages, mode 3 stopped after 48 successful pages with HTTPError on page 48; modes 0 and 2 each read 1782 roots. The 1783/2125 gap remains an anonymous window boundary, not a sorting-selection error.",
+  "complete": false
+}

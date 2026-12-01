@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Static AST & manifest check
+        shell: bash
+        run: |
+          python - <<'PY'
+          import ast, json
+          from pathlib import Path
+          for jf in ("plugin.json", "release-manifest.json", "runtime-manifest.json"):
+              json.loads(Path(jf).read_bytes().decode("utf-8"))
+          for sub in ("agent_wholly_reach", "scripts", "tests"):
+              for pyf in Path(sub).rglob("*.py"):
+                  ast.parse(pyf.read_text(encoding="utf-8"), filename=str(pyf))
+          print("AST and JSON manifests verified OK")
+          PY
+
+      - name: CLI smoke checks
+        env:
+          AWR_NETWORK: "0"
+          AWR_NO_CACHE: "1"
+        run: |
+          python awr.py version
+          python awr.py contract
+          python awr.py resolve "https://www.zhihu.com/question/123"
+          python awr.py route --platform weibo --need comments
+
+      - name: Offline contract & routing unit tests
+        env:
+          AWR_NETWORK: "0"
+          AWR_NO_CACHE: "1"
+        run: |
+          python -m pytest -q tests/test_agent_schema.py tests/test_v31_practical_upgrades.py tests/test_script_roots.py tests/test_auth_proxy_read.py

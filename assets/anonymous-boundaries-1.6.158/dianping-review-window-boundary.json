@@ -1,0 +1,25 @@
+{
+  "schema": "dianping-review-window-boundary-v1",
+  "generated_at": "2026-11-20T23:11:12.386017+00:00",
+  "conditions": {
+    "authentication": "anonymous browser bridge visit",
+    "proxy": "fixed anonymous proxy only",
+    "no_login": true,
+    "no_cookie_import": true,
+    "no_captcha_solve": true
+  },
+  "target": "public Dianping shop review-list page",
+  "shell_file": {
+    "name": "dianping-shop-shell.html",
+    "sha256": "a574a50aa5fde90f9f5bf6d9e0e63df7fc7b7644ecf6abb10167efbe69c81060",
+    "bytes": 11120
+  },
+  "observation": {
+    "review_list_xhr": "outsidesiftedreviewlist.bin",
+    "rendered_review_text": "暂无评价",
+    "review_card_css_count": 0,
+    "interpretation": "The public page calls its own review-list XHR, but the anonymous rendered window exposes zero review bodies on this shop; this is not proof that the shop has no reviews."
+  },
+  "raw_browser_capture_packaged": false,
+  "complete": false
+}

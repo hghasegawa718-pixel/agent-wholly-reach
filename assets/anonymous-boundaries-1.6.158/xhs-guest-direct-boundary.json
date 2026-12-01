@@ -1,0 +1,29 @@
+{
+  "schema": "xhs-guest-direct-boundary-v1",
+  "generated_at": "2026-11-20T22:42:16.356576+00:00",
+  "conditions": {
+    "authentication": "anonymous guest initialization in memory",
+    "proxy": "http://127.0.0.1:7890",
+    "no_user_cookie_import": true,
+    "no_browser_profile_read": true,
+    "no_captcha_bypass": true,
+    "no_identity_rotation": true
+  },
+  "driver": {
+    "file": "xhs-guest-direct.mjs",
+    "sha256": "a1bcf653e135a8fce1be8c4a1aef2967e4034151ee575ca255819567e709b1f1"
+  },
+  "upstream": {
+    "commit": "cd69576e9b5609654bbbeefdae738e0e1f13eff8",
+    "handler": "dist/platforms/xhs/web/commands.js commentList"
+  },
+  "observation": {
+    "ok": false,
+    "error_code": "RISK_CONTROL",
+    "kind": "captcha",
+    "status": 461,
+    "message": "小红书要求人机验证（HTTP 461）"
+  },
+  "finding": "Calling the OpenMediaCrawl guest path in memory bypasses the CLI AUTH_REQUIRED gate but still reaches XHS captcha before any comment response. This is an interface-level boundary, not a packageable anonymous route.",
+  "complete": false
+}

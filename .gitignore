@@ -1,0 +1,40 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+
+# Local caches, runtime outputs & historical live receipts
+assets/cache/
+assets/live-receipts-*/
+*.bak
+*.bak-*
+
+# Local operator credentials & vaults (never commit!)
+.env
+.env.*
+auth.json
+proxies.json
+unrestricted.json
+credentials-plaintext.*
+
+# Unpacked GitHub Releases runtime binaries (managed by setup_runtime.py)
+/vendor/scrapling-runtime/
+/vendor/curl_cffi/
+/vendor/curl_cffi.libs/
+/assets/agent-reach/browser/
+/assets/agent-reach/runtime-tools/
+/assets/agent-reach/wheels/*.whl
+!/assets/agent-reach/wheels/agent_reach-1.6.1-py3-none-any.whl
+/assets/runtime-tools/yt-dlp.exe
+/assets/runtime-tools/ocr/tesseract/
+/assets/runtime-tools/asr/ggml-base.bin
+/assets/runtime-tools/asr/ggml-tiny.bin
+/assets/runtime-tools/asr/whisper-bin-x64.zip
+/assets/runtime-tools/asr/whisper/
+/assets/public-archives/ctrip-comments-126481-source.json

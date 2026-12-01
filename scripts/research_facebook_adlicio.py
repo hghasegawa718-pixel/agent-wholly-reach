@@ -1,0 +1,159 @@
+"""Read a bounded public Facebook post comment sample through a public viewer.
+
+A fresh, non-persistent anonymous browser opens the viewer's own public tool
+page, then the page's own public endpoint is called with a video URL. The
+browser manages its own ordinary site session; this adapter never reads,
+exports or stores cookies, tokens or browser profile data. The result is a
+bounded sample, always complete=false.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from research_tumblr_notes import bridge_path, node_executable, playwright_modules  # noqa: E402
+
+SCHEMA = "research-facebook-adlicio-v1"
+TOOL_PAGE = "https://tryadlicio.com/tools/tiktok-comment-viewer"  # same-origin host page
+ENDPOINT = "/api/tools/comment-scraper"
+POST_RE = re.compile(r"facebook\.com/[^/]+/(?:posts|reel|videos)/(\d+)")
+
+
+def normalize_url(value: str) -> tuple[str, str] | tuple[None, None]:
+    value = (value or "").strip()
+    match = POST_RE.search(value)
+    if not match:
+        return None, None
+    url = value if value.startswith("https://") else "https://" + value.lstrip("/")
+    return url, match.group(1)
+
+
+def fetch(post_url: str, timeout: int) -> dict[str, Any]:
+    body = json.dumps({"tool": "facebook-scraper", "url": post_url}, ensure_ascii=False)
+    js = ("(async()=>{const r=await fetch(" + json.dumps(ENDPOINT) +
+          ",{method:'POST',headers:{'content-type':'application/json'},body:" +
+          json.dumps(body, ensure_ascii=False) +
+          "});const t=await r.text();return JSON.stringify({status:r.status,body:t.slice(0,1000000)});})()")
+    task = {
+        "url": TOOL_PAGE, "headless": True, "persist": False,
+        # The endpoint needs the page origin and its ordinary site session,
+        # not full resource loading; commit avoids slow third-party assets.
+        "waitUntil": "commit", "timeout": timeout * 1000,
+        "actions": [
+            {"type": "wait", "ms": 6000},
+            {"type": "evaluate", "js": js, "label": "adlicio"},
+        ],
+        "extract": {"text": False, "html": False, "title": False, "url": False},
+    }
+    env = os.environ.copy()
+    env["PLAYWRIGHT_NODE_MODULES"] = str(playwright_modules())
+    env.pop("RESEARCH_PUBLIC_BROWSER_PROFILE", None)
+    proc = subprocess.run(
+        [node_executable(), str(bridge_path())],
+        input=json.dumps(task, ensure_ascii=False), text=True,
+        encoding="utf-8", errors="replace", capture_output=True,
+        timeout=timeout + 90, check=False, env=env,
+    )
+    for line in reversed(proc.stdout.splitlines()):
+        if not line.strip().startswith("{"):
+            continue
+        try:
+            parsed = json.loads(line)
+        except ValueError:
+            continue
+        for row in parsed.get("results") or []:
+            if row.get("label") == "adlicio" and isinstance(row.get("value"), str):
+                return json.loads(row["value"])
+    return {"status": None, "body": "", "error": "bridge_result_missing",
+            "stdout_tail": proc.stdout[-2000:], "stderr_tail": proc.stderr[-1000:]}
+
+
+def run(args: argparse.Namespace) -> int:
+    url, post_id = normalize_url(args.url or args.post_id or "")
+    if not url:
+        raise SystemExit("public Facebook post URL is required")
+    out = Path(args.output_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    got = fetch(url, args.timeout)
+    raw = str(got.get("body") or "").encode("utf-8", "replace")
+    (out / "api-response.json").write_bytes(raw)
+    payload: dict[str, Any] = {}
+    error = got.get("error")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        error = error or "unparseable_response"
+    result_data = payload.get("result") if isinstance(payload, dict) else None
+    comments = []
+    kind = None
+    source = None
+    if isinstance(result_data, dict):
+        kind = result_data.get("kind")
+        source = result_data.get("source")
+        for row in result_data.get("comments") or []:
+            if not isinstance(row, dict):
+                continue
+            comments.append({
+                "body": str(row.get("body") or "")[:4000],
+                "author": row.get("author"), "score": row.get("score"),
+                "permalink": row.get("permalink"),
+            })
+    result = {
+        "schema": SCHEMA,
+        "retrieved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "post_url": url, "post_id": post_id, "tool_page": TOOL_PAGE, "endpoint": ENDPOINT,
+        "tool": "facebook-scraper",
+        "http_status": got.get("status"),
+        "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(), "error": error,
+        "bridge_stdout_tail": got.get("stdout_tail") if error else None,
+        "ok": bool(payload.get("ok")) if isinstance(payload, dict) else False,
+        "error_code": payload.get("code") if isinstance(payload, dict) else None,
+        "retry_after_ms": payload.get("retryAfterMs") if isinstance(payload, dict) else None,
+        "rate_limited": (payload.get("code") == "rate_limited") if isinstance(payload, dict) else False,
+        "kind": kind, "source": source,
+        "comment_count": len(comments), "comment_hint": result_data.get("count") if isinstance(result_data, dict) else None,
+        "comments": comments[:args.max_comments],
+        "cached": payload.get("cached") if isinstance(payload, dict) else None,
+        "scraped_at": payload.get("scrapedAt") if isinstance(payload, dict) else None,
+        "authentication": "none", "cookies_read": False, "tokens_read": False,
+        "browser_profile_used": False, "challenge_bypass": False, "automatic_retries": 0,
+        "complete": False,
+        "limitations": [
+            "Third-party public viewer projection, not a first-party Facebook API attestation.",
+            "The sample is bounded; count is the viewer's loaded count, not a platform total.",
+            "Reactions and verified reply parent IDs are not included in this projection.",
+        ],
+    }
+    (out / "facebook-adlicio-result.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({k: result[k] for k in
+                      ("schema", "http_status", "comment_count", "comment_hint", "sha256", "complete")},
+                     ensure_ascii=False))
+    return 0 if result["ok"] and not error else 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", help="Public Facebook post URL")
+    parser.add_argument("--post-id", help="Explicit numeric post id")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--max-comments", type=int, default=200)
+    parser.add_argument("--timeout", type=int, default=120)
+    args = parser.parse_args(argv)
+    if not 30 <= args.timeout <= 240:
+        parser.error("timeout 30-240 required")
+    return run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

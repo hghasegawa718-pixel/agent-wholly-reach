@@ -1,0 +1,43 @@
+{
+  "schema": "instagram-rest-comment-boundary-v1",
+  "generated_at": "2026-11-20T23:20:43.520802+00:00",
+  "conditions": {
+    "authentication": "fresh anonymous vendor visitor session",
+    "proxy": "http://127.0.0.1:7890",
+    "no_login": true,
+    "no_user_cookie_import": true,
+    "no_browser_profile_read": true,
+    "no_captcha_bypass": true,
+    "no_identity_rotation": true
+  },
+  "target": {
+    "shortcode": "DfajF1zvsbl",
+    "root_comment_id": "17963802273011304",
+    "root_reply_hint": 4
+  },
+  "probes": [
+    {
+      "endpoint": "/api/v1/media/<media_id>/comments/?comment_id=<root>",
+      "result": "HTTP 302 redirect; vendor classifies as blocked/rate-limited"
+    },
+    {
+      "endpoint": "/api/v1/media/<media_id>/comments/<root>/replies/",
+      "result": "HTTP 404 not found"
+    },
+    {
+      "endpoint": "/api/v1/media/<media_id>/comments/?parent_comment_id=<root>",
+      "result": "HTTP 302 redirect"
+    },
+    {
+      "endpoint": "/api/v1/media/<media_id>/comments/?reply_to_comment_id=<root>",
+      "result": "HTTP 302 redirect"
+    },
+    {
+      "endpoint": "/p/<shortcode>/c/<root>/",
+      "result": "HTTP 302 redirect on fresh anonymous visitor session"
+    }
+  ],
+  "finding": "Anonymous mobile-web comment REST endpoints and public comment permalinks do not expose child replies in this session. Returned bodies were not persisted; only statuses and endpoint shapes are recorded.",
+  "raw_response_packaged": false,
+  "complete": false
+}

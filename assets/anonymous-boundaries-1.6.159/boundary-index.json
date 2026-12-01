@@ -1,0 +1,13 @@
+{
+  "schema": "anonymous-boundary-index-v1",
+  "version": "1.6.159",
+  "generated_at": "2026-11-20T23:20:43.521893+00:00",
+  "files": [
+    {
+      "name": "instagram-rest-comment-boundary.json",
+      "sha256": "df3675ace5ad8095d1892ea92a464fbc6468c8f71f28089c8f278c23fbc58b7f",
+      "bytes": 1524
+    }
+  ],
+  "complete": false
+}

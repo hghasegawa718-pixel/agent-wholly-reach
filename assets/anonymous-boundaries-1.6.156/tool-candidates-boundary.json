@@ -1,0 +1,99 @@
+{
+  "schema": "tool-candidate-boundary-v1",
+  "generated_at": "2026-11-20T22:16:18.357433+00:00",
+  "constraints": {
+    "authentication": "anonymous only",
+    "no_cookies_or_tokens": true,
+    "no_captcha_bypass": true,
+    "no_identity_rotation": true
+  },
+  "repositories": [
+    {
+      "name": "QQChannelMCP",
+      "commit": "8ba70e6c1d33b67544619c602423f5d236b9ef44",
+      "files": [
+        {
+          "path": "README.md",
+          "sha256": "f79152d010f92f5e54fed156b4ee9df916020d2b7bb43f9630310b22bc7b1104"
+        },
+        {
+          "path": "src/collector/enhanced_channel_scraper.py",
+          "sha256": "e46b77c58d1cedb1919652a582d6f536901b3e073a5befd25f7874fe04b73786"
+        }
+      ]
+    },
+    {
+      "name": "ks-harvest",
+      "commit": "fd9d8aedefcf5a1994995268e19a9007a1d2db30",
+      "files": [
+        {
+          "path": "readme.md",
+          "sha256": "6dc62da3d1aba113fe775eb261544d3fd03ced0ce005fba948935bb2b2426e89"
+        },
+        {
+          "path": "package.json",
+          "sha256": "b078aba27333d81b398479a3ec6fe7edfbe9a3f03dfc8292c6ab153707d6e46e"
+        }
+      ]
+    },
+    {
+      "name": "kuaishou-comment-scraper",
+      "commit": "1b2632b43564a6360e959ab96e8f6d7f7ace1554",
+      "files": [
+        {
+          "path": "README.md",
+          "sha256": "27a721394e5d5d7f501ae423ef67527c8da46b69342f5c8cfb0fc3e759db9df1"
+        },
+        {
+          "path": "ks_scraper.py",
+          "sha256": "427a3e26044d2549602e3e692ae87a49a58b4d95bdefddd6169b9273e25397cd"
+        }
+      ]
+    },
+    {
+      "name": "actor-wechat-scraper",
+      "commit": "179bc170e2216c2dcd7ff531206a522c80b87931",
+      "files": [
+        {
+          "path": "README.md",
+          "sha256": "ed7ff48c17a6d8a816635686b8f0d2b79abafc71d48314c6cfb63da29bc5b5da"
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "3919ec1e656c8cbf659df7c4358820e5cf718a66278558aa302163d7ac47eacc"
+        },
+        {
+          "path": "src/main.js",
+          "sha256": "ab7f92c2239a486711346a43aa2aba415acd86169e160081a3a4ffae78edfb3e"
+        },
+        {
+          "path": "src/extractors.js",
+          "sha256": "1a29089b49427392b66c6ee669a9cd5db1a668a9f73733bc5b5d30ad931a5ab9"
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "name": "QQChannelMCP",
+      "claim": "README advertises JSON-LD and Chrome scraping. Source shows browser driver.get even in fast JSON route, and no public comment RPC. It cannot extend the already observed GetFeedComments anonymous window.",
+      "result": "not_promising"
+    },
+    {
+      "name": "ks-harvest",
+      "claim": "Requires a paid GUAIKEI_API_TOKEN for all listed functions; no anonymous public endpoint in the repository.",
+      "result": "licensed_only"
+    },
+    {
+      "name": "kuaishou-comment-scraper",
+      "claim": "Uses GraphQL visionCommentList plus CDP DOM for subcomments and explicitly persists browser cookies; root GraphQL shape matches the already documented captcha-gated route, subcomments are DOM-only.",
+      "result": "login_or_captcha_dependent"
+    },
+    {
+      "name": "actor-wechat-scraper",
+      "claim": "Apify actor reimplements known public mp.weixin article parsing and Sogou WeChat search; no comment API beyond the article page and no new anonymous comment route.",
+      "result": "not_promising"
+    }
+  ],
+  "complete": false
+}

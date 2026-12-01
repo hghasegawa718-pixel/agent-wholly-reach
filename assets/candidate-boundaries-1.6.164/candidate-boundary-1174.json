@@ -1,0 +1,58 @@
+{
+  "schema": "candidate-boundary-checks-1.6.164",
+  "retrieved_at": "2026-11-21T01:00:41.136037+00:00",
+  "constraints": {
+    "anonymous_only": true,
+    "no_user_cookie_token_profile": true,
+    "no_captcha_bypass": true,
+    "no_identity_rotation": true,
+    "fixed_proxy": "http://127.0.0.1:7890"
+  },
+  "checks": [
+    {
+      "name": "toolzerhub_tiktok_comments",
+      "result": "no_new_nodes",
+      "source_sha256": "a9d64d8bf57771a5497f2d56c287ca11b924db5575531753e17af2efa602566a",
+      "tool_nodes": 2419,
+      "prior_nodes": 2419,
+      "overlap": 2419,
+      "new_nodes": 0,
+      "prior_receipt_sha256": "bbd9ef904f90536b4c202351c299f215cf88761a0abaaba54d21c075bd57434d",
+      "prior_hint": 2750,
+      "complete": false
+    },
+    {
+      "name": "zhihu_scraper_mcp",
+      "result": "login_required",
+      "source_sha256": "8116359b4ac4d48a1aa2a2cb5727a23ebffa6645409e46c9e241395c5b582ec1",
+      "basis": "README requires zhihu auth paste with a browser-copied cURL/login state; rejected under the anonymous constraint"
+    },
+    {
+      "name": "douyin_comment_screen",
+      "result": "login_required",
+      "source_sha256": "c0d686c2854ea6750ce02dcb05a1efc94adc473089909347f57787f9bfd0941b",
+      "basis": "README requires QR login and persists a browser profile with Douyin cookies; captures only comment/list, no sub-comment route"
+    },
+    {
+      "name": "rednote_trending_scraper",
+      "result": "licensed_only",
+      "source_sha256": "30a51bdd585e3a1706e9d73e7c50518c70d22abc3b5b1b566ee47755735a2133",
+      "basis": "Apify actor priced per 1000 notes and requires an APIFY_TOKEN; not an anonymous free route"
+    }
+  ],
+  "saved_sources": {
+    "xhs-trending-README.md": [
+      "30a51bdd585e3a1706e9d73e7c50518c70d22abc3b5b1b566ee47755735a2133",
+      7768
+    ],
+    "douyin-screen-README.md": [
+      "c0d686c2854ea6750ce02dcb05a1efc94adc473089909347f57787f9bfd0941b",
+      4457
+    ],
+    "zhihu-mcp-README.md": [
+      "8116359b4ac4d48a1aa2a2cb5727a23ebffa6645409e46c9e241395c5b582ec1",
+      2753
+    ]
+  },
+  "complete": false
+}

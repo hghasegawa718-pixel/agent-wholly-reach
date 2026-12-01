@@ -1,0 +1,93 @@
+{
+  "schema": "anonymous-tool-auth-boundary-v1",
+  "generated_at": "2026-11-20T22:26:52.359453+00:00",
+  "tool": {
+    "name": "Tommyapi/OpenMediaCrawl",
+    "commit": "cd69576e9b5609654bbbeefdae738e0e1f13eff8",
+    "license": "MIT",
+    "build": "npm ci --ignore-scripts and npm run build succeeded under Node 26.9.0"
+  },
+  "conditions": {
+    "authentication": "anonymous",
+    "no_user_cookie_import": true,
+    "no_browser_profile_read": true,
+    "no_captcha_bypass": true,
+    "no_identity_rotation": true,
+    "proxy": "http://127.0.0.1:7890"
+  },
+  "source_files": [
+    {
+      "path": "README.md",
+      "sha256": "7649855ffb085b03c16662a7ef9c9a0f1c2478f9cd21d9a489d610540c44b6af"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "78875cd4fd58bf1198e921af6c34f45eea53346f5a58f16bfffef78553ec2640"
+    },
+    {
+      "path": "package.json",
+      "sha256": "ab3108e23c7ff33a8d797b40962e860dab45151e95f362c67e41235d88507a55"
+    },
+    {
+      "path": "docs/guide/login.md",
+      "sha256": "6ec4006d3c7c353e112f32097a9b6a51422a9057308437a0dff9e280fcf9ae7f"
+    },
+    {
+      "path": "docs/capabilities.md",
+      "sha256": "e4112b5eddba33ffb59fc3b0e01a501c5a614c83229c410573f4450b3eb4ec7c"
+    },
+    {
+      "path": "src/core/registry.ts",
+      "sha256": "457e88ee6b2a9e357cfcefe89477de7f0057859b45ec6dda648fc11464f3638d"
+    },
+    {
+      "path": "src/core/vocab.ts",
+      "sha256": "4473b54e77b73a4ceab25e8fd372195a42978dc8173d7afd35563c352def11f7"
+    },
+    {
+      "path": "src/cli/dispatch.ts",
+      "sha256": "32a30d31350517ff5972502fc44df0c8192934fb8eebe5539d21ae6f1a473b08"
+    },
+    {
+      "path": "src/platforms/xhs/index.ts",
+      "sha256": "fd097fc68fbc84dbea8122d3e33ef8efb75bc46b383e2f508002a28465a7b08f"
+    },
+    {
+      "path": "src/platforms/xhs/web/commands.ts",
+      "sha256": "4ea436f58eb4f5019334f3b122c0193c518ad645e330ecf78f8b85dd1b12a97a"
+    }
+  ],
+  "commands": [
+    {
+      "argv": [
+        "node",
+        "dist/cli/main.js",
+        "xhs",
+        "auth",
+        "status",
+        "--proxy",
+        "http://127.0.0.1:7890"
+      ],
+      "exit_code": 0,
+      "result": "logged_in=false, user=null"
+    },
+    {
+      "argv": [
+        "node",
+        "dist/cli/main.js",
+        "xhs",
+        "comment",
+        "list",
+        "6aab49260000000026018d30",
+        "--limit",
+        "5",
+        "--proxy",
+        "http://127.0.0.1:7890"
+      ],
+      "exit_code": 1,
+      "result": "error.code=AUTH_REQUIRED, message=\"comment list 需要登录\""
+    }
+  ],
+  "finding": "OpenMediaCrawl registers XHS web comment commands as auth=required; unauthenticated status is logged_in=false and a real comment command returns AUTH_REQUIRED. The signed guest init path cannot be invoked for comments through the shipped CLI without user login.",
+  "complete": false
+}

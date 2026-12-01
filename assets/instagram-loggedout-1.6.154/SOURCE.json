@@ -1,0 +1,7 @@
+{
+  "upstream": "https://github.com/toolzerhub/instagram-scraper",
+  "file": "instagram_scraper.py",
+  "license": "MIT",
+  "upstream_sha256": "089e7208aaca723d33f84e8fc86e68cdd408b7d8d7a761d1efb3942b4ddcc2ce",
+  "note": "Unmodified upstream source; bundled for the logged-out public GraphQL comment route."
+}

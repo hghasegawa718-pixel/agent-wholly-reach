@@ -1,0 +1,33 @@
+{
+  "schema": "anonymous-boundary-index-v1",
+  "version": "1.6.156",
+  "generated_at": "2026-11-20T22:30:56.486589+00:00",
+  "files": [
+    {
+      "name": "bilibili-dynamic-four-modes-boundary.json",
+      "sha256": "6538f414308a002fcc8e00931729995e055cfc8e47aaa3eaa1391879c2e92327",
+      "bytes": 1280
+    },
+    {
+      "name": "openmediacrawl-auth-boundary.json",
+      "sha256": "474902e565e5d0bfbeab1d2aab718cb3e5745599dff9842aadd755124cd045c6",
+      "bytes": 2919
+    },
+    {
+      "name": "reddit-old-json-boundary.json",
+      "sha256": "e7774be4e1ed9b7dc2ad418af2ab7f4367d2fe364eb3cb34be54234f259ab2b8",
+      "bytes": 1873
+    },
+    {
+      "name": "reddit-scraper-boundary.json",
+      "sha256": "c382d8630f6f0b297d03a1286c7da3bfcb13e52b559776214a403983a8687d41",
+      "bytes": 3947
+    },
+    {
+      "name": "tool-candidates-boundary.json",
+      "sha256": "7718a70db6183bdd8480bf8429ff0cbaa8454f5e5216061f528b032e8d157ddc",
+      "bytes": 3462
+    }
+  ],
+  "complete": false
+}

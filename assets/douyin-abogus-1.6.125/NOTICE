@@ -1,0 +1,10 @@
+Douyin a_bogus pure-Python signer
+
+Source: Evil0ctal/Douyin_TikTok_Download_API V5.1.12
+  src/dtk/signing/native/abogus.py
+  src/dtk/signing/native/sm3.py
+Upstream: https://github.com/Evil0ctal/Douyin_TikTok_Download_API
+License: Apache License 2.0 (full text in LICENSE)
+
+Vendored unmodified for offline signing of public Douyin comment requests.
+No network, cookies, tokens or browser profiles are read by the signer itself.

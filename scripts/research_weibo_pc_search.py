@@ -1,0 +1,179 @@
+"""Anonymous Weibo PC search through the public statuses/search endpoint.
+
+A site-minted anonymous visitor session is created in memory. No user cookie,
+login state, browser profile, token or CAPTCHA bypass is used. Several public
+sort windows are merged by status id; the result is a bounded sample.
+"""
+from __future__ import annotations
+import argparse, datetime, hashlib, html, json, re, sys
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import ProxyHandler, build_opener, HTTPCookieProcessor
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from research_weibo_comments import ajax_fetch, ajax_visitor_bootstrap  # noqa: E402
+
+SCHEMA = "research-weibo-pc-search-v1"
+ENDPOINT = "https://weibo.com/ajax/statuses/search"
+SORTS = ("default", "hot", "time")
+TAG = re.compile(r"<[^>]+>")
+
+
+def utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def plain_text(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return html.unescape(TAG.sub("", value)).strip()
+
+
+def normalize(row: dict, sort: str, page: int) -> dict:
+    user = row.get("user") if isinstance(row.get("user"), dict) else {}
+    return {
+        "id": str(row.get("idstr") or row.get("id") or ""),
+        "text": plain_text(row.get("text")),
+        "author": user.get("screen_name"),
+        "author_id": str(user.get("id") or "") or None,
+        "created_at": row.get("created_at"),
+        "source": row.get("source"),
+        "reposts": row.get("reposts_count"),
+        "comments": row.get("comments_count"),
+        "likes": row.get("attitudes_count"),
+        "url": "https://weibo.com/" + str(user.get("id") or "") + "/" + str(row.get("mblogid") or "")
+               if user.get("id") and row.get("mblogid") else None,
+        "sort": sort,
+        "page": page,
+    }
+
+
+def run(args: argparse.Namespace) -> int:
+    out = Path(args.output_dir).resolve()
+    marker = out / "weibo-pc-search-result.json"
+    if marker.exists():
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "output_directory_already_consumed"}))
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
+    handlers = [HTTPCookieProcessor()]
+    if args.proxy:
+        handlers.append(ProxyHandler({"http": args.proxy, "https": args.proxy}))
+    opener = build_opener(*handlers)
+    visitor, visit_error = ajax_visitor_bootstrap(opener, args.timeout)
+    if not visitor:
+        marker.write_text(json.dumps({"schema": SCHEMA, "status": "failed",
+            "error": "visitor_bootstrap_failed", "detail": str(visit_error)[:300],
+            "complete": False}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "visitor_bootstrap_failed"}))
+        return 2
+    by_id: dict[str, dict] = {}
+    pages_log = []
+    hints = []
+    for sort in args.sorts:
+        for page in range(1, args.pages + 1):
+            params = {"q": args.query, "page": page}
+            if sort != "default":
+                params["sort"] = sort
+            url = ENDPOINT + "?" + urlencode(params)
+            fetched = ajax_fetch(url, opener, args.timeout)
+            raw = fetched["raw"][:4_000_000]
+            raw_path = out / f"weibo-pc-search-{sort}-page-{page}.json"
+            raw_path.write_bytes(raw)
+            entry = {"sort": sort, "page": page, "http_status": fetched["http_status"],
+                     "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
+                     "error": fetched.get("error")}
+            if fetched["http_status"] != 200 or fetched.get("error"):
+                pages_log.append(entry)
+                break
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                entry["error"] = "invalid_json"
+                pages_log.append(entry)
+                break
+            if payload.get("ok") != 1:
+                ok_code = payload.get("ok")
+                if ok_code == -100:
+                    entry["error"] = {"code": "LOGIN_REQUIRED", "ok": ok_code,
+                                      "message": payload.get("msg") or "anonymous Weibo search requires login"}
+                else:
+                    entry["error"] = {"code": "API_ERROR", "ok": ok_code,
+                                      "message": payload.get("msg")}
+                pages_log.append(entry)
+                break
+            rows = payload.get("statuses") or []
+            hint = payload.get("total_number")
+            if isinstance(hint, (int, str)) and str(hint).isdigit():
+                hints.append(int(hint))
+            entry["rows"] = len(rows)
+            entry["total_hint"] = hint
+            pages_log.append(entry)
+            if not rows:
+                break
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                node = normalize(row, sort, page)
+                identifier = node["id"]
+                if not identifier:
+                    continue
+                current = by_id.get(identifier)
+                if current is None:
+                    node["sources"] = [f"{sort}:{page}"]
+                    by_id[identifier] = node
+                elif f"{sort}:{page}" not in current["sources"]:
+                    current["sources"].append(f"{sort}:{page}")
+    nodes = list(by_id.values())
+    stop_reason = None
+    for page_entry in pages_log:
+        err = page_entry.get("error")
+        if isinstance(err, dict) and err.get("code") == "LOGIN_REQUIRED":
+            stop_reason = "LOGIN_REQUIRED"
+            break
+    if not nodes and stop_reason is None and pages_log:
+        last_err = pages_log[-1].get("error")
+        if isinstance(last_err, dict) and last_err.get("code"):
+            stop_reason = str(last_err["code"])
+        elif isinstance(last_err, str):
+            stop_reason = last_err
+    result = {
+        "schema": SCHEMA, "retrieved_at": utc_now(), "status": "ok" if nodes else "failed",
+        "query": args.query, "route": ENDPOINT, "sorts": list(args.sorts),
+        "pages": pages_log, "statuses": nodes, "statuses_returned": len(nodes),
+        "total_hint": max(hints) if hints else None,
+        "stop_reason": stop_reason,
+        "visitor_session_used": True, "authentication": "anonymous_site_visitor",
+        "cookie_values_persisted": False, "proxy_used": bool(args.proxy),
+        "complete": False,
+        "limitations": [
+            "This is a bounded anonymous public search window; a total hint is not proof of equal coverage.",
+            "Multiple public sort windows are merged by status id and keep per-node sources.",
+            "Protected, deleted and login-only posts remain outside this window.",
+            "The site-minted visitor session exists only in memory; no user cookie or login state is read.",
+        ],
+    }
+    marker.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"schema": SCHEMA, "status": result["status"], "query": args.query,
+        "statuses_returned": result["statuses_returned"], "total_hint": result["total_hint"],
+        "stop_reason": stop_reason, "pages": len(pages_log), "complete": False}))
+    return 0 if nodes else 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--query", required=True)
+    p.add_argument("--output-dir", required=True)
+    p.add_argument("--pages", type=int, default=20)
+    p.add_argument("--sorts", nargs="+", choices=SORTS, default=["default", "hot"])
+    p.add_argument("--proxy")
+    p.add_argument("--timeout", type=int, default=30)
+    args = p.parse_args(argv)
+    if not 1 <= args.pages <= 100 or not 5 <= args.timeout <= 120:
+        raise SystemExit("invalid_budget")
+    return run(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

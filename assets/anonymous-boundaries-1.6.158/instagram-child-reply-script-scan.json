@@ -1,0 +1,53 @@
+{
+  "schema": "instagram-child-reply-script-scan-v1",
+  "generated_at": "2026-11-20T23:11:12.387348+00:00",
+  "conditions": {
+    "authentication": "fresh anonymous vendor visitor session",
+    "proxy": "http://127.0.0.1:7890",
+    "no_login": true,
+    "no_cookie_import": true,
+    "no_captcha_solve": true,
+    "no_identity_rotation": true
+  },
+  "post_page": {
+    "url": "https://www.instagram.com/p/DfajF1zvsbl/",
+    "html_bytes": 826537,
+    "html_sha256": "7d48b46fc9408a41ec383720e6eacb6d122453aa2ba03d13b3c7eb46d938e6e9"
+  },
+  "scan": {
+    "script_urls_discovered": 598,
+    "script_bundles_fetched": 599,
+    "keys": [
+      "child_comments_connection",
+      "PolarisLoggedOutDesktopWWWPostReplies",
+      "child_comment_count",
+      "RepliesPaginationQuery",
+      "27261273046856309"
+    ],
+    "matches": 0
+  },
+  "root_graphql_probe": {
+    "page_info_has_next_page": true,
+    "edges_first_page": 17,
+    "child_comment_count_values": [
+      "null"
+    ]
+  },
+  "hoisted_query_probe": {
+    "query": "PolarisPostRootQuery",
+    "variables_variants": [
+      "hoisted_comment_id_only",
+      "hoisted_comment_id_and_reply_id"
+    ],
+    "comment_keys": [
+      "comment_count",
+      "preview_comments",
+      "commenting_disabled_for_viewer"
+    ],
+    "child_reply_nodes": 0
+  },
+  "finding": "The logged-out web page and all discovered bundles expose the root comments query but no discoverable child-reply doc_id; the hoisted-comment variables on the existing post query do not return child replies. IgWatcher remains a bounded public child-reply sample, not a full tree.",
+  "raw_html_packaged": false,
+  "site_issued_values_packaged": false,
+  "complete": false
+}

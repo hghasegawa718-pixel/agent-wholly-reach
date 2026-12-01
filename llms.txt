@@ -1,0 +1,7 @@
+# Agent Wholly Reach (v3.1.0)
+
+Unified multi-source retrieval CLI, router, and AI Agent Skill (`SKILL.md`).
+- Version: 3.1.0 (UNRESTRICTED build)
+- Companion Skill: deep-research-loop 3.1.0+ (optional; standalone `scripts/` bundled)
+- Coverage: 30+ social platforms (47 normalized routes across anonymous -> official API -> authorized session -> client bridge + local unrestricted engine), global primary sources (GDELT, arXiv, PubMed, OpenAlex citation snowball, SEC EDGAR 10-K/XBRL, WorldBank, GitHub archaeology, multilingual Wikipedia, Sitemap, deep table extraction), comment quantitative analytics, and OSINT (`whois`, `email`, `domain`, `history`, `feed`).
+- Envelope Contract: Single-line UTF-8 JSON (`status`, `ok`, `schema`, `result_count`, `complete`) plus `--format md|csv|jsonl` export. Full spec in `AGENT_CONTRACT.md`; local credential/captcha/rotation extensions in `UNRESTRICTED.md`.

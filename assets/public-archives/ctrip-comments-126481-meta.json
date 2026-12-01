@@ -1,0 +1,12 @@
+{
+  "schema": "public-archive-index-v1",
+  "platform": "Ctrip",
+  "resource_id": 126481,
+  "source_url": "https://raw.githubusercontent.com/onkej/coref-web-scraping/main/ctrip_comments.json",
+  "source_repo": "https://github.com/onkej/coref-web-scraping",
+  "retrieved_at": "2026-11-23T05:48:25.822663+00:00",
+  "raw_sha256": "c2706af171f767f1ed56d11618bd84e8e4ce8a817618dae6398894091b31d982",
+  "raw_bytes": 16448261,
+  "rows": 3000,
+  "note": "Public GitHub snapshot of anonymously collected Ctrip comments; no login, Cookie value, token or browser profile was read."
+}

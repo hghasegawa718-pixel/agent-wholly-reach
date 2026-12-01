@@ -1,0 +1,117 @@
+{
+  "name": "@chilfish/weibo-sdk",
+  "type": "module",
+  "version": "0.8.0",
+  "description": "A maintainable, offline-testable Weibo reverse-engineering SDK in TypeScript.",
+  "author": "Chilfish",
+  "license": "MIT",
+  "homepage": "https://weibo-sdk.chilfish.top",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Chilfish/weibo-sdk.git"
+  },
+  "bugs": "https://github.com/Chilfish/weibo-sdk/issues",
+  "keywords": [
+    "weibo",
+    "sdk",
+    "typescript",
+    "reverse-engineering"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.mts",
+      "default": "./dist/cli.mjs"
+    },
+    "./package.json": "./package.json",
+    "./browser": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/browser.mjs"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "types": "./dist/index.d.mts",
+  "bin": {
+    "weibo-cli": "./dist/cli-bin.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "engines": {
+    "node": ">=20.16"
+  },
+  "dependencies": {
+    "axios": "^1.20.0",
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^9.5.1",
+    "@antfu/ni": "^30.5.0",
+    "@types/node": "^26.4.1",
+    "@vitest/coverage-v8": "5.0.0",
+    "ajv": "^8.20.0",
+    "bumpp": "^12.3.0",
+    "citty": "^0.2.2",
+    "dotenv": "17.4.2",
+    "eslint": "^10.9.1",
+    "lint-staged": "^17.4.1",
+    "simple-git-hooks": "^2.14.0",
+    "tinyexec": "^1.3.1",
+    "ts-json-schema-generator": "^2.9.0",
+    "tsdown": "^0.23.0",
+    "tsx": "^4.23.13",
+    "typescript": "6.0.3",
+    "vite": "^8.2.2",
+    "vitepress": "2.0.0-alpha.20",
+    "vitest": "^5.0.0",
+    "vitest-package-exports": "^1.2.0",
+    "yaml": "^2.9.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged"
+  },
+  "lint-staged": {
+    "*": "eslint --fix"
+  },
+  "inlinedDependencies": {
+    "citty": "0.2.2"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "capture": "tsx capture/bin/index.ts",
+    "capture:endpoint": "tsx scripts/capture-endpoint.ts",
+    "check:api": "tsx scripts/check-api-surface.ts",
+    "check:docs": "tsx scripts/check-public-docs.ts",
+    "docs:assets": "node scripts/sync-docs-assets.mjs",
+    "docs:build": "pnpm docs:assets && vitepress build website",
+    "docs:dev": "pnpm docs:assets && vitepress dev website",
+    "docs:preview": "vitepress preview website",
+    "archive:user": "tsx src/cli-bin.ts archive user",
+    "new:endpoint": "node scripts/new-endpoint.mjs",
+    "dev": "tsdown --watch",
+    "lint": "eslint . --fix",
+    "lint:package": "node scripts/lint-package.mjs",
+    "play": "tsx playground/run.ts",
+    "play:coverage": "tsx scripts/playground-coverage.ts",
+    "release": "node scripts/release.mjs",
+    "schema:archive": "ts-json-schema-generator --path src/types/archive/IArchiveFile.ts --type ArchiveFile --tsconfig tsconfig.json --no-type-check --additional-properties --markdown-description --no-top-ref --id https://weibo-sdk.chilfish.top/schemas/weibo-user-archive/v3.json -o schemas/weibo-user-archive/v3.json",
+    "schema:check": "pnpm schema:archive && git diff --exit-code -- schemas/weibo-user-archive/v3.json",
+    "smoke:browser": "node scripts/browser-smoke.mjs",
+    "start": "tsx src/index.ts",
+    "test": "vitest",
+    "test:bundle": "node scripts/test-bundle.mjs",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "vitest --config vitest.e2e.config.ts",
+    "typecheck": "tsc --noEmit",
+    "validate:fixtures": "tsx scripts/validate-fixtures.ts",
+    "verify:package": "node scripts/verify-package.mjs"
+  }
+}

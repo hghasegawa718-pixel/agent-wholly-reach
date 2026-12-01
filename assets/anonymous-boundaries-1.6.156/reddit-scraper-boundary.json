@@ -1,0 +1,104 @@
+{
+  "schema": "anonymous-tool-boundary-v1",
+  "generated_at": "2026-11-20T22:11:45.256149+00:00",
+  "tool": {
+    "name": "toolzerhub/reddit-scraper",
+    "repository": "https://github.com/toolzerhub/reddit-scraper",
+    "license": "MIT",
+    "source_sha256": "5c9309dab3e400f88e065746bbd55a8eab0b28ea001eabe85aa4cb7b61008e82",
+    "license_sha256": "aa41dd74bfdfa44da8bb1086066ab0395d199c4ecb7562def22038d860049a2f",
+    "declared_features": "No login, no API key; uses /svc/shreddit/ HTML partials."
+  },
+  "conditions": {
+    "authentication": "anonymous",
+    "proxy": "http://127.0.0.1:7890 (fixed, caller-provided)",
+    "identity_rotation": false,
+    "captcha_bypass": false,
+    "cookies_or_tokens_read": false
+  },
+  "artifacts": [
+    {
+      "name": "upstream_source",
+      "path": "work\\social-v130\\evidence-1158\\reddit-scraper\\repo\\reddit_scraper.py",
+      "sha256": "5c9309dab3e400f88e065746bbd55a8eab0b28ea001eabe85aa4cb7b61008e82"
+    },
+    {
+      "name": "upstream_license",
+      "path": "work\\social-v130\\evidence-1158\\reddit-scraper\\repo\\LICENSE",
+      "sha256": "aa41dd74bfdfa44da8bb1086066ab0395d199c4ecb7562def22038d860049a2f"
+    },
+    {
+      "name": "upstream_readme",
+      "path": "work\\social-v130\\evidence-1158\\reddit-scraper\\repo\\README.md",
+      "sha256": "be7ad77b22059953ff58e95b290a8028d996b310d2c461b9908dbee42356bb85"
+    },
+    {
+      "name": "about_rerun",
+      "path": "work\\social-v130\\evidence-1158\\reddit-scraper\\about-rerun.json",
+      "sha256": "67e527339f0c240289ee9aac918ae71c3c0346ba1b42b3a30af334891d7a699a"
+    },
+    {
+      "name": "direct_about_prior",
+      "path": "work\\social-v130\\evidence-1158\\reddit-scraper\\direct-about.json",
+      "sha256": "67e527339f0c240289ee9aac918ae71c3c0346ba1b42b3a30af334891d7a699a"
+    }
+  ],
+  "checks": [
+    {
+      "name": "about_python",
+      "argv": [
+        "reddit_scraper.py",
+        "about",
+        "python",
+        "--proxy",
+        "http://127.0.0.1:7890",
+        "-o",
+        "about-rerun.json"
+      ],
+      "exit_code": 0,
+      "stdout": "Saved to about-rerun.json",
+      "stderr": "",
+      "observation": "Anonymous about endpoint returned subreddit metadata and rules; no login or API key used."
+    },
+    {
+      "name": "post_askreddit",
+      "argv": [
+        "reddit_scraper.py",
+        "post",
+        "https://www.reddit.com/r/AskReddit/comments/1y0p9m9/",
+        "--comments",
+        "10",
+        "--proxy",
+        "http://127.0.0.1:7890",
+        "-o",
+        "post-rerun.json"
+      ],
+      "exit_code": 1,
+      "stdout": "Error: Reddit blocked the request (HTTP 403). Cloud and datacenter IPs are blocked; try a home connection or --proxy. A residential IP is sometimes blocked once too: run it again.",
+      "stderr": "",
+      "output_file_created": false,
+      "observation": "Post body and comments unavailable via this anonymous route on the fixed proxy exit."
+    },
+    {
+      "name": "subreddit_python",
+      "argv": [
+        "reddit_scraper.py",
+        "subreddit",
+        "python",
+        "--limit",
+        "3",
+        "--proxy",
+        "http://127.0.0.1:7890",
+        "-o",
+        "subreddit-rerun.json"
+      ],
+      "exit_code": 1,
+      "stdout": "Error: Reddit blocked the request (HTTP 403). Cloud and datacenter IPs are blocked; try a home connection or --proxy. A residential IP is sometimes blocked once too: run it again.",
+      "stderr": "",
+      "output_file_created": false,
+      "observation": "Subreddit listings unavailable via this anonymous route on the fixed proxy exit."
+    }
+  ],
+  "conclusion": "This tool adds anonymous subreddit about/rules metadata only. Post bodies and comments remain HTTP 403 on the fixed proxy exit; it does not close the Reddit post/comment gap. No public full-tree claim.",
+  "complete": false
+}
