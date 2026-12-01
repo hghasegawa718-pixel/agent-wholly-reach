@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Download, SHA-256 verify, and safely unpack the GitHub Releases binary runtime pack.
+Supports both single-file (.zip) and multi-part (.zip.part01..partNN) Release assets.
 
 Usage:
   python setup_runtime.py --check
   python setup_runtime.py --verify
-  python setup_runtime.py --repo hghasegawa718-pixel/<repo>
-  python setup_runtime.py --from-file ./<package>-runtime-win-x64-v3.1.0.zip
-  python setup_runtime.py   # auto-detects local ../releases/ or git remote origin
+  python setup_runtime.py   # auto-downloads from GitHub Releases (or local ../releases/)
+  python setup_runtime.py --repo <owner>/<repo>
+  python setup_runtime.py --from-file ./<archive>.zip (or .zip.part01)
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -93,33 +95,49 @@ def detect_github_repo() -> str:
     return ""
 
 
-def download_archive(url: str, dest: Path) -> None:
-    print(f"[runtime] Downloading {url} ...", flush=True)
+def download_with_retry(url: str, dest: Path, expected_sha: str = "", retries: int = 3) -> None:
     headers = {"User-Agent": "github-skill-runtime-installer/3.1.0"}
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp, dest.open("wb") as out_f:
-            total = int(resp.headers.get("Content-Length") or 0)
-            read_bytes = 0
-            last_pct = -10
-            while True:
-                chunk = resp.read(1 << 20)
-                if not chunk:
-                    break
-                out_f.write(chunk)
-                read_bytes += len(chunk)
-                if total > 0:
-                    pct = int(read_bytes * 100 / total)
-                    if pct >= last_pct + 10:
-                        last_pct = pct
-                        print(f"[runtime]   {pct}% ({read_bytes / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MB)", flush=True)
-    except urllib.error.HTTPError as exc:
-        raise SystemExit(f"[runtime] HTTP {exc.code} downloading {url}: {exc.reason}") from exc
-    except urllib.error.URLError as exc:
-        raise SystemExit(f"[runtime] Network error downloading {url}: {exc.reason}") from exc
+
+    for attempt in range(1, retries + 1):
+        print(f"[runtime] Downloading {url} (attempt {attempt}/{retries}) ...", flush=True)
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp, dest.open("wb") as out_f:
+                total = int(resp.headers.get("Content-Length") or 0)
+                read_bytes = 0
+                last_pct = -20
+                while True:
+                    chunk = resp.read(1 << 20)
+                    if not chunk:
+                        break
+                    out_f.write(chunk)
+                    read_bytes += len(chunk)
+                    if total > 0:
+                        pct = int(read_bytes * 100 / total)
+                        if pct >= last_pct + 20:
+                            last_pct = pct
+                            print(f"[runtime]   {pct}% ({read_bytes / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MB)", flush=True)
+            if expected_sha:
+                actual = sha256_file(dest)
+                if actual != expected_sha:
+                    raise IOError(f"SHA-256 mismatch on {dest.name}: expected {expected_sha}, got {actual}")
+            return
+        except Exception as exc:
+            if attempt == retries:
+                raise SystemExit(f"[runtime] Failed downloading {url} after {retries} attempts: {exc}") from exc
+            print(f"[runtime]   Warning: {exc}; retrying in 3s ...", flush=True)
+            time.sleep(3)
+
+
+def reassemble_parts(part_paths: list[Path], out_zip: Path) -> None:
+    print(f"[runtime] Reassembling {len(part_paths)} archive parts -> {out_zip.name} ...", flush=True)
+    with out_zip.open("wb") as out_f:
+        for p in part_paths:
+            with p.open("rb") as in_f:
+                shutil.copyfileobj(in_f, out_f, length=4 << 20)
 
 
 def safe_extract(zip_path: Path, target_dir: Path) -> int:
@@ -147,10 +165,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="Fast check of installed runtime files (size check).")
     parser.add_argument("--verify", action="store_true", help="Full SHA-256 verification of all unpacked runtime files.")
-    parser.add_argument("--from-file", type=str, default="", help="Install from a local runtime .zip archive.")
+    parser.add_argument("--from-file", type=str, default="", help="Install from a local runtime .zip or .zip.part01 file.")
     parser.add_argument("--repo", type=str, default="", help="GitHub owner/repo to download the Release archive from.")
     parser.add_argument("--tag", type=str, default="", help="GitHub Release tag (defaults to manifest release_tag).")
-    parser.add_argument("--url", type=str, default="", help="Explicit HTTPS URL to the runtime .zip archive.")
+    parser.add_argument("--url", type=str, default="", help="Explicit HTTPS URL to a single runtime .zip archive.")
     parser.add_argument("--force", action="store_true", help="Re-unpack even if all runtime files are already present.")
     parser.add_argument("--skip-hash", action="store_true", help="Skip archive SHA-256 verification.")
     args = parser.parse_args(argv)
@@ -169,39 +187,59 @@ def main(argv: list[str] | None = None) -> int:
 
     archive_name = manifest["archive_name"]
     expected_sha = manifest["archive_sha256"]
-    local_zip: Path | None = None
-    cleanup_temp = False
+    parts_spec: list[dict] = manifest.get("archive_parts") or []
 
-    if args.from_file:
-        local_zip = Path(args.from_file).expanduser().resolve()
-        if not local_zip.is_file():
-            raise SystemExit(f"[runtime] File not found: {local_zip}")
-    elif not args.url and not args.repo:
-        for cand in (HERE / archive_name, HERE.parent / "releases" / archive_name, HERE.parent / archive_name):
-            if cand.is_file():
-                print(f"[runtime] Found local Release archive: {cand}", flush=True)
-                local_zip = cand
-                break
+    with tempfile.TemporaryDirectory(prefix="skill-rt-") as td:
+        tmp_dir = Path(td)
+        local_zip: Path | None = None
 
-    if local_zip is None:
-        url = args.url.strip()
-        if not url:
-            repo = args.repo.strip() or detect_github_repo() or str(manifest.get("repository", "")).strip()
-            if not repo:
-                raise SystemExit(
-                    f"[runtime] Runtime binaries not yet installed ({archive_name}).\n"
-                    f"Pass `--repo hghasegawa718-pixel/{manifest['package']}` to download from GitHub Releases,\n"
-                    f"or `--from-file <path-to-{archive_name}>` to unpack a local archive."
-                )
-            tag = args.tag.strip() or manifest.get("release_tag", "v3.1.0")
-            url = f"https://github.com/{repo}/releases/download/{tag}/{archive_name}"
-        fd, tmp_name = tempfile.mkstemp(prefix="skill-rt-", suffix=".zip")
-        os.close(fd)
-        local_zip = Path(tmp_name)
-        cleanup_temp = True
-        download_archive(url, local_zip)
+        if args.from_file:
+            given = Path(args.from_file).expanduser().resolve()
+            if not given.is_file():
+                raise SystemExit(f"[runtime] File not found: {given}")
+            if re.search(r"\.part\d+$", given.name) and parts_spec:
+                part_files = [given.parent / p["name"] for p in parts_spec]
+                missing_p = [str(p) for p in part_files if not p.is_file()]
+                if missing_p:
+                    raise SystemExit(f"[runtime] Missing sibling part files: {missing_p}")
+                local_zip = tmp_dir / archive_name
+                reassemble_parts(part_files, local_zip)
+            else:
+                local_zip = given
+        elif not args.url and not args.repo:
+            for cand in (HERE / archive_name, HERE.parent / "releases" / archive_name, HERE.parent / archive_name):
+                if cand.is_file():
+                    print(f"[runtime] Found local Release archive: {cand}", flush=True)
+                    local_zip = cand
+                    break
 
-    try:
+        if local_zip is None:
+            if args.url.strip():
+                local_zip = tmp_dir / archive_name
+                download_with_retry(args.url.strip(), local_zip)
+            else:
+                repo = args.repo.strip() or detect_github_repo() or str(manifest.get("repository", "")).strip()
+                if not repo:
+                    raise SystemExit(f"[runtime] Specify --repo <owner>/{manifest['package']} or --from-file.")
+                tag = args.tag.strip() or manifest.get("release_tag", "v3.1.0")
+                base_url = f"https://github.com/{repo}/releases/download/{tag}"
+                if parts_spec:
+                    dl_parts: list[Path] = []
+                    for idx, pmeta in enumerate(parts_spec, 1):
+                        pname = pmeta["name"]
+                        pdest = tmp_dir / pname
+                        psha = "" if args.skip_hash else pmeta.get("sha256", "")
+                        print(f"[runtime] Part {idx}/{len(parts_spec)}: {pname}", flush=True)
+                        download_with_retry(f"{base_url}/{pname}", pdest, expected_sha=psha)
+                        dl_parts.append(pdest)
+                    local_zip = tmp_dir / archive_name
+                    reassemble_parts(dl_parts, local_zip)
+                    for pdest in dl_parts:
+                        pdest.unlink(missing_ok=True)
+                else:
+                    local_zip = tmp_dir / archive_name
+                    download_with_retry(f"{base_url}/{archive_name}", local_zip)
+
         if not args.skip_hash:
             print(f"[runtime] Verifying SHA-256 of {local_zip.name} ...", flush=True)
             actual_sha = sha256_file(local_zip)
@@ -219,10 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         if not post["ok"]:
             raise SystemExit(f"[runtime] Post-extract check failed: {json.dumps(post, ensure_ascii=False)}")
         print(f"[runtime] Successfully unpacked {extracted} runtime files for {manifest['package']} v{manifest['version']}.", flush=True)
-        return 0
-    finally:
-        if cleanup_temp and local_zip is not None and local_zip.exists():
-            local_zip.unlink(missing_ok=True)
+    return 0
 
 
 if __name__ == "__main__":
