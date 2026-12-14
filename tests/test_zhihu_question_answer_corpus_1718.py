@@ -55,7 +55,7 @@ def test_collect_unions_orders_children_and_keeps_boundary(tmp_path):
  assert (tmp_path/"requests.json").exists()
 
 def test_adapter_source_has_no_secret_capture():
- source=(ROOT/'scripts'/'research_zhihu_question_answer_corpus.py').read_text(encoding='utf-8')
+ source=(_paths.find_script(ROOT / "scripts", "research_zhihu_question_answer_corpus.py")).read_text(encoding='utf-8')
  assert 'Cookie' in source and 'cookies_read' in source
  assert 'complete": False' in source
  assert 'raw_sha256' in source

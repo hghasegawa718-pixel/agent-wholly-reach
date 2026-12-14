@@ -51,14 +51,16 @@ python awr.py domain "example.com"
 
 | 命令 | 作用 |
 |---|---|
-| **`get <URL> [--max N] [--deep] [--full] [--format json\|md\|csv\|jsonl] [--save PATH]`** | 匿名读取：全 **47 条路由**统一归一化（30+ 平台正文/评论/嵌套回复/元数据/边界信号），支持直接导出 Markdown / CSV / JSONL |
+| **`get <URL> [--max N] [--deep] [--full] [--subtitle] [--no-bypass] [--format json\|md\|csv\|jsonl] [--save PATH]`** | 匿名读取：全 **47 条路由**统一归一化，**默认走六级传输链**（direct→页内 JSON 状态→jina→wayback→cors→bing cache）绕安全检测/JS 壳，`--subtitle` 取字幕，`bypass.attempts` 记录逐级结果 |
+
+> **jina 的国内源**：jina.ai 在大陆存在 DNS 污染，本 skill 的 jina 档**已内置国内镜像 `r.jinaai.cn` 为首选、官方 `r.jina.ai/` 为回退**（见 `research_jina_reader.py`）。调用方无需手动换源，`via=jina_reader` 时它已经先试过国内镜像。
 | `read <URL>` | `get` 的别名 |
 | `get-many [URL...] [--file urls.txt] [--brief] [--meta-only] [--jobs N] [--format ...] [--save PATH]` | 单进程并发批量读取（支持文本文件或 `-` stdin），失败隔离 |
 | **`analyze <URL\|comments.jsonl> [--out DIR] [--format json\|md] [--save PATH]`** | 一键抓评并调用 `research_comment_analytics.py` 输出统计、时间爆发 `timeline.svg`、主题聚类、分层样本与 `brief.md` |
-| `platforms` / `route --platform P [--need K]` | 查看全部社媒及 3.0 领域（`academic`/`finance`/`macro`/`dev`/`global_news`/`deep_doc`/`deep_crawl`/`analytics`）与四层访问阶梯 |
+| `platforms [--probe [all\|平台名]]` / `route --platform P [--need K]` | 查看全部社媒及 3.0 领域与四层访问阶梯；`--probe` 实测刷新"当下哪些平台真能读"（缓存 1h） |
 | `boundaries` / `walls [平台] [--text\|--compact]` | 逐边界实时就绪矩阵（`research_access_doctor.py`）与八面墙状态 |
 | `locate` / `doctor` | 跨宿主（Antigravity / Codex / 同级目录）定位与环境自检 |
-| **`find <关键词> [--platforms ...] [--city C] [--limit N] [--format ...] [--save PATH]`** | 跨平台中文/全球关键词并发检索（B站/维基/微博/微信/百度地图/HN/GitHub），带逐平台边界诊断表 |
+| **`find <关键词> [--platforms ...] [--filter-junk off\|auto\|strict] [--city C] [--limit N] [--format ...] [--save PATH]`** | 跨平台中文/全球关键词并发检索（**30+ 平台**，含 zhihu/xiaohongshu/douyin/wechat/weibo/bilibili/tieba/douban/youtube/reddit/x/github/hn…），默认剔除引流与推广垃圾（`quality` 段如实报出），带逐平台边界诊断与 `fallback_chain` |
 | `search <主题> [--sources S] [--limit N] [--format ...] [--save PATH]` | 检索 6 学术源 + 5 专题源 |
 | `whois` / `email` / `domain` / `history` / `feed` / `comments` | OSINT、历史快照、RSSHub、小红书游客评论 |
 | `channels [--platform X] [--access-mode M] [--check] [--compact]` | 查通道表、按访问层筛选或核验全脚本完整性 |
@@ -66,6 +68,69 @@ python awr.py domain "example.com"
 | `resolve <URL>` / `contract` / `check` / `drift` / `verify` / `quota` / `auth` / `proxy` / `version` | 路由预判、机器契约、漂移/配额核验、凭据与代理管理 |
 
 **交付包**：`dist/*-slim.zip` 为通过 4 重隔离门禁的精简档（排除历史回执、本地缓存与 `.venv`），解压即可 `python awr.py` 直跑或运行 `bootstrap.ps1` 建虚拟环境。边界见 `MANIFEST.md`。
+
+## 反墙：平台不可读 / 不可达时怎么走（3.2）
+
+墙上失败不是"内容不存在"。每条链路都会返回 `bypass.attempts`（逐级结果）与 `fallback_chain`（下一步可试什么），
+**看不到正文时先看这两处，别急着换平台**。判定表与实测矩阵另见 `deep-research-loop/references/anti-wall-3.2.md`。
+
+```bash
+# 1. 先问：是平台封我，还是我这台机到不了？(DNS/TCP/TLS/HTTP 四段 + 三桶分类)
+python awr.py doctor                        # 逐边界就绪矩阵（含出口可达性）
+python awr.py walls --text                  # 八面墙的当下状态与建议动作
+python awr.py platforms --probe all         # 实测刷新平台可读矩阵（缓存 1h）
+
+# 2. 检索：平台不再只有 7 个，且默认剔除引流垃圾
+python awr.py find "AI副业 亏钱 劝退" --platforms bilibili,zhihu,xiaohongshu,douyin
+python awr.py find "..." --platforms wechat,weibo --filter-junk strict   # off|auto|strict
+
+# 3. 正文：六级传输链（direct→json_state→jina→wayback→cors→bing cache）
+python awr.py get "https://36kr.com/" --format md      # 被安全检测挡时自动走 jina，正文进 documents[].text_full_file
+python awr.py get "<B站视频>" --subtitle               # 字幕：player/v2 → 无字幕时如实标 no_subtitle
+python awr.py get "<URL>" --no-bypass                  # 只要原始直连结果时
+```
+
+规则：
+
+1. **`200` 不等于读到了**：36氪直连返回 200 但只有 54 字"安全检测"页，会被判 `WALL_SECURITY_CHECK` 并继续换路；
+   `documents[].chars` / `visible_chars` 才是"真拿到多少字"。
+2. **平台名不再写死**：`--platforms` 接受 30+ 平台（含 `zhihu`/`xiaohongshu`/`douyin`/`kuaishou`/`tieba`/`douban`/`smzdm`/`ctrip`/`mafengwo`/`youtube`/`reddit`/`x`/`instagram`/`facebook`/`tiktok`/`tumblr`/`bluesky`/`xianyu`/`dianping`/`qq_channel`/`podcast`/`linkedin`/`boss`；
+   `twitter` 是 `x` 的别名）。写错时 `BAD_INPUT` 会回 **可用清单 + 最近邻建议**，不是一句"只接受 bilibili,…"。
+3. **`PLATFORM_BLOCKED` / `LOGIN_REQUIRED` 之后必有 `fallback_chain`**：公众号走 正文直取 → mp_article → 百度站内 → 搜狗微信；
+   微博走 `m.weibo.cn` → public → visitor cookie；小红书要 `xsec_token`；抖音走分享页免签路径。按链试，别直接放弃。
+4. **不可达与封禁分开记账**：`UNREACHABLE_DNS/TLS/CONNECT/TIMEOUT` 是本机/出口问题（换代理、换域名形态），
+   `WALL_*` / `PLATFORM_BLOCKED` 才是平台问题（换镜像、换端）。旧的"一律 PLATFORM_BLOCKED"已废弃。
+5. **代理 fake-IP 会被误判成 SSRF**：DNS 返回 `198.18.x.x` 时某些抓取工具会报 "benchmarking range"——
+   那是本机代理特征，不是网站封你；`doctor` 会标 `fake_ip_dns`。
+6. **垃圾过滤是默认开的**：B 站搜"AI副业 亏钱 劝退"会混进"日入上千""看广告赚米"与 `fk.*` 推广外链，
+   `quality.junk/kept/junk_ratio/examples` 会如实报出被剔除的条目与理由（可审计，不是静默删除）。
+7. **Windows**：用 `.\awr.ps1 <命令>`（内部 `chcp 65001` + `PYTHONUTF8=1`），避免中文平台名与摘要乱码。
+8. **匿名到底后自动往上升一层**（`get`/`get-many`，默认开，`--no-escalate` 可关）：
+   `L0 anonymous` → `L1 anon_cookie`（自己 GET 首页拿 visitor/guest cookie 后重放，仍算匿名）→
+   `L2 browser_profile`（只读本机浏览器档案解密，改记 `access_mode=authorized_session`、**不计入匿名覆盖**）→
+   `L3 authorized`（`awr auth set <platform> --cookie ...`，默认不自动跑）→ `L4 client_bridge`（视频号）→ `L5 human`。
+   信封里给 `escalation{won_at,attempts,next,access_mode,counts_as_anonymous}`；`cookie_names_only` 只记名字，
+   **绝不落 cookie 值**。网络层 `UNREACHABLE_*` 不触发升级（换会话治不了 DNS/TLS 问题，会直接给出口建议）。
+   `--max-escalation {0,1,2,3}` 控制上限。
+9. **端点表是实测的，不是猜的**：`agent_wholly_reach/platform_endpoints.py` 收录 10 平台 60 级端点，
+   每级带 `level / method / headers / needs / returns / source / checked_at / confidence`，
+   `confidence` 三档 `verified`（当天真打通并看到数据，共 **25** 级）/ `likely` / `hypothesis`，
+   另有 `dead:true` 标记已确认下线的端点（如 nitter 全实例）。用 `probe_endpoint()` 可现场复测。
+   **看到 `hypothesis` 就别当成"能读"**——那是待验证假设。
+10. **签名墙：让页面自己签**（`--sign-replay {auto,on,off}`，默认 `auto`）。抖音 `a_bogus`、小红书 `x-s`、
+   知乎 `x-zse-96` 都由页面 JS 现算，纯 Python 复刻会随版本失效。做法是本地无头浏览器打开页面，
+   **截页面自己发出的 XHR**（`agent_wholly_reach/sign_replay.py`），信封里给 `sign_replay{mode,ok,reason,status,rows,productive}`。
+   实测：抖音视频页截到 5 条真评论；小红书自铸 `X-s/X-t` 被真接口接受（`system/config` 200 `code:0`）；
+   知乎被 302 到 `account/unhuman`，XHR 根本不发出——那时只能上会话。
+   `AWR_NO_SIGN_REPLAY=1` 全局关闭（不启浏览器）。`productive:false` 表示截到了 JSON 但没有正文行（可能是埋点请求）。
+11. **免签名的 App 端接口优先**：有些平台的 Web 接口在风控网关后面，App 接口不在。抖音就是例子——
+   `aweme/v1/web/aweme/detail/` 403 `ArgusSecurityPlugin`，而 `api5-normal-c-hl.amemv.com/aweme/v1/feed/?aweme_id=..&aid=1128`
+   **免 Cookie 免签名**返回 200/459 KB、7 条 aweme 带完整 `desc`/`author`/`statistics`。走 `plain_api.douyin_detail()`，
+   信封给 `plain_api{matched,recommended_count}`——App feed 会顺带返回推荐流，`matched` 区分目标与邻居。
+12. **每平台有自己的可读部分**：知乎问答正文是 40362（IP/设备级，cookie/UA/header 全部排除过），
+   但**日报 API 与答案评论可读**；小红书**正文可读**（`xsec_token` 就在 `/explore` SSR 里，每次 26–33 条，
+   且必须带 `Accept-Encoding: gzip` 否则被 302 到 `/login`），**评论必须 `web_session`**。
+   信封给 `platform_reader{reader,ok,rows,reason}`，别因为正文失败就说"整站不可读"。
 
 ## 返回信封
 
@@ -111,6 +176,10 @@ python awr.py domain "example.com"
 | TikTok | 非封禁出口下的评论 | 封禁出口下的一切 |
 | Reddit | Arctic Shift 归档评论树 | 实时官方树（403） |
 
+上表的"拿不到"是**匿名层的上限**，不是终点：`get` 会按六级链继续换路（页内 JSON 状态 → jina → wayback → CORS），
+失败后才用 `stop_reason` + `fallback_chain` 告诉你下一步该走哪层（`authorized_session` / `official_api` / `user_client_bridge` / `licensed_service`）。
+`docs` 类长文会进 `documents[].text_full_file`（`items[]` 为空是正常的：文章不是评论条目）。
+
 X 的两种"关注"要分开看：
 
 ```bash
@@ -153,3 +222,225 @@ agent-wholly-reach run weibo_session_deep --platform weibo --authorized -- --pos
 `auth status` 只显示字段名，不显示值；值只存在 `AWR_AUTH_FILE`（默认 `~/.config/agent-wholly-reach/auth.json`）。
 
 > 长篇自写内容的回退规则见 [`references/self-written-longform-fallback-1.6.375.md`](references/self-written-longform-fallback-1.6.375.md)（`session_self_write`；不得伪造第三方来源）。
+
+## 读正文与读评论：两条 lane，`read` 都跑
+
+`read <URL>` 按 URL 形状把请求分到两条 lane，**两条都跑，结果合并**：body lane 取页面正文，
+comment lane 取评论/回复/弹幕。评论是舆情语料，不是可有可无的附带品。
+
+### body lane（实时路由表，23 个 host）
+
+| 平台 | 适配器 |
+|---|---|
+| 通用网页 | `generic_article` · `firecrawl` · `nodriver` · `rsshub_feed` |
+| B站 | `bilibili_article` · `bilibili_article_media` · `bilibili_article_wbi_tree` |
+| 知乎问题页 | `zhihu_question`（stealth 浏览器）· `zhihu_question_answer_corpus` |
+| 知乎专栏 | `zhuanlan.zhihu.com` 走通用阶梯 |
+| 小红书 | `xhs_ssr_note` · `xhs_ssr_state` |
+| 公众号 | `wechat_mp_article`（正文常被墙，见下方防呆） |
+| GitHub | `github` |
+| V2EX | `v2ex` |
+| 雪球 | `xueqiu`（quote/search/hot 一体；`xueqiu_quote` 已合并删除） |
+| YouTube | `youtube_subtitle`（`youtube_transcript_api`，轮换 innertube 客户端） |
+| Reddit | `reddit_post_body`（`www` 是 JS 壳，`old.reddit.com` 才有正文） |
+| Tumblr | `tumblr_post` |
+| 抖音 | `douyin_video`（`v.douyin.com` 短链自动展开到 `iesdouyin.com`） |
+| 大众点评 | `dianping_rank` |
+| Bluesky | `bluesky_public` |
+
+### comment lane（实时路由表，26 个 host）
+
+| 平台 | 适配器 |
+|---|---|
+| Reddit | `reddit_light` · `reddit_redlib` · `reddit_archive` · `reddit_arctic_window` · `reddit_gql` |
+| 知乎 | `zhihu_answer_comments`（Tardis 端点已并入，自动 fallback）· `zhihu_article_comments` · `zhihu_question_hot_comments` |
+| 小红书 | `xhs_api` · `xhs_browser` · `xhs_comments_guest` · `xhs_dom_full` · `xhs_rednote_comments` · `xhs_comment_boundary` |
+| 抖音 | `douyin_comments` · `douyin_browser_api` · `douyin_complete_reply_tree` · `douyin_video` |
+| 快手 | `kuaishou_amagi_comments` · `kuaishou_dom_comments` · `kuaishou_h5_photo` · `kuaishou_sub_gate` |
+| TikTok | `tiktok_comments` |
+| Instagram | `instagram_anon_comments` · `instagram_igwatcher_replies` · `instagram_public_graphql` |
+| Facebook | `facebook_adlicio` · `facebook_mobile_replies` · `facebook_comment_plugin_boundary` · `facebook_permalink_comments` |
+| YouTube | `youtube_comments_api` |
+| B站 | `bilibili_danmaku_xml` · `bilibili_bas_package` |
+| 公众号 | `wechat_mp_comments` · `wechat_comment_token_variants` |
+| QQ频道 | `qq_channel_comments` · `qq_channel_replies` |
+| 大众点评 | `dianping_rank` |
+| 什么值得买 | `smzdm_comments` |
+| 百度地图 | `baidu_map_comments` |
+| Tumblr | `tumblr_canonical_notes` · `tumblr_bare_embed_boundary` |
+| Bluesky | `bluesky_public` |
+| 授权会话 | `authorized_browser` · `session_fetch` · `official_api` |
+
+### 第三条 lane：id 参数适配器（URL → 参数，21 条规则）
+
+`x.com/<handle>` → `x_public --handle`、`weibo.com/<uid>/<post-id>` → `--post-id`、
+`mafengwo/ctrip/amap` 的 poi id、bilibili BV/av/动态、douyin/youtube 视频 id、
+douban topic、instagram shortcode 等，规则在 `url_router._URL_ID_RULES`。
+导航路径（`x.com/explore`、`x.com/home`）被 `RESERVED_X_PATHS` 排除，不会当 handle。
+
+## 平台可读性全景（2026-12-12 实测，28 平台）
+
+| 状态 | 平台 |
+|---|---|
+| **正文完整（22）** | github / v2ex / xueqiu / bilibili / youtube / zhihu问题页 / 知乎专栏 / weibo / 小红书 / 抖音 / 快手 / facebook / instagram / tumblr / smzdm / 大众点评 / 百度地图 / rsshub / QQ频道 / bluesky / reddit / douyin短链 |
+| **仅评论（4）** | douban小组 / redd.it短链 / tiktok / x.com |
+| **读不到（2）** | **tieba**（`WALL_CAPTCHA`：403 body 即「百度安全验证」，换 IP 无用）；**公众号正文**（`WALL_SECURITY_CHECK`：六种方式全试过，curl_cffi Chrome 指纹都被服务端 501 拒绝；Wayback 存档可兜底） |
+
+已知上限：知乎问题页匿名只下发 **3 个答案**（页面自称 565 个，DOM 硬限制，滚动到死也不加载）；
+tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏，是平台边界。
+
+## 防呆：先读这十条，能省一半排查时间
+
+1. **`--budget` 别低于 90**，`read` 建议 120。cloakbrowser 单次约 26-48 s，budget 太小会把可用适配器误判成 TIMEOUT。
+2. **`ok: true` 不等于没撞墙**：`stop_reason` 记录的是传输链撞到的边界（如 `RATE_LIMITED`），
+   `ok`/`items` 记录的是有没有拿到数据。两者并存是设计（部分数据 + 命名边界）。判断成败只看 `ok` + `items`。
+3. **`200` 不等于读到**：微信正文、36氪都会返回 200 + 验证页；`documents[].chars`/`visible_chars` 才是真字数。
+   403 也不等于没读到：知乎问题页文档请求 403，但浏览器渲染后有完整答案（看 `items`，别看状态码）。
+4. **tieba / 公众号正文是硬墙**：`WALL_CAPTCHA` / `WALL_SECURITY_CHECK` = 平台拒绝本客户端，换代理无用。
+   不要循环重试同一 URL；直接换数据源（Wayback、搜索转述、别的平台）。
+5. **短链自动展开**：`b23.tv`、`v.douyin.com`、`redd.it`、`xhslink` 都会先解析再路由。贴短链进 `read` 即可，别手动找真实 id。
+6. **已合并/已删除的适配器别再点名**：`xueqiu_quote`→`xueqiu`、`zhihu_comments`→`zhihu_answer_comments`、
+   WBI 签名三套合一为 `research_bilibili_wbi_core.py`（改签名逻辑只改这一处）。
+   历史探针（`*_probe_*`、`*_boundary_*`、`*_gate_*` + 数字后缀）已按轮次清理，`run` 点名前先 `ls scripts/`。
+7. **`EGRESS_BLOCKED` 才换代理**，`WALL_*` 换镜像/换路。两者已在 bypass 链路按 body 内容区分（gzip 解压后判墙）。
+8. **知乎问题页 3 个答案是上限不是故障**：想拿更多只有登录态（`z_c0`）；专栏和热评匿名仍可读。
+9. **Windows 用 `.wr.ps1`**（内置 `chcp 65001` + `PYTHONUTF8=1`）；JSON 走 `--payload -`，别用 PS heredoc。
+10. **跑测试不联网**：`AWR_BYPASS=0`、`AWR_NO_ESCALATE=1`（DRL 侧 `DRL_NO_EGRESS_RETRY=1`），全量绿才是改动的通行证。
+
+## 两个具体的坑（实测确认）
+
+**reddit**：`www.reddit.com` 对所有 URL 形状只回 8,413 字符的 JS 壳（2026-10-30 起），
+`old.reddit.com` 才服务端渲染 340 KB 正文；`redd.it/<id>` 短链先展开到 `/comments/<id>`。
+
+**知乎问题页**：body lane 的 `zhihu_question`（stealth 浏览器）成功时，同 lane 的
+`zhihu_question_answer_corpus` 会被短路（`lane_already_satisfied`，0 ms）——那不是它坏了，
+是 lane 已满足，别再回头修它。
+
+完整适配器清单（docstring + 能力标签）见 `references/awr-adapters-full.md`。
+路由表实时数据用 `python awr.py channels --check` 核验。
+
+
+
+## 抓取九档决策链（拿到任何 URL 先读这段）
+
+> 目标：**用最低成本拿到最高保真内容**。每档有明确的触发条件和升级信号，禁止跳档乱试。
+
+| # | 档位 | 命令（scripts/runtime/） | 何时用 | 升级信号 |
+|---|---|---|---|---|
+| 1 | stdlib | `research_fetch_shim.py <url>` | 静态 HTML，无风控 | 正文空/只有壳 |
+| 2 | **mdream** | `research_mdream.py <url>` | 要 LLM 友好 Markdown，最快 | 需要去导航/去样板 |
+| 3 | **trafilatura** | `research_extract.py <url>` | 要「正文级」提取（去导航/广告/页脚） | 403/Cloudflare 页 |
+| 4 | **curl-cffi 梯子** | `research_scraptool.py <url>` | 有 TLS/UA 指纹风控（403/412） | 需要执行 JS |
+| 5 | **crawl4ai** | `research_crawl4ai.py <url>` | 页面必须 JS 渲染（SPA/懒加载） | 被指纹识别/挑战页 |
+| 6 | **lightpanda** | `research_lightpanda.py <url>` | 轻量 JS 渲染（省 10x 内存，WSL2） | 挑战页/需要持久会话 |
+| 7 | **cloakbrowser** | `scripts/access/research_authorized_browser.py` | 重反检测（登录墙前最后一档） | 需要交互操作 |
+| 8 | **camoufox** | `research_camoufox.py <url>` | Chromium 指纹被拉黑，换 Firefox 指纹 | 需要多步交互/推理 |
+| 9 | **browser-use** | `research_browser_use.py "<任务>"` | 需要 LLM 决策的交互式抓取（需 API key） | — |
+| 10 | **OSINT 侦探** | `scripts/adapters/misc/research_openosint.py username|email|shodan <t>` | 需要跨站身份/邮箱/IP 情报 | 深度画像→`research_maigret.py` |
+
+**每档统一信封**：`--json` 输出 `{"ok": bool, "content"/"markdown": str, "error": str|null}`。
+**NEED_SETUP 不是失败**——是「这档没配好」，按提示装完重试同档，或降一档继续。
+
+### NEED_SETUP 对照表
+
+| 提示 | 一条命令修复 |
+|---|---|
+| `lightpanda: WSL 未安装` | 管理员 PowerShell：`wsl --install`（重启后自动可用） |
+| `camoufox 浏览器本体未安装` | `python scripts/runtime/research_camoufox.py --install`（2.4GB） |
+| `browser_use: 需要 LLM key` | 设 `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`GOOGLE_API_KEY` 之一 |
+| `vendored chromium not found` | 从另一 skill 复制 `vendor/browser/chromium`（AWR 单装时） |
+| `mdream: node/mdream 缺失` | 重新解包插件（vendor/node/mdream + playwright driver 的 node.exe） |
+| `junction creation failed` | 删 `vendor/pw-browsers` 整个目录后重跑（适配器自动重建） |
+
+### 抓取层自检（遇到任何抓取问题先跑）
+
+```bash
+python scripts/runtime/research_extract.py --html -   # 管道自测：有输出=第 2/3 档正常
+python scripts/runtime/research_lightpanda.py --health   # WSL 链路状态
+python scripts/runtime/research_camoufox.py --health     # camoufox 状态
+python scripts/runtime/research_crawl4ai.py --health     # chromium+patchright 状态
+```
+
+## 七条工程防呆（踩过的坑，别再踩）
+
+0. **中文参数必须用 `.\drl.ps1`**：裸 `python scripts/drl.py start --question "中文"` 在 Windows 会落盘成乱码（`娴嬭瘯闂`）。PowerShell 里一律走 `./drl.ps1`。
+
+
+1. **cp314t wheel 陷阱**：PyPI 的 free-threaded wheel（`cp314-cp314t-win_amd64`）在标准 Python 3.14 上**加载即炸**（numpy 实测）。装包只认 `cp314-cp314-win_amd64` 或 `py3-none-any`。
+2. **pip 解析依赖用闭包**：`pip install <pkg> --target <dir> -i https://pypi.tuna.tsinghua.edu.cn/simple`——手工剥洋葱会漏 20+ 间接依赖（crawl4ai 实测 113 包）。
+3. **PyPI 官方源 SSL 会断流**：所有下载脚本带 ≥8 次重试 + 大小校验；大文件用镜像。
+4. **crawl4ai 浏览器启动**：**不要**用 `executable_path`（0.9.6 已删）或 `chrome_channel`（仍找 headless-shell）——用 **CDP 模式**（适配器已封装：自启 chromium `--remote-debugging-port` → `/json/version` → `browser_mode="cdp"`）。
+5. **patchright 浏览器布局**：需要 `vendor/pw-browsers/chromium-1248/chrome-win64/chrome.exe` 的 junction——适配器 `pw_browsers_layout()` 首跑自建，**打包时 junction 被跳过是正常的**。
+6. **改适配器内容会破坏 hash 锁定测试**：跑测试拿 `E - expected / E + actual` 对，把测试里的旧 sha256 写回；**不要**改 fixture hash（那是取证证据）。
+7. **sync 规则**：`scripts/sync_roots.py --check` 必须报 `no drift`；新增适配器要手动复制到 AWR（sync 只同步两边都有的同名文件）。
+
+## vendor 结构速查
+
+```
+vendor/
+├── runtime/{crawl4ai,extract,scrapling}   三个 Python 栈（sys.path 顺序见 vendor/README.md）
+├── browser/{chromium,lightpanda,camoucat}  浏览器二进制
+├── node/mdream/                           JS 包（用 vendor 内 node.exe 跑）
+└── pw-browsers/                           playwright junction 层（自建）
+```
+
+**改 vendor 前必读 `vendor/README.md`**（依赖矩阵 + 加新工具规则）。
+
+
+
+## 侦探模式（OSINT 公开信息调查）
+
+> 完整方法论在 `references/osint-playbook.md`（目标类型 → 工具链 → 证据格式 → 报告结构）。
+> 这里只放 agent 上手用的速查。
+
+### 工具矩阵（vendor/runtime/osint 已随包分发，零安装）
+
+| 目标 | 命令 | 覆盖 |
+|---|---|---|
+| username | `research_openosint.py username <handle>` | 78+ 站点一次性扫（sherlock 引擎） |
+| username（深度） | `research_maigret.py --username <handle> --output-dir <dir>` | 3000+ 站点 + profile 解析 |
+| username（快扫） | `research_sherlock.py --username <handle> --output-dir <dir>` | 400+ 站点（122 命中实测） |
+| email | `research_openosint.py email <addr>` | 注册枚举 + 泄露面 |
+| email | `research_holehe.py --email <addr> --output-dir <dir>` | 站点注册检测 |
+| email（头像） | `research_gravatar.py` | Gravatar 资料 |
+| domain/IP | `research_openosint.py shodan <ip>` | Shodan/VT/DNS 面 |
+| domain | `research_domain_recon.py` / `research_whois.py` | 子域枚举 + 注册信息 |
+| 批量 | `research_openosint.py multi <targets.txt>` | 多目标扫描 |
+
+### 侦探三原则（必须遵守）
+
+1. **证据链而非结论**：每条断言挂 来源URL + 时间 + 置信度 + 复现命令。
+2. **负面证据入账**：查过没命中的源也要记录（boundary receipts）。
+3. **交叉验证**：单工具命中=线索；≥2 独立来源一致=事实。
+
+### 防误判三条（每次报告前自检）
+
+- Sherlock/Maigret 命中必须**正文二次验证**（软 404 假阳性是常态）
+- WHOIS 隐私保护 ≠ 无注册人
+- 同名不同人：常见姓名必须 ≥2 条独立特征交叉
+
+### OSINT runtime 说明
+
+`vendor/runtime/osint`（132 包）= sherlock-project + maigret + holehe + openosint 2.40
+（16 工具 + MCP server）。适配器自动把 vendor 的 `bin/` 与 `PYTHONPATH` 注入子进程，
+**系统不需要装任何 OSINT 工具**。
+
+## 目录结构（一眼看懂每层是什么）
+
+| 路径 | 是什么 | 谁在用 |
+|---|---|---|
+| `awr.py` / `awr.ps1` | 命令入口（Windows 用 ps1，内置 UTF-8 修正） | 你 |
+| `SKILL.md` | 本文件：用法 + 防呆 | 你 |
+| `AGENT_CONTRACT.md` | 返回信封契约（schema/item_kind/缓存） | 你（读结果前看） |
+| `agent_wholly_reach/` | **主包**：cli / url_router / bypass_kernel / registry / channels / evidence | 运行时 |
+| `scripts/` | 289 个适配器脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
+| `tests/` | 976 个离线测试（不联网） | 改代码后跑 |
+| `references/` | 证据/边界/历史报告 | 排查时看 |
+| `assets/` | 运行时工具 + live-receipts 历史凭证快照（打包时排除） | 运行时 |
+| `vendor/` | 内置运行时：cloakbrowser（含 Chromium）、scrapling、curl_cffi | 无 pip 也能跑 |
+| `MANIFEST.md` / `README.md` / `UNRESTRICTED.md` / `CHANGELOG.md` | 交付/人类/解锁层/历史 | 人 |
+| `pyproject.toml` / `requirements*.txt` | Python 打包 | 安装 |
+
+**改代码的规则**：适配器改动在 `deep-research-loop/scripts/` 做（唯一源），然后
+`python scripts/sync_roots.py（仅 DRL）（仅 DRL）` 同步到 AWR；AWR 独有的（`agent_wholly_reach/` 包、SKILL.md、
+references/）直接在 AWR 改。改完跑两个 skill 的全量测试。

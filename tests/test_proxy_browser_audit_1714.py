@@ -17,11 +17,11 @@ def test_proxy_audit_receipt():
 
 
 def test_all_three_browser_tasks_accept_proxy():
-    seg = (ROOT / "scripts/research_bilibili_danmaku_segments.py").read_text(encoding="utf-8")
+    seg = (_paths.find_script(ROOT, "scripts/research_bilibili_danmaku_segments.py")).read_text(encoding="utf-8")
     assert 'def run_browser(bvid: str, oid: str, timeout: int, proxy: str | None = None)' in seg
     assert '**({"proxy": proxy} if proxy else {})' in seg
-    layers = (ROOT / "scripts/research_bilibili_all_layers.py").read_text(encoding="utf-8")
+    layers = (_paths.find_script(ROOT, "scripts/research_bilibili_all_layers.py")).read_text(encoding="utf-8")
     assert 'seg.run_browser(bvid or "", cid, args.timeout, args.proxy)' in layers
-    thread = (ROOT / "scripts/research_tumblr_thread.py").read_text(encoding="utf-8")
+    thread = (_paths.find_script(ROOT, "scripts/research_tumblr_thread.py")).read_text(encoding="utf-8")
     assert 'args.timeout, getattr(args, "proxy", None))' in thread
     assert '--proxy' in thread

@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json, subprocess, sys
 
 ROOT = Path(__file__).resolve().parents[1]
-S = ROOT / "scripts" / "research_bilibili_dynamic_media.py"
+S = _paths.find_script(ROOT / "scripts", "research_bilibili_dynamic_media.py")
 DRAW = ROOT / "assets" / "live-receipts-1.6.289" / "bilibili-dynamic-media-draw2"
 ARCH = ROOT / "assets" / "live-receipts-1.6.289" / "bilibili-dynamic-media-archive"
 

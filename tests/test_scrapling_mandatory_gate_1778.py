@@ -3,7 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import importlib.util
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location('gate1778', ROOT / 'scripts/research_scrapling_gate.py')
+_spec = importlib.util.spec_from_file_location('gate1778', _paths.find_script(ROOT, "scripts/research_scrapling_gate.py"))
 gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 ALL_METHODS, POLICY_SKIPPED, run_gate = gate.ALL_METHODS, gate.POLICY_SKIPPED, gate.run_gate

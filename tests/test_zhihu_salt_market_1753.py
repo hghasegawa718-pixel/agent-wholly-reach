@@ -67,7 +67,7 @@ def test_boundary_receipts_are_negative_evidence():
 
 
 def test_adapter_guardrails():
-    src = (ROOT / "scripts" / "research_zhihu_salt_market.py").read_text(encoding="utf-8")
+    src = (_paths.find_script(ROOT / "scripts", "research_zhihu_salt_market.py")).read_text(encoding="utf-8")
     assert "s.trust_env = False" in src
     assert "not row.get(\"is_free\")" in src
     assert "redact_media_url" in src

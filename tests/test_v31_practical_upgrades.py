@@ -41,7 +41,7 @@ def test_all_47_platform_routes_have_contracts_and_scripts():
                 missing_contracts.append((plat, r.channel))
             ch = ch_map.get(r.channel)
             script = ch.script if ch else None
-            if not script or not (PKG_ROOT / "scripts" / script).is_file():
+            if not script or not _paths.find_script(PKG_ROOT / "scripts", script).is_file():
                 missing_scripts.append((plat, r.channel, script))
 
     assert total >= 47

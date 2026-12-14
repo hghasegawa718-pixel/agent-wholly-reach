@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json, importlib.util
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/research_douyin_reply_tree_sfkj.py"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_douyin_reply_tree_sfkj.py")
 TREE = ROOT / "assets/live-receipts-1.6.327/douyin-reply-tree-1728"
 MEDIA = ROOT / "assets/live-receipts-1.6.327/douyin-video-review-1728"
 

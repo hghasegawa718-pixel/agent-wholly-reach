@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_media_discovery_enforce.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_discovery_enforce.py")
 P = ROOT / "assets" / "live-receipts-1.6.208" / "media-discovery-x-1208" / "media-discovery-result.json"
 ROOTDIR = P.parent
 
@@ -9,7 +9,7 @@ ROOTDIR = P.parent
 def test_default_budget_is_twenty_four():
     source = SCRIPT.read_text(encoding="utf-8")
     assert 'default=24' in source
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
 
 
 def test_twenty_four_direct_media_items_acquired():

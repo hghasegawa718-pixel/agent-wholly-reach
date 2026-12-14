@@ -3,7 +3,7 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/research_douyin_complete_reply_tree.py"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_douyin_complete_reply_tree.py")
 RECEIPT = ROOT / "assets/live-receipts-1.6.285/douyin-complete-reply-tree/douyin-complete-reply-tree-result.json"
 
 

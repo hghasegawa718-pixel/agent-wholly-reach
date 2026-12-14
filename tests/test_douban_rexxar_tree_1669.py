@@ -27,6 +27,6 @@ def test_second_douban_rexxar_tree():
  assert d['complete'] is False
 
 def test_script_does_not_read_session_state():
- s=(ROOT/'scripts'/'research_douban_rexxar_tree.py').read_text(encoding='utf-8')
+ s=(_paths.find_script(ROOT / "scripts", "research_douban_rexxar_tree.py")).read_text(encoding='utf-8')
  assert '"nested": 1' in s and '/replies?' in s
  assert 'cookies_read": False' in s and 'automatic_retries": 0' in s

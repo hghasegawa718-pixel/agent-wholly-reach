@@ -1,7 +1,7 @@
 from pathlib import Path
 import importlib.util, unittest
 SCRIPTS=Path(__file__).resolve().parents[1]/'scripts'
-spec=importlib.util.spec_from_file_location('research_youtube_comments_api_1558',SCRIPTS/'research_youtube_comments_api.py')
+spec=importlib.util.spec_from_file_location('research_youtube_comments_api_1558',_paths.find_script(SCRIPTS, "research_youtube_comments_api.py"))
 mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 class TestFullDefaults(unittest.TestCase):
  def test_budget_defaults_cover_live_full_tree(self):

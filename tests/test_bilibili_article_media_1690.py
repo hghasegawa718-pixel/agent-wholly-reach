@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json
 
 ROOT = Path(__file__).resolve().parents[1]
-S = ROOT / "scripts" / "research_bilibili_article_media.py"
+S = _paths.find_script(ROOT / "scripts", "research_bilibili_article_media.py")
 R = ROOT / "assets" / "live-receipts-1.6.290" / "bilibili-article-media" / "bilibili-article-media-result.json"
 RETRY = ROOT / "assets" / "live-receipts-1.6.290" / "bilibili-article-retry" / "retry.json"
 SHA = "fa4f598313a0d1059ee8cbae891988835acd702e81e4a0182c61817453bc23b4"

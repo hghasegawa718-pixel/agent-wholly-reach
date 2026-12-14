@@ -28,7 +28,7 @@ def test_no_continuation_plaintext():
   assert not re.search(r'nextpage=(?!<redacted>)[^\\\" ]{20,}',text),p.name
   assert not re.search(r'"(nextpage|repliesPage)"\s*:\s*"',text),p.name
 def test_redaction():
- if not (ROOT/'scripts/research_youtube_piped_tree.py').is_file():
+ if not (_paths.find_script(ROOT, "scripts/research_youtube_piped_tree.py")).is_file():
   import pytest
   pytest.skip('DRL dependency scripts are not bundled in agent-wholly-reach')
  sys.path.insert(0,str(ROOT/'scripts'))

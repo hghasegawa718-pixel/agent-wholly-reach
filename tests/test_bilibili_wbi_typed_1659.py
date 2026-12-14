@@ -2,7 +2,7 @@
 import importlib.util, json
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "research_bilibili_wbi_typed_comments.py"
+SCRIPT = _paths.find_script(Path(__file__).resolve().parents[1] / "scripts", "research_bilibili_wbi_typed_comments.py")
 
 def load():
     spec = importlib.util.spec_from_file_location("bili_wbi_typed", SCRIPT)

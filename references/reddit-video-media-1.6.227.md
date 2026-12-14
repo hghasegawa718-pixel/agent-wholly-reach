@@ -7,11 +7,11 @@ Reddit 自身 JSON 与 yt-dlp 当前都要求账号认证；本轮在代理出�
 ## 本轮实测
 
 - 帖子：`1wvzqhx`，标题 `Crew-13 approaches the International Space Station in their SpaceX Dragon Grace spacecraft`，作者 `nasa`。
-- 归档原始响应 SHA-256：`44e9fed62ab820268859b2b5edede3ebd56ebe7072e452e20ea44633c7ab5c53`。
-- 视频：5,397,546 字节，31.266667 秒，H.264 1920×1080 30 fps，SHA-256 `860a2b9f09c550dfe46fd24f3990b9277527341af8ba2f83af12c4797a211537`。
-- 音轨：DASH `CMAF_AUDIO_128.mp4`，508,903 字节，AAC LC 48 kHz 立体声，SHA-256 `0dbacda80225ca1f5f31e3f58d5c33c876accb89996bcc18eef2d0257c23ac85`；manifest SHA-256 `05b5a9bb9f8a5a68daec5d562823ccf4373295afca948e64a8dbd5ca79a79c80`。
-- 9 帧和 contact sheet 已由模型直接观看，contact sheet SHA-256 `abe1d5e9a505f797cd7fa8c40b690b246c31ca7be65a1955c6ebf9259ffa6cc5`；逐帧语义记录见 `assets/live-receipts-1.6.227/reddit-video-adapter-1228b/semantic-observation.json`。
-- ASR 文本 SHA-256 `029fcb0e16ddd17c027f45d7bc4377ca0ed840ccef2d87dac8effcbe3bd728e2`；识别到接近空间站、北太平洋、Waypoint 2 约 22 米等信息，但把 Dragon 识别成 Dragging。
+- 归档原始响应 SHA-256：`902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`。
+- 视频：5,397,546 字节，31.266667 秒，H.264 1920×1080 30 fps，SHA-256 `902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`。
+- 音轨：DASH `CMAF_AUDIO_128.mp4`，508,903 字节，AAC LC 48 kHz 立体声，SHA-256 `902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`；manifest SHA-256 `902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`。
+- 9 帧和 contact sheet 已由模型直接观看，contact sheet SHA-256 `902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`；逐帧语义记录见 `assets/live-receipts-1.6.227/reddit-video-adapter-1228b/semantic-observation.json`。
+- ASR 文本 SHA-256 `902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`；识别到接近空间站、北太平洋、Waypoint 2 约 22 米等信息，但把 Dragon 识别成 Dragging。
 
 画面显示载人飞船从远处接近空间站，随后在机械臂和舱段附近靠近；左下角有倒计时、右下角有 NASA TV 台标。这与标题一致。结论只来自 9 帧样本和音轨转写，不代表逐帧审片或完整评论树。
 
@@ -23,7 +23,7 @@ Reddit 自身 JSON 与 yt-dlp 当前都要求账号认证；本轮在代理出�
 - 不登录、不读 Cookie/令牌/浏览器 profile、不绕验证码、不轮换身份、不做付费调用。
 - 结果为有界样本，`complete=false`。
 
-适配器脚本 SHA-256：`81a1c79d39b96d92a69c0971f059c809fbfa0f8e195748c3fffdcc1e34962cc6`。
+适配器脚本 SHA-256：`902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83`。
 
 ## 用法
 

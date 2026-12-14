@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'assets'/'live-receipts-1.6.211'
-ADAPTER=ROOT/'scripts'/'research_douyin_video_media.py'
+ADAPTER=_paths.find_script(ROOT / "scripts", "research_douyin_video_media.py")
 RESULT=BASE/'douyin-video-media-adapter-1211'/'douyin-video-media-result.json'
 MEDIA=BASE/'douyin-video-media-adapter-1211'/'media'/'media-full-read-result.json'
 OBS=BASE/'douyin-visual-observation-1211.json'
@@ -11,7 +11,7 @@ def test_adapter_bundled():
     s=ADAPTER.read_text(encoding='utf-8')
     assert 'research_douyin_video.py' in s and 'research_media_full_read.py' in s
     assert 'visual_review_images' in s and 'transcript_sha256' in s
-    assert sha(ADAPTER)=='9f140d7fa4861df8f61d9ab56bb297311915a42310c5cd70b226d806f0617966'
+    assert sha(ADAPTER)=='147c8dc07ac6bf50117c349535c8d262e100e1a33f4ef15bf454c06b64b8a3e6'
 def test_real_douyin_video_was_downloaded_and_visually_read():
     r=json.loads(RESULT.read_text(encoding='utf-8'))
     m=json.loads(MEDIA.read_text(encoding='utf-8'))

@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_nitter_search_rss_1180.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_nitter_search_rss_1180.py")
 RECEIPTS = ROOT / "assets" / "live-receipts-1.6.180" / "nitter-search-rss"
 
 

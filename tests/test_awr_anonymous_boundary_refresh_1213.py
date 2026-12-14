@@ -5,7 +5,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import research_anonymous_boundary_refresh_1213 as probe
 BASE = ROOT / "assets" / "live-receipts-1.6.213" / "anonymous-boundary-refresh-1213"
 P = BASE / "anonymous-boundary-refresh-1213-result.json"
-ADAPTER = ROOT / "scripts" / "research_anonymous_boundary_refresh_1213.py"
+ADAPTER = _paths.find_script(ROOT / "scripts", "research_anonymous_boundary_refresh_1213.py")
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
 def test_adapter_is_bundled():
@@ -14,7 +14,7 @@ def test_adapter_is_bundled():
     assert "rate.taobao.com/feedRateList.htm" in s
     assert "club.jd.com/comment/productPageComments.action" in s
     assert "complete\": False" in s
-    assert sha(ADAPTER) == "2f0dbe0bac28aa465cfa60c056cb6ab7d67d26e8de3835eb7a0c7151db03ed4d"
+    assert sha(ADAPTER) == "4999f68772dc1299886b6a803ac6cc2531ae51b954a1edbea19c7b0fb9a39cca"
 
 def test_live_result_is_an_interface_boundary():
     d = json.loads(P.read_text(encoding="utf-8"))

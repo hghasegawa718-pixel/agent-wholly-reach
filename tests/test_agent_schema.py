@@ -216,7 +216,7 @@ def test_search_items_carry_snippet():
     from agent_wholly_reach import cli as c
     src = Path(c.__file__).read_text(encoding="utf-8")
     assert 'row["snippet"]' in src and "[:400]" in src
-    script = PKG_ROOT / "scripts" / "research_scholar_search.py"
+    script = _paths.find_script(PKG_ROOT / "scripts", "research_scholar_search.py")
     s = script.read_text(encoding="utf-8")
     assert 'a:summary' in s and 'abstract' in s
 

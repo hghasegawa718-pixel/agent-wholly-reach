@@ -2,7 +2,7 @@ import hashlib, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RESULT = ROOT / "assets/live-receipts-1.6.297/bilibili-dual-cursor-tree-two-sessions-av117629809328977/bilibili-dual-cursor-tree-result.json"
 RAW = RESULT.with_name("bilibili-dual-cursor-tree-raw.json")
-SCRIPT = ROOT / "scripts/research_bilibili_dual_cursor_tree.py"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_bilibili_dual_cursor_tree.py")
 
 def test_dual_cursor_receipt_is_a_bounded_union():
     d = json.loads(RESULT.read_text("utf-8"))

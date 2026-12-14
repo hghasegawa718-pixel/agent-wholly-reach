@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RECEIPT = ROOT / "assets/live-receipts-1.6.157/tiktok-direct-replies-full/tiktok-direct-replies-result.json"
-SCRIPT = ROOT / "scripts/research_tiktok_direct_replies.py"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_tiktok_direct_replies.py")
 
 
 def test_receipt_contract():

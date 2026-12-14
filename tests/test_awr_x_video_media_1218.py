@@ -17,7 +17,7 @@ def _local_receipt(p):
     return cand
 
 BASE=ROOT/"assets/live-receipts-1.6.218"
-ADAPTER=ROOT/"scripts/research_x_video_media.py"
+ADAPTER=_paths.find_script(ROOT, "scripts/research_x_video_media.py")
 P=BASE/"x-video-media-adapter-1218/x-video-media-result.json"
 OBS=BASE/"x-video-media-adapter-1218/x-video-visual-observation-1218.json"
 WECHAT=BASE/"wechat-comment-browser-raw.json"
@@ -27,7 +27,7 @@ def test_adapter_is_bundled():
     s=ADAPTER.read_text(encoding="utf-8")
     assert "research_media_full_read" in s and "api.fxtwitter.com" in s
     assert "cookies_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER)=="a3ef70e9f7c6f94df8cfd94d7d0e92ce3a2ead41ceffa38dcf4f49ecfe818022"
+    assert sha(ADAPTER)=="2c1ad1b4e030c413d369919b2c232ff3b4f00310696e713a186acc553be7c7b0"
 
 def test_live_x_video_receipt():
     d=json.loads(P.read_text(encoding="utf-8"))

@@ -4,12 +4,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import research_media_discovery_enforce as md
 P = ROOT / "assets" / "live-receipts-1.6.201" / "media-discovery-html-1201" / "media-discovery-result.json"
-SCRIPT = ROOT / "scripts" / "research_media_discovery_enforce.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_discovery_enforce.py")
 
 
 def test_text_suffixes_are_supported():
     assert md.TEXT_SUFFIXES == {".json", ".xml", ".html", ".htm", ".txt", ".md"}
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
 
 
 def test_html_receipt_media_is_acquired_without_token_persistence():

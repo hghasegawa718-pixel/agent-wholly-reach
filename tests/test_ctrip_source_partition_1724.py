@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "scripts/research_ctrip_comments.py"
+ADAPTER = _paths.find_script(ROOT, "scripts/research_ctrip_comments.py")
 RECEIPTS = ROOT / "assets/live-receipts-1.6.323/ctrip-source-partitions"
 
 

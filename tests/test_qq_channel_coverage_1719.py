@@ -4,7 +4,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'assets/live-receipts-1.6.321/qq-channel-coverage'
-SCRIPT = ROOT / 'scripts/research_qq_channel_replies.py'
+SCRIPT = _paths.find_script(ROOT, "scripts/research_qq_channel_replies.py")
 CASES = (
     ('main-post', 13, 52, 65, 11),
     ('embedded-post', 3, 4, 7, 0),

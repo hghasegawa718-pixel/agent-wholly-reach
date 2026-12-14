@@ -1,7 +1,7 @@
 import json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RESULT = ROOT / "assets/live-receipts-1.6.301/bilibili-dynamic-tree-full-415253806/bilibili-dynamic-tree-full-result.json"
-SCRIPT = ROOT / "scripts/research_bilibili_dynamic_tree_full.py"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_bilibili_dynamic_tree_full.py")
 
 def test_dynamic_children_use_page_cursor_and_close():
     d = json.loads(RESULT.read_text("utf-8"))

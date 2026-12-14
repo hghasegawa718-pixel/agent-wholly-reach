@@ -60,7 +60,7 @@ def test_interactive_commands_are_not_budget_truncated():
 
 
 def test_script_contract():
-    s = (ROOT / "scripts/research_bilibili_all_layers.py").read_text(encoding="utf-8")
+    s = (_paths.find_script(ROOT, "scripts/research_bilibili_all_layers.py")).read_text(encoding="utf-8")
     assert 'default=50000' in s
     assert "bas-package-{index}.decoded.json" in s
     assert "danmaku-union-full.txt" in s

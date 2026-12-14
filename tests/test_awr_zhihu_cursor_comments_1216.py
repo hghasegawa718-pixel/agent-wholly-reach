@@ -6,7 +6,7 @@ import research_zhihu_article_cursor_comments as zc
 BASE=ROOT/"assets/live-receipts-1.6.216"
 P=BASE/"zhihu-article-cursor-comments/result.json"
 C=BASE/"zhihu-article-cursor-comments/comments.json"
-ADAPTER=ROOT/"scripts/research_zhihu_article_cursor_comments.py"
+ADAPTER=_paths.find_script(ROOT, "scripts/research_zhihu_article_cursor_comments.py")
 BOUNDARY=BASE/"question-v5-browser-raw.json"
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -14,7 +14,7 @@ def test_adapter_is_bundled():
     s=ADAPTER.read_text(encoding="utf-8")
     assert "paging.next" in s and "url_sha256" in s
     assert "cookies_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER)=="ecb1650762e0a2f67c92712bf3c4c505c5154a17b257a55d149c4e0dd8d24c44"
+    assert sha(ADAPTER)=="a87f3becea0ffd51595c2ebd4010582748750ef8d4c84d14aaa1c30f9b305062"
 
 def test_live_cursor_result():
     d=json.loads(P.read_text(encoding="utf-8"))

@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib,json,importlib.util
 ROOT=Path(__file__).resolve().parents[1]
 R=ROOT/"assets/live-receipts-1.6.332/kuaishou-comment-closure-1733"
-ADAPTER=ROOT/"scripts/research_kuaishou_comment_closure.py"
+ADAPTER=_paths.find_script(ROOT, "scripts/research_kuaishou_comment_closure.py")
 
 def test_kuaishou_hint_closure_logic():
     spec=importlib.util.spec_from_file_location("ks_closure",ADAPTER)

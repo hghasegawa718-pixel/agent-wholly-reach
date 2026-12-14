@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib, json, ast
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_xhs_dom_full.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_xhs_dom_full.py")
 BASE = ROOT / "assets" / "live-receipts-1.6.317"
 MANIFEST = BASE / "receipt-manifest.json"
 

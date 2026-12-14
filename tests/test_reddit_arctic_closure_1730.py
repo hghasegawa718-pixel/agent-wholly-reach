@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib,json
 ROOT=Path(__file__).resolve().parents[1]
-SCRIPT=ROOT/"scripts/research_reddit_arctic_window.py"
+SCRIPT=_paths.find_script(ROOT, "scripts/research_reddit_arctic_window.py")
 R=ROOT/"assets/live-receipts-1.6.329/reddit-arctic-closure"
 
 def test_arctic_closure_contract():

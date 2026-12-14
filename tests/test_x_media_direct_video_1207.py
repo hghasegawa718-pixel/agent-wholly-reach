@@ -1,8 +1,8 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-DISC = ROOT / "scripts" / "research_media_discovery_enforce.py"
-READ = ROOT / "scripts" / "research_media_full_read.py"
+DISC = _paths.find_script(ROOT / "scripts", "research_media_discovery_enforce.py")
+READ = _paths.find_script(ROOT / "scripts", "research_media_full_read.py")
 FIRST = ROOT / "assets" / "live-receipts-1.6.207" / "media-discovery-x-1207" / "media-discovery-result.json"
 SECOND = ROOT / "assets" / "live-receipts-1.6.207" / "media-discovery-x-1207b" / "media-discovery-result.json"
 MP4 = ROOT / "assets" / "live-receipts-1.6.207" / "direct-mp4-1207b" / "media-full-read-result.json"
@@ -13,8 +13,8 @@ def test_adapters_have_direct_media_route():
     r = READ.read_text(encoding="utf-8")
     assert 'priority = {"direct_media": 0, "declared_media": 1, "video_page": 2}' in d
     assert "DIRECT_VIDEO_RE" in r and '"status": "direct_download"' in r
-    assert hashlib.sha256(DISC.read_bytes()).hexdigest() == "45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec"
-    assert hashlib.sha256(READ.read_bytes()).hexdigest() == "fecac638447b35e11c4d4ab564ed28fb165ef49884c3289f43523961fffc6099"
+    assert hashlib.sha256(DISC.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
+    assert hashlib.sha256(READ.read_bytes()).hexdigest() == "07beccc3f6b1752e0a41545b942e59791533974da21d3a1c79c298e5d0c1ac4f"
 
 
 def test_discovery_improves_and_direct_mp4_is_read():

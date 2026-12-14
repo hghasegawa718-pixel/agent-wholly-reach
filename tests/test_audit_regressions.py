@@ -296,7 +296,7 @@ def test_release_manifest_strict_utf8_without_bom():
 
 
 def test_wechat_mp_comments_never_silently_reads_external_auth(tmp_path):
-    script = SCRIPTS_DIR / "research_wechat_mp_comments.py"
+    script = _paths.find_script(SCRIPTS_DIR, "research_wechat_mp_comments.py")
     env = dict(os.environ)
     env.pop("AWR_SESSION_COOKIE", None)
     env["USERPROFILE"] = str(tmp_path)

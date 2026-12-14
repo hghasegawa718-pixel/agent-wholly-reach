@@ -154,6 +154,9 @@ def render_markdown(envelope: dict[str, Any]) -> str:
         meta_parts.insert(0, f"平台: `{envelope['platform']}`")
     if envelope.get("stop_reason"):
         meta_parts.append(f"边界: `{envelope['stop_reason']}`")
+    if envelope.get("access_mode") and envelope["access_mode"] != "anonymous":
+        # Surface sessions that are NOT anonymous coverage (escalation L2+).
+        meta_parts.append(f"会话: `{envelope['access_mode']}`")
     lines.append(" · ".join(meta_parts))
     if envelope.get("stop_hint"):
         lines.append(f"\n> {envelope['stop_hint']}")

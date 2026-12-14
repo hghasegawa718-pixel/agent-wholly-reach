@@ -59,10 +59,10 @@ def test_fixed_caps_present_in_both_roots():
     if not DRL_ROOT.is_dir() or not awr.is_dir():
         pytest.skip("one of the script roots is absent in this environment")
     for root in (DRL_ROOT, awr):
-        bili = (root / "research_bilibili_comments.py").read_text(encoding="utf-8")
+        bili = _paths.find_script(root, "research_bilibili_comments.py").read_text(encoding="utf-8")
         assert "must be between 1 and 200" in bili, f"{root}: bilibili page cap regressed"
         assert "must be between 1 and 10" not in bili, f"{root}: old page cap is back"
-        yt = (root / "research_youtube_comments_api.py").read_text(encoding="utf-8")
+        yt = _paths.find_script(root, "research_youtube_comments_api.py").read_text(encoding="utf-8")
         assert "pages_at_start" in yt, f"{root}: youtube budget fix missing"
         assert "len(self.pages) < pages" not in yt, f"{root}: accumulating budget is back"
 

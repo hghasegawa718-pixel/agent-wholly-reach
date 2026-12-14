@@ -52,7 +52,7 @@ class TikTokCursorSweepTests(unittest.TestCase):
         self.assertFalse(result["proxy_rotation"])
 
     def test_legacy_mode_still_in_source(self):
-        source = (ROOT / "scripts/research_tiktok_signed_comments.py").read_text(encoding="utf-8")
+        source = (_paths.find_script(ROOT, "scripts/research_tiktok_signed_comments.py")).read_text(encoding="utf-8")
         self.assertIn('"--no-sweep"', source)
         self.assertIn("legacy_has_more", source)
         self.assertIn("fixed_cursor_sweep", source)

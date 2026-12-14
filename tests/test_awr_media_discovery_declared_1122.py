@@ -3,7 +3,7 @@ import hashlib, sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import research_media_discovery_enforce as md
-SCRIPT = ROOT / "scripts" / "research_media_discovery_enforce.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_discovery_enforce.py")
 
 
 def test_expanded_host_suffix_matching():
@@ -25,4 +25,4 @@ def test_declared_media_field_is_discovered():
 
 def test_signed_url_still_skipped_and_script_hash():
     assert md.clean_url("https://example.net/a.mp4?xsec_token=abc", declared_media=True)[1] == "signed_url_skipped"
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"

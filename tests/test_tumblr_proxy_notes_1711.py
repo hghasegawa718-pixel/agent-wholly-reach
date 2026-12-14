@@ -22,9 +22,9 @@ def test_tumblr_proxy_window():
 
 
 def test_proxy_reaches_browser_task():
-    src = (ROOT / "scripts/research_tumblr_notes.py").read_text(encoding="utf-8")
+    src = (_paths.find_script(ROOT, "scripts/research_tumblr_notes.py")).read_text(encoding="utf-8")
     assert 'def run_browser(url: str, script: str, timeout: int, proxy: str | None = None)' in src
     assert '**({"proxy": proxy} if proxy else {})' in src
     assert '--proxy' in src
-    canonical = (ROOT / "scripts/research_tumblr_canonical_notes.py").read_text(encoding="utf-8")
+    canonical = (_paths.find_script(ROOT, "scripts/research_tumblr_canonical_notes.py")).read_text(encoding="utf-8")
     assert 'args.proxy,' in canonical

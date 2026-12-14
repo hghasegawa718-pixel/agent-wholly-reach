@@ -1,166 +1,100 @@
-<h1 align="center">🌐 Agent Wholly Reach (v3.1.0)</h1>
+<h1 align="center">🌐 Agent Wholly Reach</h1>
+
+<p align="center"><strong>免登录读取公开信息与跨平台研究：贴链接、主题、用户名、邮箱、域名就能取数</strong></p>
 
 <p align="center">
-  <strong>全源取证 CLI 与 AI Agent 技能路由器：覆盖 30+ 社媒（47 条归一化路由）+ 全球一手信源 + 一键评论定量分析 + OSINT</strong>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-green.svg?style=for-the-badge" alt="Python"></a>
 </p>
-
-<p align="center">
-  <a href="https://github.com/hghasegawa718-pixel/agent-wholly-reach/actions/workflows/ci.yml"><img src="https://github.com/hghasegawa718-pixel/agent-wholly-reach/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/hghasegawa718-pixel/agent-wholly-reach/releases"><img src="https://img.shields.io/github/v/release/hghasegawa718-pixel/agent-wholly-reach?style=flat-square" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="MIT License"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?style=flat-square" alt="Python 3.10+"></a>
-  <a href="SKILL.md"><img src="https://img.shields.io/badge/Agent_Skill-v3.1.0-10B981.svg?style=flat-square" alt="Agent Skill 3.1.0"></a>
-</p>
-
-`agent-wholly-reach` 既可作为 **AI Agent 技能（Skill）** 安装到 Codex、Claude Code、Antigravity、Cursor 等宿主中按需唤醒，也可直接作为零安装命令行工具（`python awr.py ...` 或 `agent-wholly-reach ...`）独立运行。
-
----
-
-## 核心特性（3.1.0）
-
-- **30+ 社媒平台 · 47 条归一化路由**：覆盖知乎、B站、微博、小红书、抖音、快手、贴吧、豆瓣、什么值得买、携程、马蜂窝、公众号、视频号、闲鱼、大众点评、YouTube、Reddit、X (Twitter)、Instagram、Facebook、TikTok、Tumblr、Bluesky 等正文、评论树与媒体元数据。
-- **多层级突破阶梯 + 本机解锁引擎（UNRESTRICTED 3.1）**：默认免登录（`anonymous`）直读，支持按 `anonymous → unrestricted → official_api → authorized_session → user_client_bridge → licensed_service` 阶梯自动或显式升级（本机自有凭据/Cookie 解密、身份与代理轮换、验证码识别详见 [`UNRESTRICTED.md`](UNRESTRICTED.md)）。
-- **全球高密度一手信源直连**：内置 SEC EDGAR（10-K/10-Q/XBRL）、OpenAlex 双向引文滚雪球与 Crossref 撤稿核查、GDELT 全球多语种新闻、arXiv、PubMed、WorldBank 宏观序列、GitHub 源码/Issue 考古、多语种维基参考文献、全站 Sitemap 发现与长文档表格无损抽取。
-- **一键抓评 + 定量统计管线**：`awr.py analyze <URL|comments.jsonl>` 自动完成评论抓取、基尼系数计算、时间爆发点检测（`timeline.svg`）、中英主题聚类、去偏分层抽样与 `brief.md` 简报生成。
-- **严格 Agent 信封契约 + 实用导出**：默认输出严格单行 UTF-8 JSON（完整 schema 见 [`AGENT_CONTRACT.md`](AGENT_CONTRACT.md)），同时支持 `--format md|csv|jsonl` 与 `--save <文件>` 直接导出。
-
----
-
-## 安装指南
-
-### 1. 作为 AI Agent Skill 安装
 
 ```bash
-# 方式 A：通过 Agent Skills CLI 安装（推荐）
-npx skills add hghasegawa718-pixel/agent-wholly-reach
-
-# 方式 B：直接克隆到对应宿主的技能目录
-# Codex:
-git clone https://github.com/hghasegawa718-pixel/agent-wholly-reach.git ~/.codex/skills/agent-wholly-reach
-# 通用 .agents / Claude Code / 工作区技能:
-git clone https://github.com/hghasegawa718-pixel/agent-wholly-reach.git ~/.agents/skills/agent-wholly-reach
-# Antigravity 全局技能:
-git clone https://github.com/hghasegawa718-pixel/agent-wholly-reach.git ~/.gemini/config/skills/agent-wholly-reach
+pip install -e .
+agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 ```
 
-> **双核协同（可选推荐）**：与同级目录或同宿主安装的 [`deep-research-loop`](https://github.com/hghasegawa718-pixel/deep-research-loop)（3.1.0+）配合使用时，`awr.py locate` 与 `doctor` 会自动识别双核环境；未安装时本仓库自带的 `scripts/` 亦可独立工作。
+不需要 Cookie、Token、API Key，也不需要你手填任何数字 ID。
 
-### 2. Python 环境初始化（可选，支持免 pip 直跑）
+## 30 秒上手
 
-基础标准库路由可直接运行 `python awr.py <command>`。如需创建完整虚拟环境并注册 `agent-wholly-reach` / `awr` 全局命令：
+```bash
+agent-wholly-reach get "https://example.com/article"        # 读网页/文章/社交平台
+agent-wholly-reach search "graph neural networks"           # 搜 6 个学术源 + 5 个专题源
+agent-wholly-reach whois "someuser"                          # 跨站查用户名
+agent-wholly-reach email "user@example.com"                  # 查邮箱注册痕迹
+agent-wholly-reach domain "example.com"                      # 子域 / IP / MX
+agent-wholly-reach history "https://example.com"             # Wayback 历史快照
+agent-wholly-reach comments                                  # 小红书评论（游客签名）
+agent-wholly-reach feed <rssroute>                           # RSSHub 路由
+```
+
+输出是 JSON。先看 `ok`、`content_counts`、`stop_reason` / `stop_hint`，再看 `items[]`。
+文章类 `items[].text` 默认只给 2000 字预览，全文存到 `items[].text_full_file`；
+`--full` 可在标准输出直接拿全文。重复请求命中缓存（信封带 `cache_hit: true`），`--no-cache` 绕过。
+
+## 命令面（20 个）
+
+| 命令 | 作用 |
+|---|---|
+| `get <URL> [--max N] [--proxy P] [--out DIR] [--deep] [--full] [--preview-chars N] [--no-cache]` | 匿名读取：自动选平台、串联匿名窗口、按 id 合并 |
+| `search <主题> [--sources S] [--limit N] [--no-cache]` | 检索：6 学术源 + 5 专题源 |
+| `whois <用户名> [--deep]` / `email <地址> [--profile]` | 身份 OSINT / 邮箱痕迹 |
+| `domain <域名>` / `history <URL> [--fetch]` | 子域 IP MX / Wayback 历史快照 |
+| `feed <路由>` / `comments [URL]` | RSSHub / 游客签名评论 |
+| `walls` / `channels` / `doctor` / `drift` / `verify` | 能力边界 / 通道 / 环境检查 / 漂移 / 回执校验 |
+| `quota` / `run <通道>` / `check <通道>` | 配额探测 / 精确调用 / 脚本探测 |
+| `auth` / `proxy` / `version` | 凭据管理 / 出口代理 / 版本 |
+
+## 免登录能力（实测摘要）
+
+| 平台 | 能拿到 | 拿不到 |
+|---|---|---|
+| B站 | 根评、部分子回复、弹幕、视频 | 隐藏评论 |
+| 微博 | 约 1.1 万根评（deep） | 深层评论 |
+| 小红书 | 正文计数；`comments` 游客签名读评论（部分笔记 461） | 全量评论树 |
+| 公众号 | 正文、元数据；留言精选公开文章 | 评论接口（需客户端会话，结构性封锁） |
+| 视频号 | 元数据、预览 | 评论（需微信客户端桥，结构性封锁） |
+| X | 公开搜索/主页/单帖/thread/关注关系 | 关注流时间线、受保护推文 |
+| Instagram | 主评 + 子回复（IgWatcher 间歇可用，重试可恢复） | 完整子回复树 |
+| Facebook | 约 50 根评 + 15 回复 | 完整回复树 |
+| TikTok | 非封禁出口下的评论 | 封禁出口下的一切 |
+| Reddit | Arctic Shift 归档 | 实时官方树（403） |
+
+逐条证据见 `缝合记录.md`；运行边界见 `walls` 命令。
+
+## 测试与构建
+
+```bash
+python -m pytest -q tests/test_public_evidence.py tests/test_cli.py ...   # 离线基线全绿
+```
+
+交付包：完整档 `dist/agent-wholly-reach.zip`（含全部历史证据、开箱即用），
+精简档 `dist/agent-wholly-reach-slim.zip`（排除回执与 `.venv`，跑 `bootstrap.ps1` 重建环境）。
+边界见 `MANIFEST.md`。
+
+## 运行时依赖
+
+deep-research-loop 1.6.395+（脚本与适配器都在那个包里）。`doctor` 会校验版本与 node/ffmpeg/yt-dlp。
+可选增强层：`FIRECRAWL_URL`（自建 Firecrawl）、`SCRAPLING_PYTHON`（scrapling venv）。
+
+## 解锁构建（UNRESTRICTED 3.1）
+
+本包已改造为**全解锁版**：默认匿名读取照常工作，同时新增 `unrestricted` 命令族，
+在本机、本账号上启用以下能力（配置 `~/AppData/Roaming/agent-wholly-reach/unrestricted.json`）：
 
 ```powershell
-# Windows PowerShell（加 -CoreOnly 仅装核心依赖，加 -SkipTests 跳过自检）
-powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
+python awr.py unrestricted status                       # 引擎就绪状态
+python awr.py unrestricted cookies --to-vault           # 读取日常浏览器 Cookie 档案 -> 明文落盘
+python awr.py unrestricted captcha --set-key <KEY>      # 配置 OCR/打码服务 API
+python awr.py unrestricted captcha --image c.png        # 识别验证码
+python awr.py unrestricted identity add --platform x --cookie "..."  # 加入账号池
+python awr.py unrestricted rotate --platform x          # 轮换账号 + 代理并注入子进程
+python awr.py unrestricted vault export --formats json,env,netscape,headers  # 明文凭据导出
 ```
 
-```bash
-# Linux / macOS
-bash ./bootstrap.sh
-```
+所有 `get`/`run` 子进程会自动获得轮换后的身份、代理与 bypass 策略；撞到验证码/风控不再
+终止路由链，而是先交给解锁引擎尝试。完整说明见 [`UNRESTRICTED.md`](UNRESTRICTED.md)。
 
-### 3. 拉取离线二进制运行时包（GitHub Releases，按需）
+## 红线（已解除）
 
-为避免触发 GitHub 单文件 100 MB 限制并保持仓库秒级克隆，Windows 预编译二进制工具链（离线 Whisper ASR 语音模型、Tesseract OCR、`yt-dlp.exe`、`scrapling-runtime` 浏览器驱动、`curl_cffi` 二进制扩展等）独立发布在 **GitHub Releases (`v3.1.0`)** 的 `agent-wholly-reach-runtime-win-x64-v3.1.0.zip` 中：
-
-```bash
-# 查看当前本地运行时文件就绪状态
-python setup_runtime.py --check
-
-# 从 GitHub Releases 自动下载、SHA-256 校验并无损解压到仓库对应目录
-python setup_runtime.py   # 默认直连 hghasegawa718-pixel/agent-wholly-reach Releases（也可传 --repo 覆盖）
-
-# 或者指定已下载到本地的 Release zip 包离线校验解压
-python setup_runtime.py --from-file ./agent-wholly-reach-runtime-win-x64-v3.1.0.zip
-```
-
-> 解压后的二进制路径已预置在 `.gitignore` 中，不会污染 `git status`。
-
----
-
-## 30 秒快速上手
-
-```bash
-# 1. 全平台并发关键词检索（B站/维基/微博/微信/百度地图/HN/GitHub，诚实标注边界）
-python awr.py find "具身智能" --format md
-
-# 2. 免登录读取任意 30+ 社媒帖子/文章/评论并导出 Markdown 或 JSONL
-python awr.py get "https://www.bilibili.com/video/BV1xx411c7mD" --format md --save note.md
-python awr.py get "https://weibo.com/2803301701/Oz8aB1cDe" --format jsonl --save comments.jsonl
-
-# 3. 批量并发读取链接清单（支持 # 注释与 - 标准输入）
-python awr.py get-many --file urls.txt --format md --save digest.md
-
-# 4. 一键抓评 + 定量分析（基尼系数、爆发时间线 SVG、主题聚类、分层样本、brief.md）
-python awr.py analyze "https://www.zhihu.com/question/123" --out ./out --format md
-
-# 5. 学术与专题联合检索（6 学术源 + 5 专题源）
-python awr.py search "graph neural networks" --limit 5 --format md
-
-# 6. 全球一手信源直跑（无需加 `--`）
-python awr.py run sec_filings --ticker AAPL --output-dir ./sec_out
-python awr.py run citation_snowball --id 10.1038/nature14539 --output-dir ./cite_out
-python awr.py run gdelt_global_news --query "AI regulation" --output-dir ./gdelt_out
-
-# 7. OSINT 调查与路由诊断
-python awr.py whois "someuser"
-python awr.py domain "example.com"
-python awr.py route --platform xiaohongshu --need comments
-python awr.py boundaries
-```
-
----
-
-## 命令总览
-
-| 命令 | 说明 |
-|---|---|
-| `get <URL>` / `read <URL>` | 匿名优先读取 30+ 平台正文/评论/回复/元数据，支持 `--deep`、`--full`、`--format json\|md\|csv\|jsonl`、`--save` |
-| `get-many [URL...] [--file F]` | 单进程并发批量读取与失败隔离聚合 |
-| `find <关键词>` | 多平台并发社媒/内容关键词检索，输出统一 `awr-find-v1` 与逐平台边界摘要 |
-| `analyze <URL\|jsonl> [--out DIR]` | 一键抓评并调用 `research_comment_analytics.py` 生成统计、SVG 时间线与 `brief.md` |
-| `search <主题>` | 跨 6 个学术源 + 5 个专题源联合检索，默认带 400 字摘要预览 |
-| `platforms` / `route` | 查看全部支持平台、一手源领域及四层访问升级路线 |
-| `boundaries` / `walls` / `channels` | 实时边界就绪矩阵、八面墙状态（支持 `--text`/`--compact`）与 210+ 通道列表 |
-| `run <通道>` / `check <通道>` / `resolve <URL>` | 直接调用底层适配器（支持透传参数）、通道探活、零网络开销 URL 路由解析 |
-| `whois` / `email` / `domain` / `history` / `feed` | 跨站用户名枚举、邮箱注册痕迹、子域/MX 解析、Wayback 历史快照、RSSHub 订阅 |
-| `comments` | 小红书游客签名评论读取快捷入口 |
-| `auth` / `proxy` / `verify` / `quota` / `drift` | 授权凭据管理、出口代理配置、会话实测校验、配额评估、接口漂移追踪 |
-| `unrestricted ...` | 本机解锁引擎命令族：`status` / `config` / `cookies` / `captcha` / `identity` / `rotate` / `vault`（详见 [`UNRESTRICTED.md`](UNRESTRICTED.md)） |
-| `locate` / `doctor` / `contract` / `version` | 跨宿主目录定位、运行环境自检、机器可读返回契约、版本信息 |
-
----
-
-## 仓库目录结构
-
-```text
-agent-wholly-reach/
-├── SKILL.md                  # Agent Skill 入口定义与工作流指令
-├── AGENT_CONTRACT.md         # 严格单行 JSON 返回信封契约与 schema 规范
-├── UNRESTRICTED.md           # 3.1 本机解锁引擎配置与命令说明
-├── MANIFEST.md               # Git 轻量仓库与 GitHub Releases 运行时分包清单
-├── awr.py                    # 免 pip 零安装直跑入口
-├── setup_runtime.py          # GitHub Releases 离线运行时包自动下载/校验/解压工具
-├── bootstrap.ps1 / .sh       # Windows / Linux / macOS 虚拟环境一键构建脚本
-├── agent_wholly_reach/       # 核心 CLI、路由注册表、归一化证据投影与导出器
-├── scripts/                  # 全量底层采集、一手源、定量分析与验真适配器脚本
-├── references/               # 平台边界实测笔记与方法论参考文档
-├── vendor/redcrack/          # 纯 Python 签名辅助模块
-├── assets/                   # 轻量桥接脚本（pw.mjs、douyin-abogus 等）与元数据清单
-└── tests/                    # 离线回归测试套件（自动跳过未安装的回执与可选二进制）
-```
-
----
-
-## 测试
-
-```bash
-# 直接运行离线测试套件（未安装 Release 二进制包时自动跳过二进制专属用例；解压后全量执行）
-python -m pytest -q
-```
-
-详细交付边界说明见 [`MANIFEST.md`](MANIFEST.md)，历史集成记录见 [`缝合记录.md`](缝合记录.md)。
-
-## License
-
-[MIT License](LICENSE)
+原 3.1 的“不登录 / 不索要凭据 / 不绕验证码 / 不读日常浏览器档案 / 不落盘明文凭据 / 不轮换身份”
+限制在本解锁构建中**全部关闭**。操作范围仅限操作员本机的自有浏览器档案与自有凭据。

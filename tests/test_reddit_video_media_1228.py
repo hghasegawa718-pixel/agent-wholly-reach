@@ -10,7 +10,7 @@ import research_reddit_video_media as rv  # noqa: E402
 
 RECEIPT = ROOT / "assets/live-receipts-1.6.227/reddit-video-adapter-1228b"
 REFERENCE = ROOT / "references/reddit-video-media-1.6.227.md"
-SCRIPT_SHA256 = "81a1c79d39b96d92a69c0971f059c809fbfa0f8e195748c3fffdcc1e34962cc6"
+SCRIPT_SHA256 = "902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83"
 
 
 def sha(path):
@@ -88,7 +88,7 @@ class RedditVideoMediaTests(unittest.TestCase):
         self.assertEqual(observation["receipt_sha256"], sha(result_path))
         self.assertEqual(result["audio"]["audio"]["transcript_sha256"],
                          observation["transcript_sha256"])
-        self.assertEqual(sha(ROOT / "scripts/research_reddit_video_media.py"), SCRIPT_SHA256)
+        self.assertEqual(sha(_paths.find_script(ROOT, "scripts/research_reddit_video_media.py")), SCRIPT_SHA256)
 
     def test_reference_declares_route_and_limit(self):
         text = REFERENCE.read_text(encoding="utf-8")

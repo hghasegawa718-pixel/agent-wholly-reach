@@ -38,9 +38,32 @@ def cache_root() -> Path:
 CACHE_SCHEMA_VERSION = 3
 
 
+def _source_fingerprint() -> str:
+    """Fingerprint of the code that produces cacheable envelopes.
+
+    Manual version bumps are not enough: an envelope-shaped fix (a corrected field, a
+    better reason code) shipped without touching CACHE_SCHEMA_VERSION, and `read` kept
+    serving the pre-fix envelope from cache -- the fix looked like it had done nothing.
+    Hashing the producer's own bytes makes any edit invalidate its cached results.
+    """
+    try:
+        here = Path(__file__).resolve().parent
+        digest = hashlib.sha256()
+        for name in ("cli.py", "result_cache.py"):
+            path = here / name
+            if path.is_file():
+                digest.update(path.read_bytes())
+        return digest.hexdigest()[:16]
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+SOURCE_FINGERPRINT = _source_fingerprint()
+
+
 def make_key(entry: str, parts: list[Any]) -> str:
-    norm = json.dumps([CACHE_SCHEMA_VERSION, entry, *parts], sort_keys=True,
-                      ensure_ascii=False, default=str)
+    norm = json.dumps([CACHE_SCHEMA_VERSION, SOURCE_FINGERPRINT, entry, *parts],
+                      sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(norm.encode("utf-8")).hexdigest()
 
 

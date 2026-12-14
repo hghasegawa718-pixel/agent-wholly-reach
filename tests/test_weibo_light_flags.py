@@ -16,7 +16,7 @@ import pytest
 CANDIDATES = [
     Path.home() / ".codex/skills/agent-wholly-reach/scripts/research_weibo_light.py",
     Path.home() / ".codex/skills/deep-research-loop/scripts/research_weibo_light.py",
-    Path(__file__).resolve().parents[1] / "scripts" / "research_weibo_light.py",
+    _paths.find_script(Path(__file__).resolve().parents[1] / "scripts", "research_weibo_light.py"),
 ]
 
 

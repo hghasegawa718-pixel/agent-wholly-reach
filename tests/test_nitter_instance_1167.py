@@ -13,5 +13,5 @@ def test_receipt():
  assert d['complete'] is False and d['constraints']['no_cookies_or_profile'] is True
  t=json.loads((D/'timeline-result.json').read_text('utf-8'))
  assert t['instance']=='nitter.kareem.one' and len(t['items'])==20 and t['complete'] is False
- instances=(ROOT/'scripts/research_nitter_instances.py').read_text('utf-8')
+ instances=(_paths.find_script(ROOT, "scripts/research_nitter_instances.py")).read_text('utf-8')
  assert 'nitter.kareem.one' in instances

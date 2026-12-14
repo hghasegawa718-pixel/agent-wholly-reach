@@ -1,0 +1,2183 @@
+{
+ "count": 118,
+ "by_required_signature": {
+  "none": [
+   "access_doctor",
+   "agent_reach_setup",
+   "amap_gate_1778",
+   "browser_render",
+   "commerce_review_boundary_1761",
+   "community",
+   "community_coverage",
+   "egress",
+   "egress_probe",
+   "fetch_fallback",
+   "fetch_shim",
+   "fliggy_review_closure_1774",
+   "frontier",
+   "gate_runtime_1792",
+   "jd_gate_1780",
+   "jina_reader",
+   "public_egress_recovery_1790",
+   "public_index",
+   "runtime",
+   "scrapling_doc_audit_1777",
+   "search_backends",
+   "social_search",
+   "taobao_gate_1783",
+   "unrestricted",
+   "weibo_deep_param_gate_1787",
+   "x_timeline_gate_1786",
+   "xueqiu_quote"
+  ],
+  "--confidence-band|--evidence|--falsification|--file|--file|--file|--file|--file|--hypothesis|--hypothesis|--id|--id|--out|--question|--rating|--source-id|--text|--text|--tier": [
+   "ach"
+  ],
+  "--category|--city|--input|--output-dir|--output-dir|--output-dir|--output-dir|--url": [
+   "acquisition_gap"
+  ],
+  "--action|--input|--output-dir|--platform": [
+   "agent_reach"
+  ],
+  "--output-dir|--poi-id": [
+   "amap_review_gate",
+   "mafengwo_poi_comments",
+   "mafengwo_wxapp_closure_1775"
+  ],
+  "--output-dir|--target": [
+   "anonymous_boundary",
+   "x_following_public"
+  ],
+  "--manifest": [
+   "anonymous_boundary_certifier"
+  ],
+  "--output-dir": [
+   "anonymous_boundary_refresh_1185",
+   "anonymous_boundary_refresh_1213",
+   "anonymous_route_boundaries_1178",
+   "boundary_refresh_1197",
+   "comment_analytics",
+   "ctrip_comments",
+   "douban_group_topic",
+   "fetcher_sh",
+   "gallery_dl",
+   "jd_alt_probe2_16240",
+   "jd_alt_probe_16240",
+   "nitter_instance_probe_1200",
+   "nitter_instance_probe_1203",
+   "nitter_instances",
+   "nitter_readiness",
+   "nitter_rss_union",
+   "nitter_search_rss_1180",
+   "piped_instance_probe_1199",
+   "piped_instance_probe_1204",
+   "public_reader_boundary_1189",
+   "scrapling_boundary_1776",
+   "video_ytdlp",
+   "weibo_light",
+   "weibo_new_param_probe",
+   "weibo_service_gate_1787",
+   "weibo_visitor_boundary",
+   "x_gql_hash_discovery",
+   "x_xcrap",
+   "xianyu_item_mtop"
+  ],
+  "--output-dir|--spec": [
+   "calc_sandbox"
+  ],
+  "--id": [
+   "citation_snowball"
+  ],
+  "--output-dir|--output-dir|--output-dir|--site|--url|--url": [
+   "deep_crawl"
+  ],
+  "--input|--output-dir": [
+   "deep_doc",
+   "tieba_aiotieba"
+  ],
+  "--domain|--output-dir": [
+   "domain_recon"
+  ],
+  "--output-dir|--topic": [
+   "douban_rexxar_tree"
+  ],
+  "--result-dir": [
+   "douban_topic_closure"
+  ],
+  "--out|--state": [
+   "evidence_graph"
+  ],
+  "--output-dir|--url": [
+   "feedgrab",
+   "media_full_read",
+   "public_egress_route",
+   "scrapling",
+   "wayback",
+   "weibo_video_media",
+   "x_video_media"
+  ],
+  "--item|--output-dir": [
+   "fliggy_jina_detail"
+  ],
+  "--query|--query|--query|--query": [
+   "global_breadth"
+  ],
+  "--email|--output-dir": [
+   "gravatar",
+   "holehe"
+  ],
+  "--manuscript|--state": [
+   "grounding_audit"
+  ],
+  "--new|--old|--state": [
+   "info_gain"
+  ],
+  "--output-dir|--sku": [
+   "jd_comment_gate"
+  ],
+  "--dual-window-result|--media-result|--output-dir|--type-probe-result": [
+   "mafengwo_anonymous_boundary"
+  ],
+  "--output-dir|--username": [
+   "maigret",
+   "sherlock",
+   "wmn"
+  ],
+  "--output-dir|--receipts-dir": [
+   "media_discovery_enforce"
+  ],
+  "--mode|--output-dir": [
+   "nitter_public",
+   "x_public"
+  ],
+  "--output-dir|--search-union": [
+   "nitter_thread_union_1646",
+   "nitter_timeline_union_1643",
+   "nitter_timeline_union_1644"
+  ],
+  "--input": [
+   "pdf_layout",
+   "pdf_text"
+  ],
+  "--output-dir|--platform|--query": [
+   "platform_search"
+  ],
+  "--countries|--indicator|--new|--old|--repo|--ticker|--ticker": [
+   "primary_sources"
+  ],
+  "--config|--outdir": [
+   "public_fetch_batch"
+  ],
+  "--output-dir|--prompt": [
+   "qwen_web_guest"
+  ],
+  "--archive": [
+   "receipt_archive"
+  ],
+  "--output-dir|--post-url": [
+   "redlib_cursor"
+  ],
+  "--output-dir|--query": [
+   "scholar_search",
+   "sogou_wechat",
+   "weibo_pc_search"
+  ],
+  "--item|--output-dir|--url": [
+   "scrapling_full_gate",
+   "scrapling_gate"
+  ],
+  "--domain|--domain|--domain|--name|--query|--query|--tier|--url": [
+   "source_memory"
+  ],
+  "--output-dir|--post": [
+   "weibo_comments"
+  ],
+  "--output-dir|--post-id": [
+   "weibo_session_deep"
+  ],
+  "--list|--output-dir": [
+   "x_list_public"
+  ],
+  "--output-dir|--queries": [
+   "x_nitter_search_recovery",
+   "x_nitter_search_union"
+  ],
+  "--item-id|--output-dir": [
+   "xianyu_recommend"
+  ]
+ },
+ "adapters": [
+  {
+   "adapter": "access_doctor",
+   "platform": "access",
+   "required": [],
+   "all_args": [
+    "--egress-only",
+    "--egress-timeout",
+    "--output-dir",
+    "--probe-egress",
+    "--skip-browser-status",
+    "--wxdl-timeout"
+   ],
+   "doc": "Access doctor: which NON-anonymous routes are usable on this machine right now (v2.0). Reports env key presence (never v"
+  },
+  {
+   "adapter": "ach",
+   "platform": "ach",
+   "required": [
+    "--question",
+    "--out",
+    "--file",
+    "--id",
+    "--text",
+    "--file",
+    "--id",
+    "--source-id",
+    "--text",
+    "--file",
+    "--evidence",
+    "--hypothesis",
+    "--rating",
+    "--file",
+    "--hypothesis",
+    "--tier",
+    "--confidence-band",
+    "--falsification",
+    "--file"
+   ],
+   "all_args": [
+    "--confidence-band",
+    "--evidence",
+    "--falsification",
+    "--file",
+    "--force",
+    "--hypothesis",
+    "--id",
+    "--measurement-family",
+    "--note",
+    "--origin-family",
+    "--out",
+    "--out-md",
+    "--prior",
+    "--question",
+    "--rating",
+    "--source-id",
+    "--text",
+    "--tier"
+   ],
+   "doc": "Analysis of Competing Hypotheses (ACH) and 2D Confidence Calibration engine (stdlib only)."
+  },
+  {
+   "adapter": "acquisition_gap",
+   "platform": "acquisition",
+   "required": [
+    "--category",
+    "--city",
+    "--output-dir",
+    "--input",
+    "--output-dir",
+    "--url",
+    "--output-dir",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--category",
+    "--city",
+    "--doi",
+    "--download",
+    "--fetch-snapshots",
+    "--from-year",
+    "--input",
+    "--kind",
+    "--limit",
+    "--match-type",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--title",
+    "--to-year",
+    "--url"
+   ],
+   "doc": "Targeted acquisition-gap adapters for info the ten-question audit could not fetch. Commands: amap-rank, link-entity, way"
+  },
+  {
+   "adapter": "agent_reach",
+   "platform": "agent",
+   "required": [
+    "--platform",
+    "--action",
+    "--input",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--action",
+    "--agent-reach",
+    "--backend",
+    "--input",
+    "--limit",
+    "--output-dir",
+    "--platform",
+    "--reuse-existing",
+    "--timeout"
+   ],
+   "doc": "Run one bounded read-only Agent Reach action and preserve its receipt."
+  },
+  {
+   "adapter": "agent_reach_setup",
+   "platform": "agent",
+   "required": [],
+   "all_args": [
+    "--browser-exe",
+    "--check",
+    "--download-browser",
+    "--force",
+    "--install",
+    "--prepare-browser",
+    "--python"
+   ],
+   "doc": "Validate and install the Agent Reach runtime bundled with this skill."
+  },
+  {
+   "adapter": "amap_gate_1778",
+   "platform": "amap",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "amap_review_gate",
+   "platform": "amap",
+   "required": [
+    "--poi-id",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--poi-id",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Record the anonymous Amap POI comment boundary from the site's own browser. The public place page fetches /ssr/api/getPo"
+  },
+  {
+   "adapter": "anonymous_boundary",
+   "platform": "anonymous",
+   "required": [
+    "--target",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--target",
+    "--timeout"
+   ],
+   "doc": "Save reproducible anonymous boundary receipts for gated public sources. For sources whose anonymous public route is bloc"
+  },
+  {
+   "adapter": "anonymous_boundary_certifier",
+   "platform": "anonymous",
+   "required": [
+    "--manifest"
+   ],
+   "all_args": [
+    "--manifest",
+    "--output"
+   ],
+   "doc": "Certify an anonymous boundary from a hash-bound receipt manifest. A boundary record means a fresh interface-level probe "
+  },
+  {
+   "adapter": "anonymous_boundary_refresh_1185",
+   "platform": "anonymous",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Fresh anonymous boundary receipts for X, WeChat comments and FxTwitter. One GET per public URL at the fixed egress; raw "
+  },
+  {
+   "adapter": "anonymous_boundary_refresh_1213",
+   "platform": "anonymous",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "One-shot anonymous interface boundaries refreshed in turn 1213. A public API directory and documentation page for the We"
+  },
+  {
+   "adapter": "anonymous_route_boundaries_1178",
+   "platform": "anonymous",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Fresh anonymous route boundaries for five public endpoints (1.6.178). Runs one bounded request per candidate route throu"
+  },
+  {
+   "adapter": "boundary_refresh_1197",
+   "platform": "boundary",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "One-shot interface-level boundaries observed in turn 1197. Fresh GETs for four X handles, one WBI-signed reverse-directi"
+  },
+  {
+   "adapter": "browser_render",
+   "platform": "browser",
+   "required": [],
+   "all_args": [
+    "--check",
+    "--no-block-assets",
+    "--no-scroll",
+    "--patchright",
+    "--preview",
+    "--proxy",
+    "--save",
+    "--timeout",
+    "--wait-ms",
+    "--wait-selector"
+   ],
+   "doc": "Headless-browser renderer: the last rung for pages that ship no data in the HTML. SPA pricing pages (即梦 / 可灵) return HTT"
+  },
+  {
+   "adapter": "calc_sandbox",
+   "platform": "calc",
+   "required": [
+    "--spec",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--fail-on-mismatch",
+    "--min-topic-overlap",
+    "--output-dir",
+    "--spec",
+    "--state"
+   ],
+   "doc": "Reproducible Calculation & Tornado Sensitivity Sandbox for deep-research-loop 3.2. Stdlib-only, UTF-8 safe on Windows. E"
+  },
+  {
+   "adapter": "citation_snowball",
+   "platform": "citation",
+   "required": [
+    "--id"
+   ],
+   "all_args": [
+    "--id",
+    "--max-backward",
+    "--max-forward",
+    "--output-dir",
+    "--proxy"
+   ],
+   "doc": "Academic Citation Graph Snowballing + Retraction/Correction Checker. Uses free public official APIs (OpenAlex + Crossref"
+  },
+  {
+   "adapter": "comment_analytics",
+   "platform": "comment",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--bucket",
+    "--input",
+    "--output-dir",
+    "--sample-size",
+    "--seed"
+   ],
+   "doc": "Full-Corpus Quantitative Comment Analytics Pipeline for deep-research-loop 3.0.0. Stdlib-only, UTF-8 safe on Windows. Ac"
+  },
+  {
+   "adapter": "commerce_review_boundary_1761",
+   "platform": "commerce",
+   "required": [],
+   "all_args": [],
+   "doc": "Print the sanitized JD/Taobao anonymous boundary evidence manifest."
+  },
+  {
+   "adapter": "community",
+   "platform": "community",
+   "required": [],
+   "all_args": [],
+   "doc": "Per-run optional community-source consent and executor admission checks. Pure state helpers: no network, browser, login,"
+  },
+  {
+   "adapter": "community_coverage",
+   "platform": "community",
+   "required": [],
+   "all_args": [],
+   "doc": "Check current selected-platform search receipts and honest reading gaps. Local, read-only, standard-library checker. It "
+  },
+  {
+   "adapter": "ctrip_comments",
+   "platform": "ctrip",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--collapse-type",
+    "--configs",
+    "--no-public-archive",
+    "--output-dir",
+    "--pace",
+    "--page-size",
+    "--pages",
+    "--poi-id",
+    "--proxy",
+    "--public-archive",
+    "--repeat-stop",
+    "--resource-id",
+    "--resource-type",
+    "--sort-type",
+    "--source-types",
+    "--star-types",
+    "--tag-ids",
+    "--timeout"
+   ],
+   "doc": "Anonymous Ctrip public comment API adapter. Reads the public ``getCommentCollapseList`` SOA2 endpoint without login, coo"
+  },
+  {
+   "adapter": "deep_crawl",
+   "platform": "deep",
+   "required": [
+    "--site",
+    "--output-dir",
+    "--url",
+    "--output-dir",
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--delay",
+    "--fetch-top",
+    "--filter",
+    "--limit",
+    "--max-sitemaps",
+    "--max-urls",
+    "--output-dir",
+    "--pattern",
+    "--proxy",
+    "--query",
+    "--site",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Official Sitemap, RSS/Atom & Bounded Primary Link-Hop Engine (deep-research-loop 3.0.0). Subcommands: - sitemap: reads r"
+  },
+  {
+   "adapter": "deep_doc",
+   "platform": "deep",
+   "required": [
+    "--input",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--input",
+    "--max-pages",
+    "--output-dir",
+    "--proxy",
+    "--query",
+    "--timeout"
+   ],
+   "doc": "Deep Document & Structured Table Extractor (deep-research-loop 3.0.0). Handles local files or URLs: - HTML: section-anch"
+  },
+  {
+   "adapter": "domain_recon",
+   "platform": "domain",
+   "required": [
+    "--domain",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--budget",
+    "--domain",
+    "--output-dir",
+    "--sources",
+    "--timeout"
+   ],
+   "doc": "Domain reconnaissance: subdomains, host/IP pairs and mail records, without an API key. Design note — why this does not u"
+  },
+  {
+   "adapter": "douban_group_topic",
+   "platform": "douban",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--max-topics",
+    "--no-resolve",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--topic-url"
+   ],
+   "doc": "Read public Douban group topics and visible replies anonymously. Douban group explore links carry an _spm_id query. Topi"
+  },
+  {
+   "adapter": "douban_rexxar_tree",
+   "platform": "douban",
+   "required": [
+    "--topic",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--count",
+    "--max-reply-pages",
+    "--max-root-pages",
+    "--output-dir",
+    "--pause-seconds",
+    "--proxy",
+    "--timeout",
+    "--topic"
+   ],
+   "doc": "Read a public Douban group topic's full comment tree through anonymous rexxar. The public mobile rexxar comment endpoint"
+  },
+  {
+   "adapter": "douban_topic_closure",
+   "platform": "douban",
+   "required": [
+    "--result-dir"
+   ],
+   "all_args": [
+    "--media-receipt",
+    "--result-dir"
+   ],
+   "doc": "Certify that a public Douban topic's anonymous comment corpus is closed. The adapter already saves every root page, ever"
+  },
+  {
+   "adapter": "egress",
+   "platform": "egress",
+   "required": [],
+   "all_args": [
+    "--detect",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Direct-vs-egress disambiguation: one dead TLS connection is not a platform verdict. Measured on this host (2026-12), sam"
+  },
+  {
+   "adapter": "egress_probe",
+   "platform": "egress",
+   "required": [],
+   "all_args": [
+    "--no-proxy-retry",
+    "--only",
+    "--output",
+    "--proxy",
+    "--target",
+    "--timeout",
+    "--workers"
+   ],
+   "doc": "Egress reachability probe: separate \"this machine cannot reach it\" from \"the platform blocked you\". `research_access_doc"
+  },
+  {
+   "adapter": "evidence_graph",
+   "platform": "evidence",
+   "required": [
+    "--state",
+    "--out"
+   ],
+   "all_args": [
+    "--ach",
+    "--analytics",
+    "--audit",
+    "--calc",
+    "--out",
+    "--state",
+    "--svg"
+   ],
+   "doc": "Generate a zero-dependency interactive HTML Evidence Graph & Audit Dashboard (DRL 3.0). Combines ``research-state.json``"
+  },
+  {
+   "adapter": "feedgrab",
+   "platform": "feedgrab",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--min-chars",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Read any URL through feedgrab's CLI and normalise it into our receipt format. Why this exists: feedgrab (github.com/iBig"
+  },
+  {
+   "adapter": "fetch_fallback",
+   "platform": "fetch",
+   "required": [],
+   "all_args": [
+    "--browser",
+    "--browser-wait-ms",
+    "--no-cors",
+    "--no-jina",
+    "--no-proxy-retry",
+    "--no-wayback",
+    "--prefer",
+    "--preview",
+    "--proxy",
+    "--save",
+    "--timeout",
+    "--want"
+   ],
+   "doc": "Fetch a page through a ladder of transports instead of giving up at the first wall. Order (each step recorded in ``attem"
+  },
+  {
+   "adapter": "fetch_shim",
+   "platform": "fetch",
+   "required": [],
+   "all_args": [
+    "--accept-wall",
+    "--api",
+    "--no-proxy-retry",
+    "--preview",
+    "--proxy",
+    "--save",
+    "--timeout",
+    "--want"
+   ],
+   "doc": "One transport call that changes route inside itself instead of failing the adapter. Adapters written with a bare ``urlop"
+  },
+  {
+   "adapter": "fetcher_sh",
+   "platform": "fetcher",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--endpoint",
+    "--output-dir",
+    "--params-json",
+    "--probe",
+    "--proxy",
+    "--refresh-catalog",
+    "--send",
+    "--timeout"
+   ],
+   "doc": "Plan one fetcher.sh licensed social-data request; send only with a user key. No account, no OAuth, no browser login, no "
+  },
+  {
+   "adapter": "fliggy_jina_detail",
+   "platform": "fliggy",
+   "required": [
+    "--item",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--item",
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Read a public Fliggy item detail page through Jina Reader as a fallback. The direct browser route can hit an Alibaba sli"
+  },
+  {
+   "adapter": "fliggy_review_closure_1774",
+   "platform": "fliggy",
+   "required": [],
+   "all_args": [],
+   "doc": "Print the Fliggy anonymous review-closure receipt manifest."
+  },
+  {
+   "adapter": "frontier",
+   "platform": "frontier",
+   "required": [],
+   "all_args": [],
+   "doc": "Optional source-duty review over existing runtime gaps/notes/leads/actions. No new queue, fetching, automatic source dis"
+  },
+  {
+   "adapter": "gallery_dl",
+   "platform": "gallery",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--cookies-from-browser",
+    "--debug",
+    "--download",
+    "--list-presets",
+    "--max",
+    "--output-dir",
+    "--preset",
+    "--proxy",
+    "--query",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Read public gallery/post METADATA from 100+ sites via vendored gallery-dl. gallery-dl (mikf, 20k star, PyPI, GPL-2.0) is"
+  },
+  {
+   "adapter": "gate_runtime_1792",
+   "platform": "gate",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "global_breadth",
+   "platform": "global",
+   "required": [
+    "--query",
+    "--query",
+    "--query",
+    "--query"
+   ],
+   "all_args": [
+    "--delay",
+    "--langs",
+    "--max-records",
+    "--max-results",
+    "--mode",
+    "--output-dir",
+    "--proxy",
+    "--query",
+    "--sort",
+    "--source-lang",
+    "--strict-relevance",
+    "--tags",
+    "--timeout",
+    "--timespan",
+    "--title"
+   ],
+   "doc": "Multi-Lingual & Multi-Domain Global Breadth Connectors (deep-research-loop 3.0.0). Free, keyless official APIs for globa"
+  },
+  {
+   "adapter": "gravatar",
+   "platform": "gravatar",
+   "required": [
+    "--email",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--email",
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Email -> public profile via Gravatar, without disclosing the address. Why this exists alongside `email <addr>` (holehe):"
+  },
+  {
+   "adapter": "grounding_audit",
+   "platform": "grounding",
+   "required": [
+    "--manuscript",
+    "--state"
+   ],
+   "all_args": [
+    "--apply-exemptions",
+    "--calc-receipt",
+    "--calibers",
+    "--manuscript",
+    "--out-json",
+    "--red-team-packet",
+    "--state",
+    "--strict-citations",
+    "--strict-fulltext"
+   ],
+   "doc": "Pre-delivery sentence-level grounding, citation-drift, and numeric caliber auditor (stdlib only)."
+  },
+  {
+   "adapter": "holehe",
+   "platform": "holehe",
+   "required": [
+    "--email",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--budget",
+    "--email",
+    "--no-color",
+    "--only-used",
+    "--output-dir"
+   ],
+   "doc": "Email registration OSINT via holehe. LICENCE NOTE — read before editing this file. holehe is GPLv3 (github.com/megadose/"
+  },
+  {
+   "adapter": "info_gain",
+   "platform": "info",
+   "required": [
+    "--state",
+    "--old",
+    "--new"
+   ],
+   "all_args": [
+    "--ignore-duplicates",
+    "--new",
+    "--old",
+    "--out-md",
+    "--state",
+    "--window"
+   ],
+   "doc": "Information Gain / Anti-Spin Monitor and Living Research Diff (stdlib only). Defect 1804 — 计数口径与\"连续 N 轮无新证据\"要求冲突： 旧版只按 `"
+  },
+  {
+   "adapter": "jd_alt_probe2_16240",
+   "platform": "jd",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--sku",
+    "--timeout"
+   ],
+   "doc": "Diagnostic probe v2 for public JD comment endpoints (manual CLI only; verified TLS)."
+  },
+  {
+   "adapter": "jd_alt_probe_16240",
+   "platform": "jd",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--sku",
+    "--timeout"
+   ],
+   "doc": "Diagnostic probe for public JD comment endpoints (manual CLI only; verified TLS)."
+  },
+  {
+   "adapter": "jd_comment_gate",
+   "platform": "jd",
+   "required": [
+    "--sku",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--sku",
+    "--timeout"
+   ],
+   "doc": "Record the anonymous JD product-comment boundary from the site's own browser. A public JD item page issues a signed ``ge"
+  },
+  {
+   "adapter": "jd_gate_1780",
+   "platform": "jd",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "jina_reader",
+   "platform": "jina",
+   "required": [],
+   "all_args": [],
+   "doc": "Public Jina Reader transport with the official China mirror first. Jina's public issue documents DNS pollution of jina.a"
+  },
+  {
+   "adapter": "mafengwo_anonymous_boundary",
+   "platform": "mafengwo",
+   "required": [
+    "--dual-window-result",
+    "--type-probe-result",
+    "--media-result",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--dual-window-result",
+    "--media-result",
+    "--output-dir",
+    "--type-probe-result"
+   ],
+   "doc": "Certify the anonymous boundary of a Mafengwo POI review corpus. Inputs are fresh receipts from the bundled dual-window c"
+  },
+  {
+   "adapter": "mafengwo_poi_comments",
+   "platform": "mafengwo",
+   "required": [
+    "--poi-id",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--pace",
+    "--page-size-note",
+    "--pages",
+    "--poi-id",
+    "--proxy",
+    "--repeat-stop",
+    "--timeout",
+    "--types"
+   ],
+   "doc": "Anonymous Mafengwo POI comment adapter with two disjoint public windows. Reads the public pagelet.mafengwo.cn poiComment"
+  },
+  {
+   "adapter": "mafengwo_wxapp_closure_1775",
+   "platform": "mafengwo",
+   "required": [
+    "--poi-id",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--max-pages",
+    "--output-dir",
+    "--pace",
+    "--poi-id",
+    "--proxy",
+    "--tags",
+    "--timeout"
+   ],
+   "doc": "Anonymous Mafengwo POI comment closure through the public wxapp window. The pagelet route is capped at five pages. The p"
+  },
+  {
+   "adapter": "maigret",
+   "platform": "maigret",
+   "required": [
+    "--username",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--budget",
+    "--cloudflare-bypass",
+    "--connections",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--top-sites",
+    "--username"
+   ],
+   "doc": "Username OSINT across thousands of sites via maigret. Measured 2026-11-29: `maigret torvalds --top-sites 15` returned 6 "
+  },
+  {
+   "adapter": "media_discovery_enforce",
+   "platform": "media",
+   "required": [
+    "--receipts-dir",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--asr-seconds",
+    "--frame-count",
+    "--max-files",
+    "--max-items",
+    "--max-media-mb",
+    "--max-seconds",
+    "--output-dir",
+    "--proxy",
+    "--receipts-dir",
+    "--timeout"
+   ],
+   "doc": "Enforce mandatory media reading across social-platform receipts. Scans bounded JSON receipts for public video page URLs,"
+  },
+  {
+   "adapter": "media_full_read",
+   "platform": "media",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--asr-seconds",
+    "--frame-count",
+    "--local-file",
+    "--max-duration-seconds",
+    "--max-filesize-mb",
+    "--ocr-languages",
+    "--ocr-timeout",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Force full media acquisition and information extraction for research. Downloads a public video with the bundled yt-dlp r"
+  },
+  {
+   "adapter": "nitter_instance_probe_1200",
+   "platform": "nitter",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "One-shot anonymous probe of candidate Nitter search RSS instances. Records HTTP state, item count, byte length and SHA-2"
+  },
+  {
+   "adapter": "nitter_instance_probe_1203",
+   "platform": "nitter",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "One-shot anonymous probe of Nitter search RSS instances found by public search. Records HTTP state, item count, byte len"
+  },
+  {
+   "adapter": "nitter_instances",
+   "platform": "nitter",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--handle",
+    "--insecure-tls",
+    "--instances",
+    "--output-dir",
+    "--proxy",
+    "--query",
+    "--timeout"
+   ],
+   "doc": "Discover a usable anonymous Nitter instance from a small public candidate set. The probe performs one credential-free GE"
+  },
+  {
+   "adapter": "nitter_public",
+   "platform": "nitter",
+   "required": [
+    "--mode",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--filter",
+    "--format",
+    "--handle",
+    "--insecure-tls",
+    "--instance",
+    "--mode",
+    "--output-dir",
+    "--page-delay",
+    "--pages",
+    "--post-id",
+    "--proxy",
+    "--query",
+    "--status-url",
+    "--timeout",
+    "--ua-family"
+   ],
+   "doc": "Read bounded public X pages through an anonymous Nitter instance. This adapter is credential-free: it reads public HTML/"
+  },
+  {
+   "adapter": "nitter_readiness",
+   "platform": "nitter",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--capabilities",
+    "--handle",
+    "--insecure-tls",
+    "--instances",
+    "--max-age-hours",
+    "--no-canary",
+    "--output-dir",
+    "--post-id",
+    "--proxy",
+    "--query",
+    "--response-format",
+    "--timeout",
+    "--ua-family"
+   ],
+   "doc": "Per-capability anonymous Nitter readiness probe. A Nitter host that serves a fresh public timeline is not necessarily a "
+  },
+  {
+   "adapter": "nitter_rss_union",
+   "platform": "nitter",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--label",
+    "--output-dir",
+    "--receipts"
+   ],
+   "doc": "Deterministically union anonymous Nitter search RSS receipts. Reads already-saved research_nitter_search_rss_v1 results,"
+  },
+  {
+   "adapter": "nitter_search_rss_1180",
+   "platform": "nitter",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--insecure-tls",
+    "--instance",
+    "--output-dir",
+    "--pause-seconds",
+    "--proxy",
+    "--queries",
+    "--timeout",
+    "--ua-family"
+   ],
+   "doc": "Read anonymous public X search results through a Nitter search RSS route. One GET per public query shape at a fixed egre"
+  },
+  {
+   "adapter": "nitter_thread_union_1646",
+   "platform": "nitter",
+   "required": [
+    "--search-union",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--label",
+    "--output-dir",
+    "--search-union",
+    "--timeline-receipts"
+   ],
+   "doc": ""
+  },
+  {
+   "adapter": "nitter_timeline_union_1643",
+   "platform": "nitter",
+   "required": [
+    "--search-union",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--label",
+    "--output-dir",
+    "--search-union",
+    "--timeline-receipts"
+   ],
+   "doc": ""
+  },
+  {
+   "adapter": "nitter_timeline_union_1644",
+   "platform": "nitter",
+   "required": [
+    "--search-union",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--label",
+    "--output-dir",
+    "--search-union",
+    "--timeline-receipts"
+   ],
+   "doc": ""
+  },
+  {
+   "adapter": "pdf_layout",
+   "platform": "pdf",
+   "required": [
+    "--input"
+   ],
+   "all_args": [
+    "--input",
+    "--json"
+   ],
+   "doc": "Rebuild PDF text layout from Tm/TD positions -- for **line-oriented** PDFs only. The flat extraction (research_pdf_text)"
+  },
+  {
+   "adapter": "pdf_text",
+   "platform": "pdf",
+   "required": [
+    "--input"
+   ],
+   "all_args": [
+    "--input",
+    "--json",
+    "--max-bytes"
+   ],
+   "doc": "Extract text from CID-font PDFs using only the standard library. Why this exists: financial reports and policy PDFs from"
+  },
+  {
+   "adapter": "piped_instance_probe_1199",
+   "platform": "piped",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "One-shot anonymous probe of public Piped comment API instances. Records HTTP state, byte length and SHA-256 for each can"
+  },
+  {
+   "adapter": "piped_instance_probe_1204",
+   "platform": "piped",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "One-shot anonymous probe of public Piped comment API instances. Records HTTP state, byte length and SHA-256 for each can"
+  },
+  {
+   "adapter": "platform_search",
+   "platform": "platform",
+   "required": [
+    "--platform",
+    "--query",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--platform",
+    "--proxy",
+    "--query",
+    "--timeout"
+   ],
+   "doc": "Robust public search across community platforms. No credentials, cookies, browser profiles or writes. Uses explicit prox"
+  },
+  {
+   "adapter": "primary_sources",
+   "platform": "primary",
+   "required": [
+    "--ticker",
+    "--ticker",
+    "--repo",
+    "--indicator",
+    "--countries",
+    "--old",
+    "--new"
+   ],
+   "all_args": [
+    "--countries",
+    "--form",
+    "--forms",
+    "--indicator",
+    "--limit",
+    "--new",
+    "--old",
+    "--output-dir",
+    "--proxy",
+    "--query",
+    "--repo",
+    "--ticker",
+    "--years"
+   ],
+   "doc": "Structured Primary Source Connectors for deep-research-loop 3.0.0. Subcommands (Python 3.10+ stdlib-only, UTF-8 safe, ra"
+  },
+  {
+   "adapter": "public_egress_recovery_1790",
+   "platform": "public",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "public_egress_route",
+   "platform": "public",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Probe direct and optional local anonymous proxy routes for public URLs. The proxy is ordinary egress configuration suppl"
+  },
+  {
+   "adapter": "public_fetch_batch",
+   "platform": "public",
+   "required": [
+    "--config",
+    "--outdir"
+   ],
+   "all_args": [
+    "--config",
+    "--outdir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Batch fetch public URLs into hashed receipts (stdlib only; no cookies/login)."
+  },
+  {
+   "adapter": "public_index",
+   "platform": "public",
+   "required": [],
+   "all_args": [],
+   "doc": "Anonymous Agent Reach web search without recording CLI health state."
+  },
+  {
+   "adapter": "public_reader_boundary_1189",
+   "platform": "public",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Fresh anonymous boundary receipts for X, WeChat comments and FxTwitter. One GET per public URL at the fixed egress; raw "
+  },
+  {
+   "adapter": "qwen_web_guest",
+   "platform": "qwen",
+   "required": [
+    "--prompt",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--headless",
+    "--output-dir",
+    "--prompt",
+    "--send",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Qwen normal web guest writer with site-local storage recovery. Plan by default. With --send, one frozen UTF-8 prompt is "
+  },
+  {
+   "adapter": "receipt_archive",
+   "platform": "receipt",
+   "required": [
+    "--archive"
+   ],
+   "all_args": [
+    "--archive"
+   ],
+   "doc": "Manage the historical receipt archive for the lean deep-research-loop 2.x install. 2.x keeps ~1.5 GB of historical ``ass"
+  },
+  {
+   "adapter": "redlib_cursor",
+   "platform": "redlib",
+   "required": [
+    "--output-dir",
+    "--post-url"
+   ],
+   "all_args": [
+    "--instance",
+    "--max-pages",
+    "--output-dir",
+    "--post-url",
+    "--prior-union",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Crawl one public Redlib instance's bounded comment cursors, anonymously."
+  },
+  {
+   "adapter": "runtime",
+   "platform": "runtime",
+   "required": [],
+   "all_args": [],
+   "doc": "Durable research dispatcher. Local readers execute; other tools use begin/finish. No model/API credentials, background p"
+  },
+  {
+   "adapter": "scholar_search",
+   "platform": "scholar",
+   "required": [
+    "--query",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--limit",
+    "--output-dir",
+    "--query",
+    "--sources"
+   ],
+   "doc": "Search scholarly sources anonymously: arXiv, Crossref, PubMed. Measured 2026-11-29 with no key and no account: arxiv 200"
+  },
+  {
+   "adapter": "scrapling",
+   "platform": "scrapling",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--mode",
+    "--output-dir",
+    "--proxy",
+    "--python",
+    "--solve-cloudflare",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Scrapling adapter — optional stealth/Cloudflare tier via an isolated venv. Repo: D4Vinci/Scrapling, BSD-3-Clause (permis"
+  },
+  {
+   "adapter": "scrapling_boundary_1776",
+   "platform": "scrapling",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--executable-path",
+    "--output-dir",
+    "--proxy",
+    "--target",
+    "--url"
+   ],
+   "doc": "Scrapling full-feature boundary adapter for WeChat/Zhihu public pages. The runtime is vendored in ../vendor/scrapling-ru"
+  },
+  {
+   "adapter": "scrapling_doc_audit_1777",
+   "platform": "scrapling",
+   "required": [],
+   "all_args": [],
+   "doc": "Read the Scrapling full-documentation audit receipt without executing network calls."
+  },
+  {
+   "adapter": "scrapling_full_gate",
+   "platform": "scrapling",
+   "required": [
+    "--item",
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--executable-path",
+    "--item",
+    "--mcp-timeout",
+    "--offline-fixture",
+    "--output-dir",
+    "--pattern",
+    "--proxy",
+    "--selector",
+    "--skip-browser",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Full documented Scrapling method gate, extending the legacy 26-method gate. Every documented method family is attempted "
+  },
+  {
+   "adapter": "scrapling_gate",
+   "platform": "scrapling",
+   "required": [
+    "--item",
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--executable-path",
+    "--item",
+    "--mcp-timeout",
+    "--offline-fixture",
+    "--output-dir",
+    "--pattern",
+    "--proxy",
+    "--selector",
+    "--skip-browser",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Mandatory Scrapling full-method gate for every platform research item. A platform item may be marked complete or boundar"
+  },
+  {
+   "adapter": "search_backends",
+   "platform": "search",
+   "required": [],
+   "all_args": [
+    "--backend",
+    "--cache-dir",
+    "--format",
+    "--insecure",
+    "--limit",
+    "--max-workers",
+    "--no-cache",
+    "--no-relevance-check",
+    "--no-warmup",
+    "--only",
+    "--order",
+    "--parallel-probe",
+    "--proxy",
+    "--query",
+    "--save",
+    "--searx-instances",
+    "--skip",
+    "--timeout",
+    "--ttl"
+   ],
+   "doc": "Multi-backend web search scheduler with failure-mode classification. The research loop must never hinge on one hosted en"
+  },
+  {
+   "adapter": "sherlock",
+   "platform": "sherlock",
+   "required": [
+    "--username",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--budget",
+    "--no-local",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--username"
+   ],
+   "doc": "Username OSINT across ~400 sites via sherlock, as the wide-net counterpart to maigret. Why both, measured 2026-11-29 on "
+  },
+  {
+   "adapter": "social_search",
+   "platform": "social",
+   "required": [],
+   "all_args": [],
+   "doc": "Plan per-platform searches and read three narrow public metadata/embed APIs. No credentials, browser/session import, aut"
+  },
+  {
+   "adapter": "sogou_wechat",
+   "platform": "sogou",
+   "required": [
+    "--query",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--pages",
+    "--probe-redirect",
+    "--proxy",
+    "--query",
+    "--timeout"
+   ],
+   "doc": "Read public Sogou WeChat search metadata without login or browser state. Sogou's public WeChat index returns article tit"
+  },
+  {
+   "adapter": "source_memory",
+   "platform": "source",
+   "required": [
+    "--tier",
+    "--query",
+    "--domain",
+    "--query",
+    "--domain",
+    "--name",
+    "--url",
+    "--domain"
+   ],
+   "all_args": [
+    "--access-mode",
+    "--category",
+    "--db",
+    "--domain",
+    "--domain-or-org",
+    "--format",
+    "--limit",
+    "--local-lang",
+    "--name",
+    "--notes",
+    "--output",
+    "--query",
+    "--retraction-incidents",
+    "--term-en",
+    "--term-local",
+    "--term-zh",
+    "--tier",
+    "--url",
+    "--verified-at"
+   ],
+   "doc": "Cross-Task Source Reputation & Terminology Knowledge Base (SQLite). Persists institutional source reputation, cross-ling"
+  },
+  {
+   "adapter": "taobao_gate_1783",
+   "platform": "taobao",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "tieba_aiotieba",
+   "platform": "tieba",
+   "required": [
+    "--input",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--action",
+    "--comment-limit",
+    "--forum",
+    "--input",
+    "--limit",
+    "--output-dir",
+    "--page",
+    "--pages",
+    "--reuse-existing"
+   ],
+   "doc": "Read bounded public Baidu Tieba search results or thread posts with aiotieba."
+  },
+  {
+   "adapter": "unrestricted",
+   "platform": "unrestricted",
+   "required": [],
+   "all_args": [
+    "--browsers",
+    "--cdp",
+    "--cookie",
+    "--domain",
+    "--formats",
+    "--get",
+    "--image",
+    "--kind",
+    "--label",
+    "--out-dir",
+    "--page-url",
+    "--plaintext",
+    "--platform",
+    "--probe",
+    "--profile",
+    "--provider",
+    "--proxy",
+    "--region",
+    "--save",
+    "--set",
+    "--set-key",
+    "--site-key",
+    "--summary-only",
+    "--to-auth",
+    "--to-vault",
+    "--token"
+   ],
+   "doc": "UNRESTRICTED capability engine for agent-wholly-reach 3.1 (operator build). This module implements the four capabilities"
+  },
+  {
+   "adapter": "video_ytdlp",
+   "platform": "video",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--comment-limit",
+    "--comment-parent-limit",
+    "--comment-replies-per-thread",
+    "--comment-reply-depth",
+    "--comment-reply-limit",
+    "--cookies-browser",
+    "--ffprobe",
+    "--limit",
+    "--max-duration-seconds",
+    "--max-filesize",
+    "--mode",
+    "--output-dir",
+    "--platform",
+    "--proxy",
+    "--quality",
+    "--reuse-existing",
+    "--search-query",
+    "--section-end",
+    "--section-start",
+    "--socket-timeout",
+    "--timeout",
+    "--url",
+    "--yt-dlp"
+   ],
+   "doc": "Search or download YouTube/Bilibili videos and read public TikTok/Instagram/Douyin post metadata with yt-dlp as a bounde"
+  },
+  {
+   "adapter": "wayback",
+   "platform": "wayback",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--fetch-newest",
+    "--max-snapshots",
+    "--only-ok",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Wayback Machine snapshots: what a page looked like, and whether it still exists. Measured 2026-11-29 (no key): github.co"
+  },
+  {
+   "adapter": "weibo_comments",
+   "platform": "weibo",
+   "required": [
+    "--post",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--ajax-max-id-type",
+    "--ajax-pages",
+    "--ajax-reply-fetch-level",
+    "--ajax-reply-pages",
+    "--ajax-reply-roots",
+    "--flow",
+    "--include-replies",
+    "--legacy-pages",
+    "--limit",
+    "--max-child-roots",
+    "--output-dir",
+    "--pages",
+    "--post",
+    "--reply-limit",
+    "--retries",
+    "--reuse-existing",
+    "--timeout",
+    "--visitor"
+   ],
+   "doc": "Read bounded public Weibo comments and embedded replies without credentials. The adapter uses the same anonymous mobile "
+  },
+  {
+   "adapter": "weibo_deep_param_gate_1787",
+   "platform": "weibo",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "weibo_light",
+   "platform": "weibo",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--count",
+    "--empty-retries",
+    "--flow",
+    "--include-replies",
+    "--max-items",
+    "--max-reply-roots",
+    "--merge-from",
+    "--output-dir",
+    "--pages",
+    "--pause-seconds",
+    "--post",
+    "--proxy",
+    "--reply-pages",
+    "--start-cursor",
+    "--start-cursor-type",
+    "--timeout"
+   ],
+   "doc": "Fast anonymous weibo comments: direct buildComments paging, no browser, no login. The heavyweight adapter and this one h"
+  },
+  {
+   "adapter": "weibo_new_param_probe",
+   "platform": "weibo",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--post-id",
+    "--proxy"
+   ],
+   "doc": "Bounded anonymous parameter probe for Weibo deep comments. Uses a Weibo site-minted visitor session in memory only; no u"
+  },
+  {
+   "adapter": "weibo_pc_search",
+   "platform": "weibo",
+   "required": [
+    "--query",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--pages",
+    "--proxy",
+    "--query",
+    "--sorts",
+    "--timeout"
+   ],
+   "doc": "Anonymous Weibo PC search through the public statuses/search endpoint. A site-minted anonymous visitor session is create"
+  },
+  {
+   "adapter": "weibo_service_gate_1787",
+   "platform": "weibo",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir"
+   ],
+   "doc": "Record anonymous access status of public Weibo comment service candidates. No key, token, login or cookie is supplied. R"
+  },
+  {
+   "adapter": "weibo_session_deep",
+   "platform": "weibo",
+   "required": [
+    "--post-id",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--anchor",
+    "--count",
+    "--family",
+    "--max-id-type",
+    "--output-dir",
+    "--pages",
+    "--pause-seconds",
+    "--post-id",
+    "--stall-limit",
+    "--timeout"
+   ],
+   "doc": "Weibo deep comments using the user's own session (authorized completion). Anonymous Weibo converges at ~11,013 root comm"
+  },
+  {
+   "adapter": "weibo_video_media",
+   "platform": "weibo",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--asr-seconds",
+    "--frame-count",
+    "--max-video-mb",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url",
+    "--wait-ms"
+   ],
+   "doc": "Read a public Weibo video anonymously and perform full media extraction. An ephemeral cloak browser opens the public Wei"
+  },
+  {
+   "adapter": "weibo_visitor_boundary",
+   "platform": "weibo",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--output-dir",
+    "--post-id",
+    "--proxy"
+   ],
+   "doc": "Test whether site-minted anonymous Weibo visitor cookies unlock deep comments. The adapter generates a fresh visitor ses"
+  },
+  {
+   "adapter": "wmn",
+   "platform": "wmn",
+   "required": [
+    "--username",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--budget",
+    "--category",
+    "--data",
+    "--limit",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--username",
+    "--workers"
+   ],
+   "doc": "Username OSINT over the What's My Name dataset — 691 sites, string-based checks. Why this and not just sherlock: the dat"
+  },
+  {
+   "adapter": "x_following_public",
+   "platform": "x",
+   "required": [
+    "--target",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--expand-pause",
+    "--expand-timelines",
+    "--following-pages",
+    "--instances",
+    "--output-dir",
+    "--posts-per-account",
+    "--proxy",
+    "--resume-expansions",
+    "--target",
+    "--timeout"
+   ],
+   "doc": "Read a public X following graph through Nitter, and optionally rebuild a feed. X's own Following timeline is account-sco"
+  },
+  {
+   "adapter": "x_gql_hash_discovery",
+   "platform": "x",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--max-bundles",
+    "--output-dir",
+    "--proxy",
+    "--query"
+   ],
+   "doc": "Discover X's current logged-out SearchByRawQuery GraphQL hash and test guest access. No account, user cookie, saved brow"
+  },
+  {
+   "adapter": "x_list_public",
+   "platform": "x",
+   "required": [
+    "--list",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--instances",
+    "--list",
+    "--max-items",
+    "--output-dir",
+    "--proxy",
+    "--timeout"
+   ],
+   "doc": "Public X List timeline: anonymous, complete, and a real substitute for /home. `/<user>/home` and `/home` are account-sco"
+  },
+  {
+   "adapter": "x_nitter_search_recovery",
+   "platform": "x",
+   "required": [
+    "--queries",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--canary-query",
+    "--instance",
+    "--instances",
+    "--max-age-hours",
+    "--output-dir",
+    "--pause-seconds",
+    "--proxy",
+    "--queries",
+    "--timeout"
+   ],
+   "doc": "Recover anonymous X search through a freshly verified public Nitter RSS instance. Runs the per-capability readiness prob"
+  },
+  {
+   "adapter": "x_nitter_search_union",
+   "platform": "x",
+   "required": [
+    "--queries",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--canary-query",
+    "--instances",
+    "--max-age-hours",
+    "--max-instances",
+    "--output-dir",
+    "--pause-seconds",
+    "--proxy",
+    "--queries",
+    "--timeout"
+   ],
+   "doc": "Union anonymous X search across several freshly verified Nitter RSS mirrors. The existing recovery adapter uses one heal"
+  },
+  {
+   "adapter": "x_public",
+   "platform": "x",
+   "required": [
+    "--mode",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--count",
+    "--cursor",
+    "--feed",
+    "--handle",
+    "--mode",
+    "--output-dir",
+    "--pages",
+    "--post-id",
+    "--proxy",
+    "--query",
+    "--ranking",
+    "--reuse-existing",
+    "--timeout"
+   ],
+   "doc": "Read bounded public X content through FxTwitter's credential-free v2 API. This covers the X capabilities that login-wall"
+  },
+  {
+   "adapter": "x_timeline_gate_1786",
+   "platform": "x",
+   "required": [],
+   "all_args": [],
+   "doc": ""
+  },
+  {
+   "adapter": "x_video_media",
+   "platform": "x",
+   "required": [
+    "--url",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--asr-seconds",
+    "--frame-count",
+    "--max-width",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Read public X/Twitter post video anonymously via FxTwitter metadata. Fetches the first-party-independent public FxTwitte"
+  },
+  {
+   "adapter": "x_xcrap",
+   "platform": "x",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--count",
+    "--cursor",
+    "--exclude-replies",
+    "--feed",
+    "--handle",
+    "--max-items",
+    "--max-tweets",
+    "--media-only",
+    "--mode",
+    "--output-dir",
+    "--query",
+    "--since",
+    "--sort",
+    "--timeout",
+    "--until",
+    "--url"
+   ],
+   "doc": "Read a bounded public X sample through XCrap's keyless public API. The adapter performs one ordinary HTTPS GET, saves th"
+  },
+  {
+   "adapter": "xianyu_item_mtop",
+   "platform": "xianyu",
+   "required": [
+    "--output-dir"
+   ],
+   "all_args": [
+    "--item-id",
+    "--output-dir",
+    "--proxy",
+    "--timeout",
+    "--url"
+   ],
+   "doc": "Read public Xianyu item descriptions through the anonymous MTOP gateway. The gateway issues a short-lived _m_h5_tk token"
+  },
+  {
+   "adapter": "xianyu_recommend",
+   "platform": "xianyu",
+   "required": [
+    "--item-id",
+    "--output-dir"
+   ],
+   "all_args": [
+    "--headless",
+    "--item-id",
+    "--output-dir",
+    "--scrolls",
+    "--timeout"
+   ],
+   "doc": "Discover Xianyu items through the anonymous recommendation feed on a known item page. Search pages and the search MTOP A"
+  },
+  {
+   "adapter": "xueqiu_quote",
+   "platform": "xueqiu",
+   "required": [],
+   "all_args": [
+    "--json",
+    "--symbol",
+    "--timeout"
+   ],
+   "doc": "Xueqiu (雪球) quote reader -- anonymous, cookie-token bootstrap (stdlib only). `awr get xueqiu.com/S/<symbol>` only ever r"
+  }
+ ]
+}

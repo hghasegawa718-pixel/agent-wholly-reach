@@ -26,4 +26,4 @@ def test_deep_cursor_receipt_is_hash_bound():
 
 def test_page_budget_is_explicit():
     assert ig.comments.__code__.co_varnames[3] == "pages_budget"
-    assert "--pages" in (ROOT / "scripts" / "research_instagram_public_graphql.py").read_text(encoding="utf-8")
+    assert "--pages" in (_paths.find_script(ROOT / "scripts", "research_instagram_public_graphql.py")).read_text(encoding="utf-8")

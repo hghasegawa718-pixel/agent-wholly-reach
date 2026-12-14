@@ -11,7 +11,7 @@
 - 扫描器跳过敏感查询参数；有界样本的 `complete=false` 不变。
 - 不登录、不读 Cookie/令牌/浏览器 profile、不绕验证码、不轮换身份、不做付费调用。
 
-修复后脚本 SHA-256：`45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec`。回归测试 `tests/test_media_discovery_txt_16228.py` 直接调用 `discover()`，防止文本回执再次在解析阶段崩溃。
+修复后脚本 SHA-256：`31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c`。回归测试 `tests/test_media_discovery_txt_16228.py` 直接调用 `discover()`，防止文本回执再次在解析阶段崩溃。
 
 ## 用法
 

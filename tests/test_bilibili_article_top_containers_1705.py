@@ -1,6 +1,6 @@
 import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/research_bilibili_article_wbi_tree.py"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_bilibili_article_wbi_tree.py")
 
 def test_article_adapter_merges_all_root_containers():
     source = SCRIPT.read_text("utf-8")

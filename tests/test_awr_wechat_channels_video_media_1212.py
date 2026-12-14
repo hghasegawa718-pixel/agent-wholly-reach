@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'assets' / 'live-receipts-1.6.212'
-ADAPTER = ROOT / 'scripts' / 'research_wechat_channels_video_media.py'
+ADAPTER = _paths.find_script(ROOT / "scripts", "research_wechat_channels_video_media.py")
 RESULT = BASE / 'wechat-channels-video-media-adapter-1212' / 'wechat-channels-video-media-result.json'
 MEDIA = BASE / 'wechat-channels-video-media-adapter-1212' / 'media' / 'media-full-read-result.json'
 RAW = BASE / 'bugpk-wx-1212' / 'bugpk-raw.bin'
@@ -12,7 +12,7 @@ def test_adapter_bundled():
     s = ADAPTER.read_text(encoding='utf-8')
     assert 'api.bugpk.com/api/wxsph' in s and 'research_media_full_read.py' in s
     assert 'visual_review_images' in s and 'transcript_sha256' in s
-    assert sha(ADAPTER) == '3736fa8ba5af0ed5c2713f0c88da07edfd9ad288ea42467a86c79cb34fe9f9c8'
+    assert sha(ADAPTER) == '3e95bcfe7849a18c311872195875f7506b1e1a8909a18928070ce2f58f3ac202'
 def test_real_wechat_channels_video_was_downloaded_and_visually_read():
     r = json.loads(RESULT.read_text(encoding='utf-8'))
     m = json.loads(MEDIA.read_text(encoding='utf-8'))

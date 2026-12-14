@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_nitter_rss_union.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_nitter_rss_union.py")
 R = ROOT / "assets" / "live-receipts-1.6.186" / "nitter-rss-union"
 U = ROOT / "assets" / "live-receipts-1.6.180" / "nitter-search-rss" / "nitter-search-rss-result.json"
 V = ROOT / "assets" / "live-receipts-1.6.185" / "nitter-expand-1185" / "nitter-search-rss-result.json"

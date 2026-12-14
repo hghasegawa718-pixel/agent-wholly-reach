@@ -3,8 +3,8 @@ import hashlib, sys, unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import research_media_full_read as rm
-SCRIPT = ROOT / "scripts/research_media_full_read.py"
-SCRIPT_SHA256 = "fecac638447b35e11c4d4ab564ed28fb165ef49884c3289f43523961fffc6099"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_media_full_read.py")
+SCRIPT_SHA256 = "07beccc3f6b1752e0a41545b942e59791533974da21d3a1c79c298e5d0c1ac4f"
 
 class PublicRefererTests(unittest.TestCase):
     def test_script_hash(self):

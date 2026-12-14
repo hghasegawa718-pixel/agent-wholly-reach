@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_media_full_read.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_full_read.py")
 MANIFEST = ROOT / "assets" / "runtime-tools" / "ocr" / "ocr-runtime-manifest.json"
 BASE = ROOT / "assets" / "live-receipts-1.6.209"
 IMAGE = BASE / "media-visual-image-1209" / "media-full-read-result.json"
@@ -17,7 +17,7 @@ def test_direct_visual_review_is_mandatory():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "def visual_review" in source and "view_image on every image path" in source
     assert "--local-file" in source
-    assert sha(SCRIPT) == "fecac638447b35e11c4d4ab564ed28fb165ef49884c3289f43523961fffc6099"
+    assert sha(SCRIPT) == "07beccc3f6b1752e0a41545b942e59791533974da21d3a1c79c298e5d0c1ac4f"
     assert sha(MANIFEST) == "6a80e385c904b530242a7275fef342526d226878876bc68adcde06fd5360997e"
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     assert manifest["engine"].startswith("Tesseract 5.5.3")

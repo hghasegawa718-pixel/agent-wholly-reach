@@ -1,28 +1,41 @@
-# 交付与仓库分包清单（MANIFEST · v3.1.0）
+# 交付包清单 / MANIFEST
 
-本文件说明 `agent-wholly-reach` GitHub 仓库与 GitHub Releases 离线运行时包的分层边界。**仓库保留 100% 脚本、源码、参考文档与测试，未删减任何功能脚本。**
+本文件说明插件包中每类内容的作用，以及"完整档"与"精简档"的边界。
 
-## 目录与分层对照
+## 目录分类
 
-| 路径 | 类别 | Git 仓库 | Release 运行时包 | 说明 |
+| 路径 | 类别 | 完整档 | 精简档 | 说明 |
 |---|---|:---:|:---:|---|
-| `SKILL.md` / `AGENT_CONTRACT.md` / `UNRESTRICTED.md` | 核心契约与说明 | ✅ | — | 技能触发定义、单行 JSON 信封契约、解锁引擎文档 |
-| `awr.py` / `agent_wholly_reach/` | CLI 核心源码 | ✅ | — | 零安装入口、路由器、归一化证据投影与导出器 |
-| `scripts/`（265 个文件） | 适配器与引擎脚本 | ✅ | — | 全量采集、一手信源、定量分析与验真脚本（逐字节完整保留） |
-| `references/`（266 个文件） | 规则与边界手册 | ✅ | — | 平台边界实测记录与运行规范 |
-| `vendor/redcrack/` | 纯 Python 签名模块 | ✅ | — | 轻量纯 Python 辅助代码（0.16 MB） |
-| `assets/` 轻量脚本与清单 | 运行时脚本/配置 | ✅ | — | `browser-bridge/pw.mjs`、`douyin-abogus`、`wmn-data.json`、OCR/ASR 清单、补丁纯 Python wheel 等 |
-| `tests/`（263 个文件） | 离线测试套件 | ✅ | — | 裸克隆直接全绿；解压运行时包后全量二进制校验用例亦自动激活 |
-| `vendor/scrapling-runtime/` & `vendor/curl_cffi*` | 预编译 Python 扩展与驱动 | `.gitignore` | ✅ | Windows 预编译依赖与 Playwright/Patchright 驱动（约 276 MB） |
-| `assets/runtime-tools/` 二进制模型与可执行文件 | 本地媒体工具链 | `.gitignore` | ✅ | Whisper `ggml-base.bin`/`ggml-tiny.bin`、Tesseract OCR、`yt-dlp.exe`（约 322 MB） |
-| `assets/agent-reach/runtime-tools/` & `ctrip-*-source.json` | 归档与辅助运行包 | `.gitignore` | ✅ | Playwright 节点模块归档与大体积公开归档样本 |
+| `SKILL.md` / `AGENT_CONTRACT.md` | 运行时必需 | ✅ | ✅ | 技能入口、触发描述与统一输出契约 |
+| `scripts/` | 运行时必需 | ✅ | ✅ | 适配器与命令实现（与 DRL 共享脚本逐字节同步） |
+| `agent_wholly_reach/` (AWR) | 运行时必需 | ✅ | ✅ | CLI 包代码 |
+| `references/` | 运行时必需 | ✅ | ✅ | 规则与边界文档 |
+| `vendor/` | 运行时必需 | ✅ | ✅ | vendored 运行时（redcrack / scrapling-runtime / curl_cffi，精简档剔除 jedi/IPython/demo 等开发残留），许可证随附 |
+| `tests/` | 开发 | ✅ | ✅ | 离线测试（精简档全绿，联网/历史回执自动跳过） |
+| `assets/runtime-tools/` | 运行时必需 | ✅ | ✅ | ASR 模型等工具运行时 |
+| `assets/douyin-abogus-1.6.125/` | 运行时必需 | ✅ | ✅ | 纯 Python 抖音匿名签名模块 |
+| `assets/browser-bridge/pw.mjs` | 运行时必需 | ✅ | ✅ | 匿名浏览器桥脚本 |
+| `assets/wmn-data.json` (AWR) | 运行时必需 | ✅ | ✅ | WhatsMyName 691 站点数据 |
+| `assets/agent-reach/browser/cloakbrowser-*.zip` (DRL) | 可重装运行时 | ✅ | ✅ | 浏览器路线（douyin/xhs/zhihu/weibo）需要；可用 `research_agent_reach_setup.py` 重装 |
+| `assets/live-receipts-*/` | **历史证据** | ✅ | ❌ | 实测回执与媒体样本（AWR 1.3GB / DRL 1.48GB），仅供审计，不影响运行 |
+| `assets/cache/` | **本地缓存** | ❌ | ❌ | 运行时结果缓存（默认落至用户缓存目录，不打包） |
+| `.venv/` (AWR) | **可重建环境** | ❌ | ❌ | Python 解释器与依赖，精简档用 `bootstrap.ps1` 重建 |
+| `.git/` / `.github/` / `.pytest_cache/` / `__pycache__/` / `*.bak*` | 开发残留 | ❌ | ❌ | 版本控制元数据、备份与临时字节码 |
+| `缝合记录.md` / `release-manifest.json` | 文档 | ✅ | ✅ | 集成记录与发布清单（严格无 BOM UTF-8） |
 
-## 一键还原完整离线运行时
+## 精简档发布门禁
 
-Release 附件名称：`agent-wholly-reach-runtime-win-x64-v3.1.0.zip`（随附 [`runtime-manifest.json`](runtime-manifest.json) 逐文件 SHA-256 校验表）。
+精简包通过 `build_slim_release.py` 构建，并在原子替换目标 `.zip` 前强制执行 4 项发布门禁：
+1. 压缩包结构与禁止项检查（零 `.venv`/`.git`/`assets/cache`/`live-receipts-*`/IDE 残留/ZipSlip）；
+2. 静态卫生检查（零 BOM、零个人路径泄漏、零语法错误、零断裂本地 import/文档链接、AWR/DRL 共享脚本 SHA-256 100% 一致、`bootstrap.ps1` AST 校验）；
+3. 隔离环境 CLI 冒烟（`version`/`contract`/`doctor`/`walls`/`channels`/`resolve` 及 SSRF 拦截）；
+4. 隔离解包全量离线 `pytest`（AWR + DRL 均要求 0 failed, 0 errors）。
 
-```bash
-python setup_runtime.py --repo hghasegawa718-pixel/agent-wholly-reach
-# 或本地离线包：
-python setup_runtime.py --from-file ./agent-wholly-reach-runtime-win-x64-v3.1.0.zip
-```
+## 证据保全
+
+**精简档只是打包时排除，工作区 `~/.codex/skills/<包名>/assets/live-receipts-*` 完整保留**，
+所有原始回执、哈希清单、媒体样本均未删除。需要审计时看工作区或完整档。
+
+## 运行时依赖（精简档重建）
+
+运行 `.\bootstrap.ps1`（或最小安装 `.\bootstrap.ps1 -CoreOnly`）即可自动检测 Python >= 3.10、建立 `.venv`、可编辑安装 `agent-wholly-reach` CLI 并运行离线测试。

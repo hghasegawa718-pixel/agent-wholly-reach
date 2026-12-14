@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json
 
 ROOT=Path(__file__).resolve().parents[1]
-SCRIPT=ROOT/"scripts/research_bilibili_article_wbi_tree.py"
+SCRIPT=_paths.find_script(ROOT, "scripts/research_bilibili_article_wbi_tree.py")
 R=ROOT/"assets/live-receipts-1.6.328/bilibili-article-closure"
 
 

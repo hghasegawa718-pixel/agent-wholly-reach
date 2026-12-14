@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json, importlib.util
 ROOT = Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "scripts/research_youtube_comments_api.py"
+ADAPTER = _paths.find_script(ROOT, "scripts/research_youtube_comments_api.py")
 RECEIPTS = ROOT / "assets/live-receipts-1.6.325/youtube-comment-closure"
 
 

@@ -95,6 +95,37 @@ agent 可只读 JSON 的 status，退出码供 shell 编排。
 缓存命中时若全文文件已被系统清理，会自动失效重取。缓存键含 schema 版本，
 插件升级后旧条目自动失效。
 
+## 升级阶梯 `escalation`（get / get-many）
+
+`get` 撞到**对端拒绝**（`LOGIN_REQUIRED` / `PLATFORM_BLOCKED` / `RATE_LIMITED` /
+`ACCESS_DENIED` / `PROTECTED` / `WALL_CAPTCHA` / `WALL_SECURITY_CHECK`）时不再只回
+`fallback_chain` 让人手动做，而是按阶梯自动往上走一层，并把每层留痕写进信封：
+
+| 层 | 名称 | 默认 | 做什么 | 记账 |
+|---|---|---|---|---|
+| L0 | `anonymous` | 是 | 现有匿名链（适配器 + 六级传输链） | 匿名覆盖 |
+| L1 | `anon_cookie` | 是 | GET 平台首页拿匿名 visitor cookie，再带 cookie 重放 | **仍算匿名覆盖** |
+| L2 | `browser_profile` | 是 | 读**本机**浏览器已有会话（只读、解密后重放） | `authorized_session`，不计匿名覆盖 |
+| L3 | `authorized` | 否（需 `--max-escalation 3`） | `awr auth set` 里用户自己的 cookie | `authorized_session` |
+| L4 | `client_bridge` | 否 | 本机 wx_channels_download 桥（仅视频号） | `authorized_session` |
+| L5 | `human` | — | `NEEDS_HUMAN`：写清在哪个页面点一下什么 | — |
+
+| 字段 | 含义 |
+|---|---|
+| `escalation.enabled` | 阶梯是否开启（`--no-escalate` 关） |
+| `escalation.max_level` | 本次允许的最高层（`--max-escalation {0,1,2,3}`，默认 2） |
+| `escalation.levels_tried` | 实际走过的层，按序；`["anonymous"]` 表示只跑了 L0 |
+| `escalation.won_at` | 哪一层把"不可读"变成"可读"；`null` = 全失败 |
+| `escalation.attempts[]` | 每层一条：`level, ok, wall, reason, ms, sources_used, cookie_names_only`（**只记 cookie 名，绝不落值**） |
+| `escalation.next` | 下一层的人工可执行动作；`level` 为 `authorized`（含 `awr auth set ...` 命令）/ `client_bridge` / `egress`（网络不通则换出口） |
+| `escalation.reachable` | 升级前的可达性判定（DNS/TCP/TLS；`UNREACHABLE_*` 直接给出口建议，不读浏览器 cookie） |
+| `access_mode` | 记账口径：`anonymous`（L0/L1）或 `authorized_session`（L2+） |
+| `counts_as_anonymous` | 该次读取是否计入匿名覆盖（L2 起为 false） |
+| `login_free` | `access_mode == "anonymous"` 时为 true |
+
+`get-many` 每条 `results[]` 带自己的 `escalation`，顶层 `escalation` 是批次汇总：
+`won_by_level`、`attempts_by_level`、`authorized_reads`、`counts_as_anonymous`、`next[]`。
+
 ## 判读顺序（agent）
 
 1. `status` —— ok/empty/error 决定后续分支
@@ -102,5 +133,7 @@ agent 可只读 JSON 的 status，退出码供 shell 编排。
 3. `error.code`（若 error）—— 边界码 vs 系统错误
 4. `result_count` + `items[]` —— 取数据
 5. get 的正文走 `text_full_file`
+6. `escalation.won_at` / `access_mode` —— 这次读到的内容是不是靠你自己的会话；
+   若是（`authorized_session`），报数时**不能**算进匿名覆盖
 
 此为有界公开样本接口，`complete` 恒为 false；不要把样本当全量。

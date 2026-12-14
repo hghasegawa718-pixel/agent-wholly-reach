@@ -2,7 +2,7 @@ from pathlib import Path
 import importlib.util, os, sys
 ROOT=Path(__file__).resolve().parents[1]
 def _load(name, rel):
-    spec=importlib.util.spec_from_file_location(name,ROOT/rel)
+    spec=importlib.util.spec_from_file_location(name,_paths.find_script(ROOT,rel))
     mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
 def test_scrapling_mcp_interpreter_selection(monkeypatch):

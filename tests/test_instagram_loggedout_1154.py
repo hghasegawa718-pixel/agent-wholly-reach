@@ -29,7 +29,7 @@ class InstagramLoggedout1154(unittest.TestCase):
         self.assertFalse(r['licensed_route'])
 
     def test_adapter_exposes_no_cookie_flag(self):
-        text=(ROOT/'scripts/research_instagram_loggedout_comments.py').read_text('utf-8')
+        text=(_paths.find_script(ROOT, "scripts/research_instagram_loggedout_comments.py")).read_text('utf-8')
         self.assertNotIn('--cookie',text)
         self.assertNotIn('add_argument("--token"',text)
 

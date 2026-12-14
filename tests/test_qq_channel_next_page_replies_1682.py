@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT / 'assets/live-receipts-1.6.282/qq-channel-next-page-replies/qq-channel-replies-result.json'
-SCRIPT = ROOT / 'scripts/research_qq_channel_replies.py'
+SCRIPT = _paths.find_script(ROOT, "scripts/research_qq_channel_replies.py")
 
 
 def test_live_qq_next_page_reply_tree_is_honestly_bounded():

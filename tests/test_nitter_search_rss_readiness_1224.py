@@ -27,7 +27,8 @@ RSS = (
 
 class SearchRssReadinessTests(unittest.TestCase):
     def test_source_declares_capability_readiness(self):
-        source = (HERE.parent / "scripts/research_nitter_search_rss_1180.py").read_text(encoding="utf-8")
+        source = (_paths.find_script(Path(__file__).resolve().parents[1] / "scripts",
+                          "research_nitter_search_rss_1180.py")).read_text(encoding="utf-8")
         self.assertIn("research_nitter_readiness", source)
         self.assertIn('"--ua-family"', source)
         self.assertIn('"user_agent_family"', source)

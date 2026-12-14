@@ -19,7 +19,7 @@ def _local_receipt(p):
 BASE = ROOT / "assets" / "live-receipts-1.6.215" / "weibo-video-media-adapter-1215"
 P = BASE / "weibo-video-media-result.json"
 OBS = BASE / "weibo-visual-observation-1215.json"
-ADAPTER = ROOT / "scripts" / "research_weibo_video_media.py"
+ADAPTER = _paths.find_script(ROOT / "scripts", "research_weibo_video_media.py")
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
 def test_adapter_is_bundled():
@@ -27,7 +27,7 @@ def test_adapter_is_bundled():
     assert "research_xhs_browser" in s and "research_media_full_read" in s
     assert "cookies_read" in s and "browser_profile_read" in s
     assert "challenge_solved" in s and "identity_rotated" in s
-    assert sha(ADAPTER) == "536282ff3c03e27ea4eeb66700181e7c62feee0e6d364cd43ee6916d73ff89b9"
+    assert sha(ADAPTER) == "fb1ff0463c182d245b432c43fd6512c4ee8e9c7ce441a22c402a966cca429a2e"
 
 def test_live_video_receipt():
     d = json.loads(P.read_text(encoding="utf-8"))

@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_media_full_read.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_full_read.py")
 V = ROOT / "assets" / "live-receipts-1.6.194" / "media-full-read-bili"
 I = ROOT / "assets" / "live-receipts-1.6.194" / "media-full-read-image"
 

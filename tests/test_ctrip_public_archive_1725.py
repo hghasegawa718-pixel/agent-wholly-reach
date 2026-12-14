@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "scripts/research_ctrip_comments.py"
+ADAPTER = _paths.find_script(ROOT, "scripts/research_ctrip_comments.py")
 ARCHIVE = ROOT / "assets/public-archives/ctrip-comments-126481-source.json"
 RECEIPTS = ROOT / "assets/live-receipts-1.6.324/ctrip-public-archive"
 

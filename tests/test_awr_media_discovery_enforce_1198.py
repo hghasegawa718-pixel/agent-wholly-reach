@@ -6,14 +6,14 @@ import research_media_discovery_enforce as md
 P = ROOT / "assets" / "live-receipts-1.6.198" / "media-discovery-smoke" / "media-discovery-result.json"
 V = ROOT / "assets" / "live-receipts-1.6.198" / "media-discovery-smoke" / "media-00" / "media-full-read-result.json"
 I = ROOT / "assets" / "live-receipts-1.6.198" / "media-discovery-smoke" / "media-01" / "media-full-read-result.json"
-SCRIPT = ROOT / "scripts" / "research_media_discovery_enforce.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_discovery_enforce.py")
 
 
 def test_url_classification_and_redaction():
     assert md.clean_url("https://www.bilibili.com/video/BV1GJ411x7h7")[1] == "video_page"
     assert md.clean_url("https://example.com/a.png")[1] == "direct_media"
     assert md.clean_url("https://example.com/a.mp4?token=abcdefghijklmnopqrstuvwxyz")[1] == "signed_url_skipped"
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
 
 
 def test_discovery_receipt_and_no_token_persistence():

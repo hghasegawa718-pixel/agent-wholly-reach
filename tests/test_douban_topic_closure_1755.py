@@ -65,7 +65,7 @@ def test_boundary_receipts():
 
 
 def test_closure_script_guardrails():
-    src = (ROOT / "scripts" / "research_douban_topic_closure.py").read_text(encoding="utf-8")
+    src = (_paths.find_script(ROOT / "scripts", "research_douban_topic_closure.py")).read_text(encoding="utf-8")
     assert "comments_count" in src and "root_total_hinted" in src
     assert "cookies_read" in src and "challenge_solved" in src
     assert "reply page sha mismatch" in src and "root page sha mismatch" in src

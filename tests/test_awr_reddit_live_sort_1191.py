@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_reddit_gql.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_reddit_gql.py")
 R = ROOT / "assets" / "live-receipts-1.6.191" / "reddit-live-window" / "reddit-gql-result.json"
 
 

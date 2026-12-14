@@ -20,7 +20,7 @@ def test_zhihu_question_hot_comment_receipt():
  assert 'session' not in d and 'redirect' not in d
 
 def test_runner_does_not_persist_session_values():
- source=(ROOT/'scripts'/'research_zhihu_question_hot_comments.mjs').read_text(encoding='utf-8')
+ source=_paths.find_script(ROOT / 'scripts', 'research_zhihu_question_hot_comments.mjs').read_text(encoding='utf-8')
  assert 'redirect:' not in source and 'session:' not in source
  assert 'hotComment' in source and 'js-initialData' in source
  assert 'challenge_solved: false' in source and 'cookies_read: false' in source

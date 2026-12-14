@@ -33,6 +33,6 @@ def test_prior_redlib_rows_are_a_subset_of_union():
 
 
 def test_stop_reason_assignment_reaches_outer_scope():
-    source = (ROOT / "scripts/research_reddit_arctic_window.py").read_text(encoding="utf-8")
+    source = (_paths.find_script(ROOT, "scripts/research_reddit_arctic_window.py")).read_text(encoding="utf-8")
     assert "nonlocal last_page_error" in source
     assert "last_page_error = error" in source

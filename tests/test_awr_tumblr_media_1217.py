@@ -17,7 +17,7 @@ def _local_receipt(p):
     return cand
 
 BASE=ROOT/"assets/live-receipts-1.6.217"
-ADAPTER=ROOT/"scripts/research_tumblr_post_media.py"
+ADAPTER=_paths.find_script(ROOT, "scripts/research_tumblr_post_media.py")
 P=BASE/"tumblr-post-media-adapter-1217b/tumblr-post-media-result.json"
 OBS=BASE/"tumblr-post-media-adapter-1217b/tumblr-visual-observation-1217.json"
 REDDIT=BASE/"reddit-json-browser-raw.json"
@@ -29,7 +29,7 @@ def test_adapter_is_bundled():
     s=ADAPTER.read_text(encoding="utf-8")
     assert "research_media_full_read" in s and "browser_profile_read" in s
     assert "cookies_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER)=="2bca8ad53251caf1f6774f8fe2a61fd145821529d292a725a7912273c501c6d8"
+    assert sha(ADAPTER)=="5891594424559dd258fd9026a41bcd9f40ddef553126ae14c9adcc896861a42c"
 
 def test_live_tumblr_media_receipt():
     d=json.loads(P.read_text(encoding="utf-8"))

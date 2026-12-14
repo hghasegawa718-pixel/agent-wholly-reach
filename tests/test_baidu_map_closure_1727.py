@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, importlib.util, json
 
 ROOT = Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "scripts/research_baidu_map_comments.py"
+ADAPTER = _paths.find_script(ROOT, "scripts/research_baidu_map_comments.py")
 RECEIPTS = ROOT / "assets/live-receipts-1.6.326/baidu-map-closure"
 
 

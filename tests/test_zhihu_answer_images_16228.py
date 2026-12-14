@@ -6,8 +6,8 @@ RECEIPT = ROOT / "assets/live-receipts-1.6.228/zhihu-answer-images-16228"
 RESULT = RECEIPT / "media/media-discovery-result.json"
 OBS = RECEIPT / "semantic-observation.json"
 REFERENCE = ROOT / "references/zhihu-answer-images-1.6.228.md"
-SCRIPT = ROOT / "scripts/research_media_discovery_enforce.py"
-SCRIPT_SHA256 = "45efe3c8d917fb7c7ab6c64bb8a21b06f7eb58f85e0c7895baa2a255151756ec"
+SCRIPT = _paths.find_script(ROOT, "scripts/research_media_discovery_enforce.py")
+SCRIPT_SHA256 = "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
 
 
 def sha(path):

@@ -35,7 +35,8 @@ from pathlib import Path
 _THREAD_PROXY = threading.local()
 _TERMINAL_BOUNDARIES = frozenset({"PLATFORM_BLOCKED", "RATE_LIMITED", "NOT_FOUND", "PROTECTED"})
 
-from . import __version__, auth, evidence, formatters, locate, proxy, read, registry, routes
+from . import __version__, auth, escalation, evidence, formatters, locate, proxy, read, registry, routes
+from . import bypass_kernel
 from .channels import CHANNELS, by_name, platform_for
 from .doctor import checks, find_script
 
@@ -53,6 +54,11 @@ EXIT_OK, EXIT_NO_DATA, EXIT_ERROR = 0, 1, 2
 _BOUNDARY_CODES = {
     "NO_DATA", "NOT_FOUND", "LOGIN_REQUIRED", "PLATFORM_BLOCKED", "RATE_LIMITED",
     "PROTECTED", "ACCESS_DENIED", "BUSY", "EMPTY", "NEED_LOGIN", "VISIBILITY_UNCONFIRMED",
+    # content walls (page answered, body did not)
+    "WALL_SECURITY_CHECK", "WALL_CAPTCHA", "WALL_JS_SHELL", "SSRF_BLOCKED",
+    # network-layer unreachable (never reached the platform)
+    "UNREACHABLE_DNS", "UNREACHABLE_TLS", "UNREACHABLE_CONNECT", "UNREACHABLE_TIMEOUT",
+    "UNREACHABLE_NETWORK", "EGRESS_BLOCKED", "PROVIDER_WALL",
 }
 
 # Legacy lowercase error codes emitted by older adapter paths -> canonical UPPER_SNAKE.
@@ -621,6 +627,21 @@ _STOP_HINTS = {
     "BUSY": "平台临时繁忙：稍后重试即可",
     "NO_DATA": "所有匿名路线都试过但没拿到数据：链接可能是私密/已删除/需登录，"
                "或该平台当前无可用匿名窗口；核对链接后用 --deep 或 --proxy 再试",
+    # --- transport-layer walls (the page answered, the body did not) --------
+    "WALL_SECURITY_CHECK": "命中安全检测/人机校验墙（常见 200 状态码 + 极短正文）："
+                           "换 r.jina.ai 镜像或移动端域名重取，别只看 HTTP 状态码",
+    "WALL_CAPTCHA": "命中验证码/challenge 页：等冷却、换出口 IP，或走镜像（jina/wayback）",
+    "WALL_JS_SHELL": "正文由 JS 渲染：先挖 __NEXT_DATA__/__INITIAL_STATE__ 里的状态，"
+                     "再退 jina reader 渲染，不要直接判失败",
+    "SSRF_BLOCKED": "目标是内网/回环地址，被 SSRF 护栏拦下：换公网域名或显式放开范围",
+    # --- network-layer unreachable (we never reached the platform) ---------
+    "UNREACHABLE_DNS": "本机 DNS 解析不到该域名：换 DNS/出口，或换镜像域名重试",
+    "UNREACHABLE_TLS": "TLS 握手或证书失败：换出口，或经由透明代理后重试",
+    "UNREACHABLE_CONNECT": "TCP 连不上（拒绝/重置）：多为出口被封，换代理池下一个出口",
+    "UNREACHABLE_TIMEOUT": "连接或读取超时：换出口、加大 --timeout，或改走镜像",
+    "UNREACHABLE_NETWORK": "网络层不可达（路由/防火墙）：确认出口后换镜像域名",
+    "EGRESS_BLOCKED": "出口被区域/ASN 风控（如 TikTok 地区封禁）：换代理池里另一个地区的出口",
+    "PROVIDER_WALL": "检索源回了验证码/限速页：该源进入退避期，换源或稍后重试",
 }
 
 
@@ -631,19 +652,319 @@ def stop_hint(reason: str | None) -> str:
     return _STOP_HINTS.get(str(reason), "")
 
 
+#: Fields that carry prose in captured platform JSON (comments, answers, notes).
+_CAPTURED_TEXT_KEYS = ("text", "content", "content_text", "excerpt", "description",
+                       "content_html", "title")
+#: Fields that carry an id, most specific first.
+_CAPTURED_ID_KEYS = ("cid", "comment_id", "id", "answer_id", "note_id", "aweme_id")
+
+
+def _sign_page_url(platform: str, template: str, url: str) -> str:
+    """Turn a fallback target template into a concrete page URL for the browser."""
+    if not template or "{" not in template:
+        return template or url
+    import re as _re
+
+    for pattern, placeholder in ((r"/question/(\d+)", "{qid}"),
+                                 (r"/video/(\d+)", "{aweme_id}"),
+                                 (r"/(?:explore|discovery/item)/([0-9a-fA-F]{16,32})", "{note_id}")):
+        match = _re.search(pattern, url or "")
+        if match and placeholder in template:
+            return template.replace(placeholder, match.group(1))
+    # Unknown placeholder: fall back to the page the caller asked for.
+    return url or template.split("{", 1)[0]
+
+
+def _rows_from_captured(payload, url: str, platform: str, limit: int = 80) -> list[dict]:
+    """Flatten captured API JSON into evidence rows without inventing structure."""
+    rows: list[dict] = []
+
+    def walk(node, depth: int = 0) -> None:
+        if depth > 7 or len(rows) >= limit:
+            return
+        if isinstance(node, list):
+            for item in node:
+                walk(item, depth + 1)
+            return
+        if not isinstance(node, dict):
+            return
+        text = next((node[key] for key in _CAPTURED_TEXT_KEYS
+                     if isinstance(node.get(key), str) and node[key].strip()), "")
+        if text:
+            author = ""
+            user = node.get("user") or node.get("author")
+            if isinstance(user, dict):
+                author = str(user.get("nickname") or user.get("name") or user.get("screen_name") or "")
+            elif isinstance(user, str):
+                author = user
+            rows.append({
+                "id": str(next((node[key] for key in _CAPTURED_ID_KEYS
+                                if isinstance(node.get(key), (str, int)) and str(node[key]).strip()), "")),
+                "kind": "reply",
+                "text": text[:4000],
+                "author": author,
+                "url": url,
+                "source": f"sign_replay:{platform}",
+            })
+        for value in node.values():
+            if isinstance(value, (list, dict)):
+                walk(value, depth + 1)
+
+    walk(payload)
+    return rows
+
+
+def _rows_from_reader(name: str, result: dict, url: str) -> list[dict]:
+    """Flatten a per-platform reader result into evidence rows."""
+    rows: list[dict] = []
+    if name == "zhihu_read":
+        for answer in result.get("answers") or []:
+            if isinstance(answer, dict) and answer.get("text"):
+                rows.append({"id": str(answer.get("id") or ""), "kind": "post",
+                             "text": str(answer["text"])[:4000],
+                             "author": str(answer.get("author") or ""), "url": url,
+                             "metrics": {"voteup": answer.get("voteup")},
+                             "source": "reader:zhihu_read"})
+        for comment in result.get("comments") or []:
+            if isinstance(comment, dict) and comment.get("text"):
+                rows.append({"id": str(comment.get("id") or ""), "kind": "reply",
+                             "text": str(comment["text"])[:4000], "author": "", "url": url,
+                             "source": "reader:zhihu_read_comments"})
+    elif name == "zhihu_article":
+        if result.get("text"):
+            rows.append({"id": str(result.get("article_id") or ""), "kind": "post",
+                         "text": str(result["text"])[:4000], "author": "",
+                         "url": result.get("url") or url, "title": result.get("title"),
+                         "source": "reader:zhihu_article"})
+    elif name == "xhs_read":
+        if result.get("text"):
+            rows.append({"id": str(result.get("note_id") or ""), "kind": "post",
+                         "text": str(result["text"])[:4000],
+                         "author": str(result.get("author") or ""), "url": url,
+                         "title": result.get("title"),
+                         "metrics": {"likes": result.get("likes"),
+                                     "comment_count": result.get("comment_count")},
+                         "source": "reader:xhs_read"})
+        for comment in result.get("comments") or []:
+            if isinstance(comment, dict) and comment.get("text"):
+                rows.append({"id": str(comment.get("id") or ""), "kind": "reply",
+                             "text": str(comment["text"])[:4000],
+                             "author": str(comment.get("user") or ""), "url": url,
+                             "source": "reader:xhs_read_comments"})
+    return rows
+
+
+def _find_script(scripts_dir, name):
+    """Locate research_<name>.py anywhere under scripts/ (subdirectories supported)."""
+    direct = scripts_dir / f"research_{name}.py"
+    if direct.is_file():
+        return direct
+    hits = list(scripts_dir.rglob(f"research_{name}.py"))
+    return hits[0] if hits else direct
+
+
+def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
+    """Run the platform's own adapter(s) before the generic ladder.
+
+    Why: 265 research_*.py adapters existed but only ran if the caller already knew which one
+    to invoke. `read` walked the generic ladder for every URL, so a reddit post came back
+    `comments_only` while research_reddit_light.py retrieved the submission body. Best-first,
+    stop at the first adapter that returns rows, and report which one answered.
+    """
+    from . import url_router
+
+    # Two lanes. Comments are not a failed body read -- they are the corpus for any
+    # comment analysis, and excluding them put those adapters back out of reach.
+    lanes = [("body", url_router.body_adapters(url)),
+             ("comment", url_router.comment_adapters(url))]
+    names = [n for _lane, group in lanes for n in group]
+    # Adapters that take a single identifier instead of --url (x_public --handle,
+    # weibo_pc_search --post-id, mafengwo_poi_comments --poi-id, ...). The value comes out of
+    # the URL; without this they were reachable only by a caller who already knew the id.
+    id_args: dict[str, dict[str, str]] = {}
+    for adapter_name, extra in url_router.id_adapters_for(url):
+        id_args[adapter_name] = extra
+        if adapter_name not in names:
+            names.append(adapter_name)
+    if not names:
+        return {"tried": [], "items": [], "documents": []}
+
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    tried: list[dict] = []
+    collected_items: list[dict] = []
+    collected_docs: list[dict] = []
+    answered: list[str] = []
+    _satisfied_lanes: set[str] = set()
+    import time as _time
+    #: No single adapter may eat the whole budget. 45 s covers the slowest measured reader
+    #: (youtube_subtitle ~48 s with mirror fallbacks is close, so keep a little headroom).
+    PER_ADAPTER_CAP_SECONDS = 60
+    _deadline = _time.monotonic() + max(30, timeout)
+    for name in names:
+        _lane = next((lane for lane, group in lanes if name in group),
+                     "id-param" if name in id_args else "unknown")
+        # Checked BEFORE any work: reddit_light returns 22 comments in ~15 s, and spending
+        # another 60 s on reddit_redlib afterwards buys nothing. The earlier placement ran the
+        # adapter first and only then noticed the lane was satisfied.
+        if _lane in _satisfied_lanes:
+            tried.append({"adapter": name, "lane": _lane, "ok": False,
+                          "rows": 0, "documents": 0,
+                          "stop_reason": "lane_already_satisfied", "elapsed_ms": 0})
+            continue
+        script = _find_script(scripts_dir, name)
+        if not script.is_file():
+            tried.append({"adapter": name, "ok": False, "error": "script_missing"})
+            continue
+        _remaining = _deadline - _time.monotonic()
+        if _remaining <= 5:
+            tried.append({"adapter": name, "ok": False, "stop_reason": "budget_exhausted",
+                          "elapsed_ms": 0})
+            continue
+        adapter_out = Path(out_dir or tempfile.mkdtemp(prefix="awr-adapter-")) / name
+        adapter_out.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, str(script)]
+        if name in id_args:
+            for flag, value in id_args[name].items():
+                cmd.extend([flag, value])
+        else:
+            cmd.extend(["--url", url])
+        cmd.extend(["--output-dir", str(adapter_out),
+                    "--timeout", str(max(10, min(PER_ADAPTER_CAP_SECONDS, int(_remaining))))])
+        _started = _time.monotonic()
+        _per_adapter = max(10, min(PER_ADAPTER_CAP_SECONDS, int(_remaining)))
+        try:
+            proc = subprocess.run(cmd, cwd=str(scripts_dir.parent), capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace",
+                                  timeout=_per_adapter)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            tried.append({"adapter": name, "ok": False, "error": type(exc).__name__,
+                          "elapsed_ms": int((_time.monotonic() - _started) * 1000)})
+            continue
+        _elapsed_ms = int((_time.monotonic() - _started) * 1000)
+        raw = (proc.stdout or "").strip()
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            tried.append({"adapter": name, "ok": False,
+                          "error": "not_json", "stdout_head": raw[:200],
+                          "elapsed_ms": _elapsed_ms})
+            continue
+
+        rows: list[dict] = []
+        for key in ("items", "rows", "comments", "answers", "notes", "statuses"):
+            value = payload.get(key)
+            if isinstance(value, list) and value:
+                rows = value
+                break
+        docs: list[dict] = []
+        for key in ("documents", "articles", "posts", "threads"):
+            value = payload.get(key)
+            if isinstance(value, list) and value:
+                docs = value
+                break
+        # stdout may be a metadata envelope only (x_xcrap, zhihu_question_answer_corpus).
+        # In that case the rows live in the adapter's own JSON files under --output-dir.
+        if not rows and not docs:
+            for cand in sorted(Path(adapter_out).glob("*.json")):
+                if cand.name.endswith(("requests.json",)):
+                    continue
+                try:
+                    blob = json.loads(cand.read_text(encoding="utf-8", errors="replace"))
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(blob, dict):
+                    continue
+                for key in ("items", "rows", "comments", "answers", "notes", "statuses",
+                            "documents", "articles", "posts", "threads", "data"):
+                    value = blob.get(key)
+                    if isinstance(value, list) and value:
+                        if key in ("documents", "articles", "posts", "threads"):
+                            docs = value
+                        else:
+                            rows = value
+                        break
+                if rows or docs:
+                    break
+
+        tried.append({
+            "adapter": name,
+            "lane": _lane,
+            "ok": bool(payload.get("ok")),
+            "rows": len(rows),
+            "documents": len(docs),
+            "stop_reason": payload.get("stop_reason"),
+            "available": payload.get("available"),
+            # How long this adapter actually took, so a caller can size --budget from data
+            # instead of guessing (a 50s budget once made x_xcrap look unsupported).
+            "elapsed_ms": _elapsed_ms,
+        })
+        collected_items.extend(rows)
+        collected_docs.extend(docs)
+        if rows or docs:
+            answered.append(name)
+            _satisfied_lanes.add(_lane)
+
+    # No early return: the body lane and the comment lane both carry data a researcher wants,
+    # and stopping at the first hit is what made comment adapters unreachable.
+    return {"tried": tried, "items": collected_items, "documents": collected_docs,
+            "answered": answered}
+
+
+
 def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int,
-            budget: int = 45, deep: bool = False) -> dict:
+            budget: int = 45, deep: bool = False, use_bypass: bool = True,
+            subtitle: bool = False, escalate: bool = True,
+            max_escalation: int = escalation.DEFAULT_MAX_ESCALATION,
+            sign_mode: str = "auto") -> dict:
     """Anonymous one-command read: URL in, merged bounded rows out.
 
     Runs every anonymous route in the platform's chain, unions rows by id, and
     reports per-route status.  A total ``budget`` (seconds) stops the chain
     early with ``budget_exhausted`` instead of letting one slow adapter eat the
-    whole call.  No credential path is involved.
+    whole call.
+
+    Ascent: when the chain bottoms out on a wall the *peer* raised
+    (``LOGIN_REQUIRED`` / ``PLATFORM_BLOCKED`` / ``RATE_LIMITED`` / ...), the
+    escalation ladder walks on instead of just returning ``fallback_chain``:
+    L1 anonymous visitor cookie, L2 the operator's own browser session (read-only,
+    local), and — only with an explicit ceiling — L3 the stored ``auth`` cookie.
+    ``escalation`` in the envelope records every rung, and ``access_mode`` keeps
+    L1 inside anonymous coverage while L2+ is labelled ``authorized_session``.
     """
+    _started = time.monotonic()
     match = read.resolve(url)
     if match is None:
-        return {"ok": False, "error": {"code": "UNKNOWN_HOST",
-                "hint": f"no platform mapped for {read.host_of(url) or url}"}}
+        # No host mapping. The router may still know an adapter for this URL shape (a profile
+        # page, a POI page, a post id) -- try it before declaring the host unknown.
+        try:
+            from . import url_router as _router
+            _probe = (_router.body_adapters(url) or _router.comment_adapters(url)
+                      or [a for a, _args in _router.id_adapters_for(url)])
+        except Exception:  # noqa: BLE001
+            _probe = []
+        if not _probe:
+            return {"ok": False, "error": {"code": "UNKNOWN_HOST",
+                    "hint": f"no platform mapped for {read.host_of(url) or url}"}}
+        _extra = _try_platform_adapters(url, out_dir, timeout)
+        _rows = list(_extra.get("items") or [])
+        _docs = list(_extra.get("documents") or [])
+        return {
+            "ok": bool(_rows or _docs),
+            "schema": "awr-get-v1",
+            "platform": None,
+            "url": url,
+            "item_kind": "content" if _docs else ("comments_only" if _rows else "empty"),
+            "empty": not (_rows or _docs),
+            "login_free": True,
+            "access_mode": "anonymous",
+            "counts_as_anonymous": True,
+            "routes": [],
+            "items": _rows,
+            "documents": _docs,
+            "content_counts": {},
+            "router_adapters": _extra.get("tried"),
+            "note": "no host mapping; answered by url_router adapters",
+        }
     channel_name, _host = match
     # read.resolve returns a channel name (e.g. douban_group_topic); the route
     # table is keyed by platform (douban), so normalise here.
@@ -657,15 +978,61 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         else:
             home = routes.x_home_timeline(url)
             reason = "LOGIN_REQUIRED" if home else ""
+            # An x.com/<handle> profile is not a post, but x_public takes --handle and the
+            # handle is in the path. Give the router a chance before refusing.
+            # Created before the branch: the TIMEOUT check below runs on both paths.
+            _fb: dict = {}
+            if not home:
+                try:
+                    from . import url_router as _router
+                    _probe = [a for a, _args in _router.id_adapters_for(url)]
+                except Exception:  # noqa: BLE001
+                    _probe = []
+                if _probe:
+                    _fb = _try_platform_adapters(url, out_dir, timeout)
+                    _fb_rows = list(_fb.get("items") or [])
+                    _fb_docs = list(_fb.get("documents") or [])
+                    if _fb_rows or _fb_docs:
+                        return {
+                            "ok": True, "schema": "awr-get-v1", "platform": "x",
+                            "url": url,
+                            "item_kind": "content" if _fb_docs else "comments_only",
+                            "empty": False, "login_free": True,
+                            "access_mode": "anonymous", "counts_as_anonymous": True,
+                            "routes": [], "items": _fb_rows, "documents": _fb_docs,
+                            "content_counts": {}, "router_adapters": _fb.get("tried"),
+                            "note": "profile URL answered by url_router (id-parameter adapter)",
+                        }
+            # An adapter that ran out of budget is not evidence that the URL is unsupported.
+            # Saying UNSUPPORTED_URL here sent this session chasing routing for an hour.
+            _timed_out = any(
+                "timeout" in str(_t.get("error") or "").lower()
+                or "timeout" in str(_t.get("stop_reason") or "").lower()
+                for _t in (_fb.get("tried") or []))
+            if home:
+                _code, _hint = "LOGIN_REQUIRED", "关注流取决于当前账号；用 /<user>/following 读公开关注关系。"
+            elif _timed_out:
+                _code, _hint = "TIMEOUT", ("适配器在 budget 内未返回；提高 --budget（实测 120 可用）"
+                                           "而不是改路由。")
+            else:
+                _code, _hint = "UNSUPPORTED_URL", "此入口支持公开单帖和 /<user>/following。"
             return {"ok": False, "empty": True, "platform": "x", "login_free": True,
-                    "scope": "account_timeline" if home else "unsupported_x_url", "routes": [],
+                    "scope": ("account_timeline" if home else
+                              ("adapter_timeout" if _timed_out else "unsupported_x_url")),
+                    "routes": [],
                     "unique": 0, "returned": 0, "items": [], "documents": [], "content_counts": {},
                     "complete": False,
-                    "stop_reason": reason or None,
+                    "stop_reason": reason or ("TIMEOUT" if _timed_out else None),
                     "stop_hint": stop_hint(reason) if reason else "",
-                    "error": {"code": "LOGIN_REQUIRED" if home else "UNSUPPORTED_URL",
-                    "hint": "关注流取决于当前账号；用 /<user>/following 读公开关注关系。"
-                            if home else "此入口支持公开单帖和 /<user>/following。"}}
+                    "error": {"code": _code, "hint": _hint}}
+    if (urllib.parse.urlsplit(url).hostname or "").lower() in _REDDIT_SHORT_HOSTS:
+        resolved_redd = _resolve_redd_short(url)
+        if resolved_redd:
+            url = resolved_redd
+    if platform == "douyin" or (urllib.parse.urlsplit(url).hostname or "").lower() in _DOUYIN_SHORT_HOSTS:
+        resolved_douyin = _resolve_douyin_short(url, proxy_url=proxy_url)
+        if resolved_douyin:
+            url = resolved_douyin
     if platform == "bilibili":
         resolved_b23 = _resolve_b23_short(url, proxy_url=proxy_url)
         if resolved_b23:
@@ -699,6 +1066,9 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
     chain = routes.chain_for(platform)
     if not chain:
         return {"ok": False, "platform": platform,
+                "stop_reason": "NO_ROUTE",
+                "stop_hint": stop_hint("NO_ROUTE"),
+                "fallback_chain": bypass_kernel.platform_fallbacks(platform, "text"),
                 "error": {"code": "NO_ROUTE", "hint": f"no anonymous route chain for {platform}"}}
     base = Path(out_dir).expanduser() if out_dir else None
     if base:
@@ -832,23 +1202,377 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         tried = [r for r in route_rows if "skipped" not in str(r.get("status", ""))]
         if tried and not any(r.get("ok") for r in tried):
             effective_boundary = "NO_DATA"
+
+    # A route can "succeed" while returning only the anti-bot page's inline CSS/JS --
+    # 36kr answers 200 with a ~56-character body and trafilatura hands back the stylesheet.
+    # The row is flagged (`hollow_hint`) instead of removed: the agent can see a 56-character
+    # body for what it is, and silently dropping it meant the caller only ever saw a count
+    # and never learned which sources had been thrown away.
+    hollow_rows: list[dict] = []
+    for row in rows:
+        if row.get("kind") in ("article", "document", "page") and \
+                bypass_kernel.is_hollow_text(row.get("text") or ""):
+            row["hollow_hint"] = True
+            hollow_rows.append({"id": row.get("id"), "kind": row.get("kind"),
+                                "chars": len(row.get("text") or "")})
+    for doc in documents:
+        preview = doc.get("body_preview") or doc.get("text") or ""
+        if bypass_kernel.is_hollow_text(preview):
+            doc["hollow_hint"] = True
+            hollow_rows.append({"id": doc.get("channel"), "kind": doc.get("kind"),
+                                "chars": doc.get("chars") or len(preview)})
+    adapter_text = ""
+    for row in rows:
+        if row.get("kind") in ("article", "document", "page"):
+            if len(row.get("text") or "") > len(adapter_text):
+                adapter_text = row.get("text") or ""
+    for doc in documents:
+        preview = doc.get("body_preview") or ""
+        if len(preview) > len(adapter_text):
+            adapter_text = preview
+    adapter_quality = bypass_kernel.text_quality(adapter_text)
+
+    # --- bypass ladder -----------------------------------------------------
+    # A wall or a dead chain is not the end of the road: run the six-level
+    # transport ladder (direct -> embedded JSON state -> jina -> wayback ->
+    # cors -> bing) with egress rotation and mobile-host degradation, and keep
+    # the whole trace in the envelope so the failure mode is auditable.
+    bypass_block: dict = {"enabled": bool(use_bypass)}
+    # AWR_BYPASS=0 must hold for direct _do_get callers too (unit tests drive the
+    # function directly, bypassing the CLI flag parsing).
+    _env_bypass_direct = os.environ.get("AWR_BYPASS", "").strip().lower()
+    if _env_bypass_direct in ("0", "false", "no", "off"):
+        use_bypass = False
+    bypass_block["enabled"] = bool(use_bypass)
+    if not use_bypass:
+        bypass_block["note"] = ("--no-bypass: only the adapter chain ran; a 安全检测/JS page "
+                               "can still look like ok=true here")
+    fallback_chain: list = []
+    need_bypass = use_bypass and (
+        hollow_rows or (not rows and not documents)
+        or (effective_boundary or "") in _BYPASS_TRIGGERS
+        or platform in ("generic", "generic_article"))
+    if need_bypass:
+        try:
+            report = bypass_kernel.fetch_with_bypass(
+                url, timeout=min(max(int(timeout), 5), 25), proxy=proxy_url or None)
+        except Exception as exc:  # noqa: BLE001 - the ladder must never crash `get`
+            report = {"ok": False, "via": "", "wall": None, "stop_reason": "NO_DATA",
+                      "chars": 0, "levels_tried": 0, "attempts": [],
+                      "egress_attempts": [], "url_variants": [],
+                      "reachability": {}, "error": f"{type(exc).__name__}: {exc}"}
+        bypass_block.update({
+            "ok": bool(report.get("ok")),
+            "via": report.get("via") or "",
+            "wall": report.get("wall"),
+            "stop_reason": report.get("stop_reason") or "",
+            "chars": report.get("chars", 0),
+            "levels_tried": report.get("levels_tried", 0),
+            "attempts": report.get("attempts", []),
+            "egress_attempts": report.get("egress_attempts", []),
+            "url_variants": [row for row in report.get("url_variants", []) if row.get("tried")],
+            "reachability": report.get("reachability", {}),
+            "adapter_text_quality": adapter_quality,
+            "bypass_text_quality": bypass_kernel.text_quality(report.get("text") or ""),
+        })
+        if report.get("ok") and report.get("text"):
+            body_text = report["text"]
+            better = bypass_kernel.text_quality(body_text) >= adapter_quality
+            doc: dict = {
+                "channel": "bypass_kernel",
+                "kind": "article",
+                "title": (read.host_of(url) or url)[:160],
+                "url": url,
+                "chars": len(body_text),
+                "via": report.get("via"),
+                "body_preview": body_text[:800],
+                "sufficient": len(body_text) >= 400,
+                "replaced_adapter_text": bool(better and adapter_text),
+            }
+            try:
+                body_file = root / "bypass-body.txt"
+                body_file.write_text(body_text, encoding="utf-8", errors="replace")
+                doc["file"] = body_file.name
+                doc["text_full_file"] = str(body_file)
+            except OSError:
+                doc["text_inline"] = body_text[:8000]
+            documents.append(doc)
+            if better and adapter_text:
+                # The ladder read the page better than the adapter did.
+                rows = [row for row in rows if row.get("kind") not in ("article", "document", "page")]
+                documents = [d for d in documents if d is doc]
+                bypass_block["replaced_adapter"] = True
+            if not rows:
+                effective_boundary = ""
+        else:
+            # The ladder failed too: report *why* with a network-layer or wall
+            # verdict instead of collapsing everything into PLATFORM_BLOCKED.
+            ladder_reason = report.get("stop_reason") or ""
+            if ladder_reason and ladder_reason not in ("NO_DATA",):
+                effective_boundary = ladder_reason
+
+    if (not rows and not documents) or (effective_boundary or "") in _BYPASS_TRIGGERS:
+        fallback_chain = bypass_kernel.platform_fallbacks(platform, "text")
+
+    subtitle_block: dict | None = None
+    if subtitle:
+        sub = bypass_kernel.fetch_subtitle(
+            url, timeout=min(max(int(timeout), 5), 20), proxy=proxy_url or None)
+        subtitle_block = {
+            "status": sub.get("status"),
+            "via": sub.get("via"),
+            "lang": sub.get("lang"),
+            "chars": sub.get("chars", 0),
+            "fallback": sub.get("fallback") or [],
+            "attempts": sub.get("attempts", []),
+            "text": (sub.get("text") or "")[:8000],
+        }
+        if sub.get("ok") and sub.get("text"):
+            documents.append({
+                "channel": "subtitle",
+                "kind": "subtitle",
+                "title": f"subtitle:{sub.get('lang') or 'auto'}",
+                "url": url,
+                "chars": len(sub.get("text") or ""),
+                "via": sub.get("via"),
+                "body_preview": (sub.get("text") or "")[:800],
+            })
+
+    # --- escalation ladder --------------------------------------------------
+    # A wall the *peer* raised is not the end of the road either: climb one rung
+    # at a time (anonymous visitor cookie -> own browser session -> stored auth
+    # cookie) instead of only printing `fallback_chain` for the caller to work
+    # through by hand.  A transport failure is explicitly NOT escalated: no
+    # cookie fixes an unreachable host, so those get an egress suggestion.
+    _l0_ms = round((time.monotonic() - _started) * 1000.0, 1)
+    try:
+        _esc = escalation.escalate(
+            url, platform,
+            stop_reason=effective_boundary,
+            enabled=bool(escalate),
+            max_level=max_escalation,
+            proxy_url=proxy_url,
+            budget_seconds=max(0.0, deadline - time.monotonic()),
+            max_items=max_items,
+            out_dir=root,
+            l0_ms=_l0_ms,
+            l0_sources=[r.get("channel") for r in route_rows if r.get("channel")],
+        )
+    except Exception as exc:  # noqa: BLE001 - the ladder must never break `get`
+        _esc = {"escalation": {
+            "enabled": bool(escalate), "max_level": int(max_escalation),
+            "levels_tried": [], "won_at": None, "attempts": [], "next": None,
+            "access_mode": "anonymous", "access_level": "anonymous",
+            "counts_as_anonymous": True, "reachable": None,
+            "note": f"escalation_failed:{type(exc).__name__}"},
+            "documents": [], "items": [], "won_at": None}
+    escalation_block = _esc.get("escalation") or {}
+    if _esc.get("documents"):
+        documents.extend(_esc["documents"])
+    if _esc.get("items"):
+        for row in _esc["items"]:
+            if not isinstance(row, dict):
+                continue
+            rid = _row_id(row)
+            key = rid or f"escalation:{len(merged)}"
+            if key not in merged:
+                merged[key] = row
+                rows.append(row)
+    if _esc.get("won_at"):
+        # The wall was climbed: a readable body exists now, so the boundary that
+        # stopped L0 is no longer this call's verdict.
+        effective_boundary = ""
+    access_mode = str(escalation_block.get("access_mode") or "anonymous")
+    counts_as_anonymous = bool(escalation_block.get("counts_as_anonymous", True))
+
+    # --- plain_api: platform app endpoints that need no signature ---------------
+    # Douyin's web detail endpoint sits behind ArgusSecurityPlugin (403 Uifid Not Found)
+    # while its *app* feed endpoint answers the same question with no cookie and no
+    # a_bogus. Try the unguarded endpoint before paying for a browser render.
+    plain_block: dict = {}
+    if use_bypass and not (rows or documents):
+        _aweme = None
+        import re as _re
+        _m = _re.search(r"/(?:video|note)/(\d{8,})", url or "")
+        if _m:
+            _aweme = _m.group(1)
+        if platform == "douyin" and _aweme:
+            try:
+                from . import plain_api as _pa
+                _plain = _pa.douyin_detail(_aweme, timeout=min(max(int(timeout), 8), 25),
+                                           proxy=proxy_url or None)
+            except Exception as exc:  # noqa: BLE001
+                _plain = {"ok": False, "rows": [], "reason": f"plain_api_failed:{type(exc).__name__}"}
+            plain_block = {"platform": platform, "via": _plain.get("via"),
+                           "ok": bool(_plain.get("ok")), "matched": _plain.get("matched"),
+                           "recommended_count": _plain.get("recommended_count"),
+                           "bytes": _plain.get("bytes"), "reason": _plain.get("reason"),
+                           "attempts": _plain.get("attempts")}
+            _added_plain = 0
+            for _row in _plain.get("rows") or []:
+                _rid = _row_id(_row) or f"plain:{len(merged)}"
+                if _rid not in merged:
+                    merged[_rid] = _row
+                    rows.append(_row)
+                    _added_plain += 1
+            plain_block["rows"] = _added_plain
+            if _added_plain:
+                effective_boundary = ""
+
+    # --- platform readers: structured readers for platforms with a known good route
+    # (zhihu: 40362 blocks question bodies but daily + tardis comments read fine;
+    #  xhs: the token lives in /explore SSR, so a note body is readable without a session).
+    reader_block: dict = {}
+    # `not rows` (not `not (rows or documents)`): a page can yield a thin document shell
+    # while the reader route still produces the real body.
+    if use_bypass and not rows:
+        _reader: tuple[str, dict] | None = None
+        _tmo = min(max(int(timeout), 10), 25)
+        try:
+            if platform == "zhihu":
+                from . import zhihu_read as _zr
+                _art = re.search(r"(?:zhuanlan\.zhihu\.com/p/|/p/)(\d{6,})", url or "")
+                _qid = re.search(r"question/(\d+)", url or "")
+                if _art:
+                    _reader = ("zhihu_article", _zr.read_article(_art.group(1), timeout=_tmo,
+                                                                proxy=proxy_url or None))
+                elif _qid:
+                    _reader = ("zhihu_read", _zr.read_question(_qid.group(1), timeout=_tmo,
+                                                               proxy=proxy_url or None))
+            elif platform == "xiaohongshu":
+                _nid = re.search(r"/(?:explore|discovery/item)/([0-9a-fA-F]{16,32})", url or "")
+                if _nid:
+                    from . import xhs_read as _xr
+                    _query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+                    _token = (_query.get("xsec_token") or [""])[0]
+                    _reader = ("xhs_read", _xr.read_note(_nid.group(1), _token, timeout=_tmo,
+                                                         proxy=proxy_url or None))
+        except Exception as exc:  # noqa: BLE001 - a reader must never break `get`
+            _reader = ("error", {"ok": False, "reason": f"{type(exc).__name__}: {str(exc)[:120]}"})
+        if _reader:
+            _rname, _rres = _reader
+            reader_block = {"reader": _rname, "ok": bool(_rres.get("ok")),
+                            "via": _rres.get("via"), "reason": _rres.get("reason"),
+                            "attempts": _rres.get("attempts")}
+            _added_reader = 0
+            for _row in _rows_from_reader(_rname, _rres, url):
+                _rid = _row_id(_row) or f"reader:{len(merged)}"
+                if _rid not in merged:
+                    merged[_rid] = _row
+                    rows.append(_row)
+                    _added_reader += 1
+            reader_block["rows"] = _added_reader
+            if _added_reader:
+                effective_boundary = ""
+
+    # --- sign_replay: let the page sign its own API calls --------------------
+    # Some platforms sign every request with JS (douyin a_bogus, xhs x-s, zhihu
+    # x-zse-96). Re-implementing the algorithm breaks on every release; instead the
+    # page is loaded in a local headless browser and *its own* XHR is captured. This
+    # is the only rung that produces rows for those platforms, and it costs seconds,
+    # so it runs only when everything else came back empty.
+    sign_block: dict = {"enabled": bool(use_bypass), "mode": sign_mode}
+    if use_bypass and sign_mode != "off":
+        _sign_target = bypass_kernel.SIGN_REPLAY_TARGETS.get(platform)
+        _sign_kill = os.environ.get("AWR_NO_SIGN_REPLAY", "").strip().lower()
+        if _sign_target and _sign_kill in ("1", "true", "yes", "on"):
+            sign_block["note"] = "disabled_by_env(AWR_NO_SIGN_REPLAY)"
+        elif _sign_target and (sign_mode == "on" or not (rows or documents)):
+            _page_url = _sign_page_url(platform, str(_sign_target.get("target") or ""), url)
+            try:
+                from . import sign_replay as _sr
+                _cap = _sr.capture_api(_page_url, str(_sign_target.get("pattern") or ""),
+                                       timeout=min(max(int(timeout), 10), 30),
+                                       proxy=proxy_url or None)
+            except Exception as exc:  # noqa: BLE001 - a browser rung must never crash `get`
+                _cap = {"ok": False, "reason": f"sign_replay_failed:{type(exc).__name__}"}
+            sign_block.update({
+                "route": _sign_target.get("route"), "page_url": _page_url,
+                "ok": bool(_cap.get("ok")), "reason": _cap.get("reason"),
+                "status": _cap.get("status"), "captured_url": _cap.get("url"),
+                "ms": _cap.get("ms"),
+            })
+            if _cap.get("ok") and _cap.get("json"):
+                _sign_rows = _rows_from_captured(_cap["json"], url, platform)
+                _added = 0
+                for _row in _sign_rows:
+                    _rid = _row_id(_row) or f"sign:{len(merged)}"
+                    if _rid not in merged:
+                        merged[_rid] = _row
+                        rows.append(_row)
+                        _added += 1
+                sign_block["rows"] = _added
+                sign_block["productive"] = bool(_added)
+                if not _added:
+                    sign_block["note"] = ("captured a JSON response but it carried no prose rows "
+                                          "(the page's own XHR may be a config/telemetry call)")
+                if _added:
+                    effective_boundary = ""
+
+    # If the channel chain produced no body, hand the URL to the adapters the router
+    # recommends. A reddit channel chain returns comments; the router's reddit_light is the
+    # archive comment API and still returns comments, but for zhihu the router knows
+    # zhihu_question_answer_corpus, which the host table (-> zhihu_answer_comments) does not.
+    _router_extra: dict = {}
+    if not documents:
+        try:
+            from . import url_router as _router
+            if _router.adapters_for(url):
+                _router_extra = _try_platform_adapters(url, out_dir, timeout)
+                for doc in _router_extra.get("documents") or []:
+                    documents.append(doc)
+                # Always merge, keyed by id: a reddit thread arrives with 22 comments in
+                # `rows`, and the router's post body must not be dropped just because rows
+                # was non-empty.
+                if _router_extra.get("items"):
+                    seen_ids = {str(r.get("id")) for r in rows if r.get("id")}
+                    for extra_row in _router_extra["items"]:
+                        rid = str(extra_row.get("id") or "")
+                        if rid and rid in seen_ids:
+                            continue
+                        rows.append(extra_row)
+                        if rid:
+                            seen_ids.add(rid)
+        except Exception as exc:  # noqa: BLE001 - a router miss must not break a read
+            _router_extra = {"error": f"{type(exc).__name__}: {exc}"[:120]}
+
     counts: dict[str, int] = {}
     for item in [*rows, *documents]:
         kind = item.get("kind") if isinstance(item.get("kind"), str) else "unclassified"
         counts[kind] = counts.get(kind, 0) + 1
+    # `item_kind` used to say "content" no matter what came back, so a zhihu question page
+    # whose body was 403/login-walled reported ok=True / item_kind="content" with
+    # content_counts {root_comment: 80, reply: 47} and zero documents -- i.e. comments only.
+    # Name what was actually retrieved.
+    doc_kinds = {"article", "document", "page", "post", "status", "video", "answer"}
+    has_documents = bool(documents) or any(k in doc_kinds for k in counts)
+    if has_documents:
+        item_kind = "content"
+    elif counts:
+        item_kind = "comments_only"
+    else:
+        item_kind = "empty"
     return {
         "ok": bool(rows or documents),
         "schema": "awr-get-v1",
-        "item_kind": "content",
+        "item_kind": item_kind,
+        **({"router_adapters": _router_extra.get("tried")} if _router_extra.get("tried") else {}),
         "empty": not rows and not documents,
         "platform": platform,
         "url": url,
-        "login_free": True,
+        "login_free": access_mode == "anonymous",
+        "access_mode": access_mode,
+        "counts_as_anonymous": counts_as_anonymous,
         "routes": route_rows,
         "unique": len(rows),
         "returned": min(len(rows), max_items),
         "content_counts": counts,
         "without_id": unidentified,
+        # `stop_reason` deliberately coexists with ok=True: it records which boundary the
+        # *ladder* met, while `ok` records whether rows came back. test_partial_rows_retained_
+        # without_switching_route pins ok=True + stop_reason='RATE_LIMITED' together -- partial
+        # data plus a named boundary is the intended contract, not a contradiction. The `error`
+        # key stays suppressed when rows exist, because an error code implies no data.
         "stop_reason": effective_boundary or None,
         "stop_hint": stop_hint(effective_boundary),
         **({"error": {"code": effective_boundary}}
@@ -856,10 +1580,29 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         "complete": False,
         "items": rows[:max_items],
         "documents": documents,
+        "bypass": bypass_block,
+        "escalation": escalation_block,
+        "sign_replay": sign_block,
+        **({"plain_api": plain_block} if plain_block else {}),
+        **({"platform_reader": reader_block} if reader_block else {}),
+        "fallback_chain": fallback_chain or None,
+        **({"discarded_hollow": hollow_rows} if hollow_rows else {}),
+        **({"subtitle": subtitle_block,
+            "subtitle_status": subtitle_block.get("status")} if subtitle_block else {}),
         "output_dir": str(root),
         "budget_seconds": budget,
         "note": "anonymous public windows only; routes merged by id, coverage is still bounded",
     }
+
+
+# Boundaries that mean "the page body was never really read" — exactly the
+# states where a different transport (mirror / mobile host / JS state) can help.
+_BYPASS_TRIGGERS = frozenset({
+    "PLATFORM_BLOCKED", "LOGIN_REQUIRED", "NO_DATA", "PROTECTED", "ACCESS_DENIED",
+    "WALL_SECURITY_CHECK", "WALL_CAPTCHA", "WALL_JS_SHELL", "SSRF_BLOCKED",
+    "UNREACHABLE_DNS", "UNREACHABLE_TLS", "UNREACHABLE_CONNECT", "UNREACHABLE_TIMEOUT",
+    "UNREACHABLE_NETWORK", "EGRESS_BLOCKED", "PROVIDER_WALL",
+})
 
 
 _XHS_SHORT_HOSTS = ("xhslink.com", "xhslink.cn")
@@ -884,6 +1627,60 @@ def _resolve_b23_short(url: str, timeout: int = 12, proxy_url: str = "") -> str:
     finally:
         cleanup()
     return final if "bilibili.com" in (urllib.parse.urlsplit(final).hostname or "").lower() else ""
+
+
+_DOUYIN_SHORT_HOSTS = ("v.douyin.com", "v.kuaishou.com")
+
+
+_REDDIT_SHORT_HOSTS = ("redd.it",)
+
+
+def _resolve_redd_short(url: str, timeout: int = 12, proxy_url: str = "") -> str:
+    """Rewrite redd.it/<id> to reddit.com/comments/<id>.
+
+    redd.it answers 301 -> https://www.reddit.com/comments/17e3dmj. Following it costs a hop and
+    leaves the adapters on the www host, which serves a JS shell. The id is right there in the
+    path, so build the canonical URL directly.
+    """
+    parts = urllib.parse.urlsplit(url)
+    if (parts.hostname or "").lower() not in _REDDIT_SHORT_HOSTS:
+        return ""
+    segments = [s for s in parts.path.split("/") if s]
+    if not segments:
+        return ""
+    post_id = segments[0]
+    if not post_id.isalnum() or len(post_id) < 5:
+        return ""
+    return f"https://www.reddit.com/comments/{post_id}"
+
+
+def _resolve_douyin_short(url: str, timeout: int = 12, proxy_url: str = "") -> str:
+    """Follow a v.douyin.com share link to its iesdouyin.com/share/video/<id> target.
+
+    Measured 2026-12-12: v.douyin.com/iRNBho6u/ answers 302 with
+    https://www.iesdouyin.com/share/video/7298145681699622182/?region=CN&...
+    Without following it, every douyin adapter receives the short URL and returns NO_DATA.
+    """
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if host not in _DOUYIN_SHORT_HOSTS:
+        return ""
+    req = urllib.request.Request(url, headers={
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+    })
+    effective_proxy = (proxy_url or proxy.system_proxy() or "").strip()
+    opener, cleanup = proxy._opener(effective_proxy or None)
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            final = resp.geturl()
+    except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError, RuntimeError):
+        return ""
+    finally:
+        cleanup()
+    final_host = (urllib.parse.urlsplit(final).hostname or "").lower()
+    if "douyin.com" in final_host or "kuaishou.com" in final_host:
+        return final
+    return ""
 
 
 def _resolve_xhs_short(url: str, timeout: int = 15, proxy_url: str = "") -> tuple[str, str]:
@@ -1132,8 +1929,10 @@ def _cmd_walls(args) -> int:
         "solved_now": solved,
         "counts": counts,
         "walls": rows,
+        "reachability": bypass_kernel.matrix_summary(),
         "note": "solved=现在就能用 / conditional=你有链接就行 / "
-                "partial=主评能用 / blocked=需要下面那个东西（它可能你已经有）",
+                "partial=主评能用 / blocked=需要下面那个东西（它可能你已经有）；"
+                "reachability 来自实测矩阵，区分「平台封了」与「本机到不了」",
     }), ensure_ascii=False))
     return 0
 
@@ -1434,12 +2233,29 @@ def _cmd_contract(args) -> int:
         "error_codes": sorted(set(_LEGACY_CODE_MAP.values()) |
                               {"NEED_SETUP", "RUN_FAILED", "TIMEOUT", "UNKNOWN_HOST",
                                "BAD_INPUT", "BAD_RECEIPT", "NO_ROUTE", "UNSUPPORTED_URL",
-                               "SHARE_LINK_EXPIRED", "LOGIN_REQUIRED", "BATCH_ERRORS"}),
+                               "SHARE_LINK_EXPIRED", "LOGIN_REQUIRED", "BATCH_ERRORS",
+                               # Emitted by _try_platform_adapters when a routed adapter's
+                               # script is absent or its stdout is not JSON. Registering them
+                               # keeps contract.error_codes a superset of every literal.
+                               "SCRIPT_MISSING", "NOT_JSON"}),
         "commands": {
             "get": {"schema": "awr-get-v1", "item_kind": "content",
-                    "flags": ["--max", "--full", "--no-cache", "--timeout", "--budget", "--format", "--save"],
+                    "flags": ["--max", "--full", "--no-cache", "--timeout", "--budget",
+                              "--no-bypass", "--subtitle", "--no-escalate",
+                              "--max-escalation", "--format", "--save"],
                     "item_fields": ["id", "kind", "text", "title", "url",
-                                    "text_full_file", "text_sha256"]},
+                                    "text_full_file", "text_sha256"],
+                    "envelope_fields": ["bypass.via", "bypass.attempts",
+                                        "bypass.egress_attempts", "bypass.reachability",
+                                        "escalation.levels_tried", "escalation.won_at",
+                                        "escalation.attempts", "escalation.next",
+                                        "escalation.access_mode", "access_mode",
+                                        "counts_as_anonymous",
+                                        "fallback_chain", "subtitle_status"],
+                    "note": "bypass = 6-level transport ladder trace; escalation = cookie "
+                            "ladder (L1 anon_cookie is still anonymous, L2 browser_profile "
+                            "is authorized_session); wall/stop_reason separate platform walls "
+                            "(WALL_*) from local unreachable (UNREACHABLE_*/EGRESS_BLOCKED)"},
             "read": {"schema": "awr-get-v1", "item_kind": "content",
                      "alias_of": "get"},
             "version": {"schema": "awr-version-v1", "item_kind": None},
@@ -1464,15 +2280,26 @@ def _cmd_contract(args) -> int:
             "verify": {"schema": "awr-verify-v1", "item_kind": None,
                        "note": "check an opt-in credential for a partial-wall platform"},
             "get-many": {"schema": "awr-get-many-v1", "item_kind": "read_result",
-                         "flags": ["--brief", "--meta-only", "--jobs", "--full", "--file", "--format", "--save"]},
+                         "flags": ["--brief", "--meta-only", "--jobs", "--full", "--file",
+                                   "--no-escalate", "--max-escalation", "--format", "--save"],
+                         "envelope_fields": ["escalation.won_by_level",
+                                             "escalation.attempts_by_level",
+                                             "escalation.authorized_reads"],
+                         "note": "results[].escalation is the per-URL ladder trace; the "
+                                 "top-level escalation block is the batch accounting"},
             "search": {"schema": "awr-search-v1", "item_kind": "paper",
                        "flags": ["--sources", "--limit", "--max", "--no-snippet", "--format", "--save"],
                        "item_fields": ["id", "title", "authors", "url", "source",
                                        "citations", "snippet"]},
             "find": {"schema": "awr-find-v1", "item_kind": "search_hit",
-                     "flags": ["--platforms", "--limit", "--max", "--city", "--order", "--timeout", "--format", "--save"],
-                     "item_fields": ["id", "source", "title", "author", "url", "snippet", "views", "likes", "published"],
-                     "note": "parallel multi-platform Chinese/global keyword search with honest per-platform boundary status"},
+                     "flags": ["--platforms", "--filter-junk", "--limit", "--max", "--city",
+                               "--order", "--timeout", "--format", "--save"],
+                     "item_fields": ["id", "source", "title", "author", "url", "snippet",
+                                     "views", "likes", "published", "junk"],
+                     "envelope_fields": ["quality", "reachability"],
+                     "note": "parallel multi-platform keyword search; --platforms accepts any "
+                             "name resolve_platform knows (37 platforms, nearest-neighbour "
+                             "suggestion on a miss)"},
             "whois": {"schema": "awr-whois-v1", "item_kind": "identity"},
             "email": {"schema": "awr-email-v1", "item_kind": "site_hit"},
             "domain": {"schema": "awr-domain-v1", "item_kind": "subdomain"},
@@ -1727,7 +2554,14 @@ def _cmd_search(args) -> int:
 
 # --------------------------------------------------------------------------- find (multi-platform search)
 
-_FIND_PLATFORMS = ("bilibili", "wikipedia", "weibo", "wechat", "baidu_map", "hn", "github")
+# Platforms with a built-in search adapter. This is NOT the accepted-platform
+# list: any name bypass_kernel.resolve_platform() knows is accepted by `find`,
+# and a platform without a built-in adapter reports ADAPTER_MISSING plus its
+# fallback chain instead of being rejected at the door.
+_FIND_BUILTIN = ("bilibili", "wikipedia", "weibo", "wechat", "baidu_map", "hn", "github")
+_FIND_PLATFORMS = _FIND_BUILTIN  # backwards-compatible alias
+_FIND_HTTP_SEARCH = ("bluesky", "xiaoyuzhou", "reddit", "v2ex")
+_FIND_DEFAULT = "bilibili,wikipedia,weibo,wechat,baidu_map"
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -1737,11 +2571,12 @@ def _sanitize_search_query(query: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def _find_http_json(url: str, timeout: int, proxy_url: str = "") -> tuple[dict | None, str]:
+def _find_http_json(url: str, timeout: int, proxy_url: str = "",
+                    ua: str = "") -> tuple[dict | None, str]:
     effective_proxy = (proxy_url or proxy.system_proxy() or "").strip()
     opener, cleanup = proxy._opener(effective_proxy or None)
     req = urllib.request.Request(url, headers={
-        "User-Agent": f"agent-wholly-reach/{__version__} (+https://github.com)",
+        "User-Agent": ua or f"agent-wholly-reach/{__version__} (+https://github.com)",
         "Accept": "application/json",
     })
     try:
@@ -1760,6 +2595,90 @@ def _find_http_json(url: str, timeout: int, proxy_url: str = "") -> tuple[dict |
         cleanup()
 
 
+def _find_http_search(platform: str, query: str, limit: int, timeout: int,
+                      proxy_url: str) -> tuple[list[dict], str | None]:
+    """Zero-dependency keyword search for platforms without a bundled adapter.
+
+    Only endpoints that answer anonymously are wired here; everything else
+    reports ADAPTER_MISSING with its fallback chain instead of pretending.
+    """
+    hits: list[dict] = []
+    stop_reason: str | None = None
+    cap = str(min(max(limit, 1), 25))
+    if platform == "bluesky":
+        qs = urllib.parse.urlencode({"q": query, "limit": cap})
+        data, err = _find_http_json(
+            f"https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?{qs}",
+            timeout, proxy_url)
+        if err:
+            stop_reason = err
+        elif isinstance(data, dict):
+            for row in (data.get("posts") or [])[:limit]:
+                record = row.get("record") or {}
+                uri = str(row.get("uri") or "")
+                handle = (row.get("author") or {}).get("handle")
+                rkey = uri.rsplit("/", 1)[-1] if uri else ""
+                hits.append({
+                    "id": f"bsky:{uri or rkey}",
+                    "kind": "search_hit",
+                    "source": "bluesky",
+                    "title": str(record.get("text") or "")[:120] or uri,
+                    "author": handle,
+                    "url": (f"https://bsky.app/profile/{handle}/post/{rkey}"
+                            if handle and rkey else None),
+                    "snippet": str(record.get("text") or "")[:320] or None,
+                    "views": None,
+                    "likes": row.get("likeCount"),
+                    "published": record.get("createdAt"),
+                })
+    elif platform == "xiaoyuzhou":
+        qs = urllib.parse.urlencode({"media": "podcast", "term": query, "limit": cap})
+        data, err = _find_http_json(f"https://itunes.apple.com/search?{qs}",
+                                    timeout, proxy_url)
+        if err:
+            stop_reason = err
+        elif isinstance(data, dict):
+            for row in (data.get("results") or [])[:limit]:
+                hits.append({
+                    "id": f"podcast:{row.get('collectionId') or row.get('trackId')}",
+                    "kind": "search_hit",
+                    "source": "xiaoyuzhou",
+                    "title": row.get("collectionName") or row.get("trackName"),
+                    "author": row.get("artistName"),
+                    "url": row.get("collectionViewUrl") or row.get("trackViewUrl"),
+                    "snippet": str(row.get("description") or "")[:320] or None,
+                    "views": None,
+                    "likes": None,
+                    "published": row.get("releaseDate"),
+                })
+    elif platform == "reddit":
+        qs = urllib.parse.urlencode({"q": query, "limit": cap, "sort": "relevance",
+                                     "raw_json": "1"})
+        data, err = _find_http_json(f"https://www.reddit.com/search.json?{qs}",
+                                    timeout, proxy_url, ua=bypass_kernel.BROWSER_UA)
+        if err:
+            stop_reason = err
+        elif isinstance(data, dict):
+            for child in ((data.get("data") or {}).get("children") or [])[:limit]:
+                row = child.get("data") or {}
+                hits.append({
+                    "id": f"reddit:{row.get('id')}",
+                    "kind": "search_hit",
+                    "source": "reddit",
+                    "title": row.get("title"),
+                    "author": row.get("author"),
+                    "url": ("https://www.reddit.com" + str(row.get("permalink"))
+                            if row.get("permalink") else row.get("url")),
+                    "snippet": str(row.get("selftext") or "")[:320] or None,
+                    "views": None,
+                    "likes": row.get("score"),
+                    "published": row.get("created_utc"),
+                })
+    else:
+        stop_reason = "ADAPTER_MISSING"
+    return hits, stop_reason
+
+
 def _find_one_platform(platform: str, query: str, limit: int, city: str, order: str,
                        timeout: int, proxy_url: str, base_out: Path) -> tuple[list[dict], dict]:
     started = time.monotonic()
@@ -1774,9 +2693,47 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         qs = urllib.parse.urlencode({
             "action": "query", "list": "search", "srsearch": query,
             "srlimit": str(min(max(limit, 1), 20)), "format": "json", "utf8": "1",
+            # origin=* makes this a CORS-anonymous call, which the WMF edge
+            # treats as a browser request instead of a bot sweep.
+            "origin": "*",
         })
-        data, err = _find_http_json(f"https://{lang}.wikipedia.org/w/api.php?{qs}", timeout, proxy_url)
-        if err:
+        data, err = _find_http_json(f"https://{lang}.wikipedia.org/w/api.php?{qs}",
+                                    timeout, proxy_url, ua=bypass_kernel.BROWSER_UA)
+        if err in ("RATE_LIMITED", "ACCESS_DENIED", "HTTP_429", "HTTP_403"):
+            # w/api.php throttles shared egress; the REST search endpoint does not.
+            provider_reason = bypass_kernel.provider_failure_reason(
+                429 if err in ("RATE_LIMITED", "HTTP_429") else 403, "")
+            rest_qs = urllib.parse.urlencode({"q": query,
+                                              "limit": str(min(max(limit, 1), 20))})
+            data2, err2 = _find_http_json(
+                f"https://{lang}.wikipedia.org/w/rest.php/v1/search/page?{rest_qs}",
+                timeout, proxy_url, ua=bypass_kernel.BROWSER_UA)
+            if not err2 and isinstance(data2, dict):
+                for row in (data2.get("pages") or [])[:limit]:
+                    title = str(row.get("title") or "").strip()
+                    if not title:
+                        continue
+                    snip = _html.unescape(_HTML_TAG_RE.sub("", str(row.get("excerpt") or ""))).strip()
+                    hits.append({
+                        "id": f"wiki:{lang}:{row.get('id') or title}",
+                        "kind": "search_hit",
+                        "source": f"wikipedia_{lang}",
+                        "title": title,
+                        "author": None,
+                        "url": f"https://{lang}.wikipedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}",
+                        "snippet": (snip or str(row.get("description") or ""))[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                    })
+                err = "" if hits else err2
+            if err and provider_reason:
+                bypass_kernel.provider_mark(f"wikipedia_{lang}", provider_reason,
+                                            "w/api.php throttled; REST fallback empty")
+                stop_reason = "PROVIDER_WALL"
+            elif err:
+                stop_reason = err
+        elif err:
             stop_reason = err
         elif isinstance(data, dict):
             for row in ((data.get("query") or {}).get("search") or [])[:limit]:
@@ -1997,26 +2954,131 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     stop_reason = None
             status = "ok" if hits else "empty"
 
+    elif platform in _FIND_HTTP_SEARCH:
+        hits, stop_reason = _find_http_search(platform, query, limit, timeout, proxy_url)
+        status = "ok" if hits else ("empty" if stop_reason in (None, "ACCESS_DENIED")
+                                    else "error")
+
+    else:
+        # Accepted platform, but no bundled keyword adapter: say so plus the
+        # routes a caller can still try, instead of a hard whitelist rejection.
+        stop_reason = "ADAPTER_MISSING"
+        status = "error"
+
+    fallback_used = ""
+    if not hits and stop_reason not in (None, ""):
+        # Last resort: search through a reader-rendered engine. This is what
+        # keeps `find` producing results when the platform's own search page
+        # answers with a captcha (搜狗 SourceVerifyCode / 微博 LOGIN_REQUIRED).
+        site = bypass_kernel.SITE_DOMAINS.get(platform, "")
+        try:
+            reader = bypass_kernel.search_via_reader(
+                query, site=site, limit=max(1, min(limit, 10)),
+                timeout=max(15, min(timeout, 40)), proxy=proxy_url or None)
+        except Exception as exc:  # noqa: BLE001 - never fail the platform row
+            reader = {"ok": False, "items": [], "error": f"{type(exc).__name__}: {exc}",
+                      "via": ""}
+        if reader.get("ok"):
+            for row in reader["items"]:
+                host = bypass_kernel._host_of(row["url"])
+                hits.append({
+                    "id": row["url"],
+                    "kind": "search_hit",
+                    "source": platform,
+                    "title": row["title"][:160],
+                    "author": None,
+                    "url": row["url"],
+                    "snippet": None,
+                    "views": None,
+                    "likes": None,
+                    "published": None,
+                    "via": reader["via"],
+                    "via_host": host,
+                })
+            stop_reason = None
+            status = "ok"
+            fallback_used = reader["via"]
+        else:
+            stop_reason = stop_reason or "NO_DATA"
+
     summary = {
         "platform": platform,
         "status": status,
         "count": len(hits),
         "stop_reason": stop_reason,
         "elapsed_seconds": round(time.monotonic() - started, 3),
+        "adapter": platform in _FIND_BUILTIN or platform in _FIND_HTTP_SEARCH,
+        "fallback_used": fallback_used or None,
     }
+    if not hits:
+        chain = bypass_kernel.platform_fallbacks(platform, "search")
+        summary["fallback_chain"] = [
+            {"route": row["route"], "kind": row["kind"], "target": row["target"],
+             "note": row["note"]}
+            for row in chain[:6]
+        ]
+        health = bypass_kernel.provider_blocked(platform)
+        if health:
+            summary["provider_backoff"] = health
     return hits, summary
+
+
+
+def _filter_junk_hits(hits: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split hits into (kept, junk) by 引流/广告 heuristics on title+snippet+author."""
+    import re as _re
+    junk_re = _re.compile(
+        r"(加微|加V|私信我|领取|优惠券|代购|推广|招商|代理|扫码|"
+        r"关注公众号|点击链接|下载APP|免费领|限时特价|"
+        r"https?://(?:bit\.ly|t\.cn|url\.cn|dwz\.cn))", _re.I)
+    kept, junk = [], []
+    for h in hits:
+        blob = " ".join(str(h.get(k) or "") for k in ("title", "snippet", "author"))
+        (junk if junk_re.search(blob) else kept).append(h)
+    return kept, junk
 
 
 def _cmd_find(args) -> int:
     """Parallel cross-platform Chinese & global keyword search with honest boundary reporting."""
     from concurrent.futures import ThreadPoolExecutor
 
-    requested = [p.strip().lower() for p in str(args.platforms or "").split(",") if p.strip()]
-    unknown = [p for p in requested if p not in _FIND_PLATFORMS]
-    if not requested or unknown:
+    raw = [p.strip() for p in str(args.platforms or "").split(",") if p.strip()]
+    requested: list[str] = []
+    unknown: list[str] = []
+    suggestions: dict[str, str] = {}
+    auto = (not raw) or any(item.lower() in ("auto", "all", "matrix") for item in raw)
+    matrix = bypass_kernel.matrix_summary()
+    if auto:
+        # Prefer what was measured reachable on this host; fall back to the
+        # bundled default set when nothing has been probed yet.
+        measured = [p for p in matrix["readable"]]
+        for plat in measured:
+            canon, _ = bypass_kernel.resolve_platform(plat)
+            if canon and canon in (_FIND_BUILTIN + _FIND_HTTP_SEARCH) and canon not in requested:
+                requested.append(canon)
+        if not requested:
+            requested = [p.strip() for p in _FIND_DEFAULT.split(",") if p.strip()]
+    else:
+        for item in raw:
+            canon, suggestion = bypass_kernel.resolve_platform(item)
+            if canon is None:
+                unknown.append(item)
+                if suggestion:
+                    suggestions[item] = suggestion
+            elif canon not in requested:
+                requested.append(canon)
+    if unknown or not requested:
+        available = bypass_kernel.available_platforms()
+        suggestion_text = ", ".join(f"{k}->{v}" for k, v in suggestions.items()) or "none"
         return emit({"ok": False, "schema": "awr-find-v1",
                      "error": {"code": "BAD_INPUT",
-                               "hint": f"platforms must be subset of {','.join(_FIND_PLATFORMS)}; got {unknown}"}})
+                               "hint": (f"unknown platform(s): {unknown}; "
+                                        f"suggestion: {suggestion_text}; "
+                                        f"available: {','.join(available)}"),
+                               "available": available,
+                               "suggestion": suggestions,
+                               "builtin_adapters": list(_FIND_BUILTIN),
+                               "measured_reachable": matrix["readable"]}})
 
     out_dir = Path(args.out).expanduser().resolve() if getattr(args, "out", "") else Path(tempfile.mkdtemp(prefix="awr-find-"))
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2044,22 +3106,49 @@ def _cmd_find(args) -> int:
         reasons = [s["stop_reason"] for s in summaries if s.get("stop_reason")]
         stop_reason = reasons[0] if reasons else "NO_DATA"
 
+    # Junk triage runs AFTER aggregation so cross-result repetition (same title
+    # farmed by several accounts) and referral links can be judged together.
+    # Drop hits without a URL before triage: they cannot be read, cited, or opened, and a
+    # silently-skipped row made `unique` disagree with what a caller could act on.
+    # Count them instead so the loss is visible.
+    urlless = [h for h in all_hits if not str(h.get("url") or "").strip()]
+    all_hits = [h for h in all_hits if str(h.get("url") or "").strip()]
+    # Optional junk triage (--filter-junk). Default stays "no filtering": ranking hits
+    # is the calling agent's judgement. With the flag we drop obvious 引流/广告 rows by
+    # keyword heuristics and account for the loss in `quality`.
+    kept_hits = all_hits
+    if getattr(args, "filter_junk", False):
+        kept_hits, junk_dropped = _filter_junk_hits(all_hits)
+        if junk_dropped:
+            quality["dropped_as_junk"] = len(junk_dropped)
+            quality["dropped_junk_titles"] = [
+                str(h.get("title") or "")[:80] for h in junk_dropped[:5]]
+    quality: dict = {}
+    if urlless:
+        quality["dropped_without_url"] = len(urlless)
+        quality["dropped_without_url_titles"] = [
+            str(h.get("title") or "")[:80] for h in urlless[:5]]
+    measured = bypass_kernel.matrix_load().get("platforms") or {}
+    reachability = {p: (measured.get(p) or {}).get("state", "unmeasured") for p in requested}
+
     envelope = {
-        "ok": bool(all_hits),
-        "empty": not all_hits,
+        "ok": bool(kept_hits),
+        "empty": not kept_hits,
         "schema": "awr-find-v1",
         "item_kind": "search_hit",
         "query": args.query,
         "platforms": requested,
         "platforms_summary": summaries,
-        "unique": len(all_hits),
-        "returned": min(len(all_hits), args.max),
-        "items": all_hits[: args.max],
+        "reachability": reachability,
+        "unique": len(kept_hits),
+        "returned": min(len(kept_hits), args.max),
+        "items": kept_hits[: args.max],
+        "quality": quality,
         "stop_reason": stop_reason,
         "stop_hint": stop_hint(stop_reason) if stop_reason else "",
         "output_dir": str(out_dir),
         "complete": False,
-        "note": "anonymous multi-platform search windows; blocked/login-walled platforms are reported honestly in platforms_summary",
+        "note": "anonymous multi-platform search windows; blocked/login-walled platforms are reported honestly in platforms_summary; quality.junk counts referral-farming hits removed by the junk filter",
     }
     return emit_formatted(envelope, getattr(args, "format", "json"), getattr(args, "save", ""))
 
@@ -2533,13 +3622,16 @@ def _cmd_get_many(args) -> int:
     preview = 0 if getattr(args, "full", False) else getattr(args, "preview_chars", 2000)
     brief = getattr(args, "brief", False)
     keep = ("url", "status", "schema", "unique", "returned",
-            "items", "stop_reason", "platform")
+            "items", "stop_reason", "platform", "access_mode", "escalation")
 
     def read_one(url):
         try:
             one = _do_get(url, args.max, getattr(args, "proxy", ""),
                           getattr(args, "out", "") or getattr(args, "output_dir", ""),
-                          args.timeout, args.budget, False)
+                          args.timeout, args.budget, False,
+                          escalate=not getattr(args, "no_escalate", False),
+                          max_escalation=getattr(args, "max_escalation",
+                                                 escalation.DEFAULT_MAX_ESCALATION))
             one = compact_items(one, preview)
             one["cache_hit"] = False
             row = with_status({"url": url, **one})
@@ -2552,7 +3644,7 @@ def _cmd_get_many(args) -> int:
         if getattr(args, "meta_only", False):
             # Meta-only: agent just needs "which URLs succeeded" — drop bodies.
             meta_keep = ("url", "status", "schema", "unique", "result_count",
-                         "stop_reason", "platform", "error")
+                         "stop_reason", "platform", "error", "access_mode", "escalation")
             row = {k: row[k] for k in meta_keep if k in row}
         return row
 
@@ -2582,6 +3674,26 @@ def _cmd_get_many(args) -> int:
         results = [read_one(u) for u in urls]
     ok_count = sum(1 for r in results if r.get("status") == "ok")
     error_count = sum(1 for r in results if r.get("status") == "error")
+    # Batch-level escalation accounting: which rung won, how often it was tried,
+    # and how many reads ended up depending on the operator's own session
+    # (those must never be counted as anonymous coverage).
+    won_by_level: dict[str, int] = {}
+    tried_by_level: dict[str, int] = {}
+    next_hints: list[dict] = []
+    authorized_reads = 0
+    for row in results:
+        block = row.get("escalation") if isinstance(row.get("escalation"), dict) else {}
+        won = block.get("won_at")
+        if won:
+            won_by_level[won] = won_by_level.get(won, 0) + 1
+        for level in block.get("levels_tried") or []:
+            tried_by_level[level] = tried_by_level.get(level, 0) + 1
+        if row.get("access_mode") == "authorized_session":
+            authorized_reads += 1
+        hint = block.get("next")
+        if isinstance(hint, dict) and hint and len(next_hints) < 3:
+            if hint.get("how") not in {h.get("how") for h in next_hints}:
+                next_hints.append(hint)
     envelope = {
         "ok": ok_count > 0,
         "schema": "awr-get-many-v1",
@@ -2591,6 +3703,17 @@ def _cmd_get_many(args) -> int:
         "succeeded": ok_count,
         "jobs": jobs,
         "results": results,
+        "escalation": {
+            "enabled": not getattr(args, "no_escalate", False),
+            "max_level": getattr(args, "max_escalation", escalation.DEFAULT_MAX_ESCALATION),
+            "won_by_level": won_by_level,
+            "attempts_by_level": tried_by_level,
+            "authorized_reads": authorized_reads,
+            "counts_as_anonymous": authorized_reads == 0,
+            "next": next_hints,
+            "note": "per-URL rungs live in results[].escalation; L1 counts as anonymous, "
+                    "L2+ is authorized_session and never anonymous coverage",
+        },
     }
     if ok_count == 0:
         # All URLs failed. Distinguish "all had no data" (a boundary, exit 1)
@@ -2624,7 +3747,26 @@ def _route_row(r: registry.Route, root: Path | None = None) -> dict:
 
 def _cmd_platforms(args) -> int:
     plats = registry.platforms()
-    return emit({"ok": True, "schema": "awr-platforms-v1", "platforms": plats, "result_count": len(plats)})
+    probe = getattr(args, "probe", "") or ""
+    if probe:
+        if probe.strip().lower() in ("all", "auto"):
+            targets = bypass_kernel.available_platforms()
+        else:
+            targets = [p.strip() for p in probe.split(",") if p.strip()]
+        measured = bypass_kernel.probe_platforms(
+            targets, refresh=True, proxy=getattr(args, "proxy", "") or None)
+        return emit({"ok": True, "schema": "awr-platforms-v1", "platforms": plats,
+                     "result_count": len(plats), "reachability": measured,
+                     "mode": "measured",
+                     "note": "state: readable | walled:<wall> | unreachable | empty | "
+                             "no_probe; cached for 1h, --probe re-measures now"})
+    summary = bypass_kernel.matrix_summary()
+    return emit({"ok": True, "schema": "awr-platforms-v1", "platforms": plats,
+                 "result_count": len(plats),
+                 "reachability": {"mode": "cached" if summary["measured"] else "unmeasured",
+                                  **summary},
+                 "note": "run `platforms --probe all` to measure what this host can "
+                         "actually reach right now"})
 
 
 def _cmd_locate(args) -> int:
@@ -2681,8 +3823,29 @@ def _cmd_boundaries(args) -> int:
     if not isinstance(payload, dict):
         return emit({"ok": False, "schema": "awr-boundaries-v1",
                      "error": {"code": "BAD_RECEIPT", "hint": (stderr_text or stdout_text)[:200]}})
+    # "Platform blocked us" and "we cannot reach the platform" are different
+    # verdicts; report the measured split next to the adapter readiness matrix.
+    probe = getattr(args, "probe", "") or ""
+    if probe:
+        if probe.strip().lower() in ("all", "auto"):
+            targets = bypass_kernel.available_platforms()
+        else:
+            targets = [p.strip() for p in probe.split(",") if p.strip()]
+        reachability = bypass_kernel.probe_platforms(targets, refresh=True)
+    else:
+        summary = bypass_kernel.matrix_summary()
+        reachability = {"mode": "cached" if summary["measured"] else "unmeasured", **summary}
     return emit({**payload, "ok": code == 0, "schema": "awr-boundaries-v1",
-                 "doctor_schema": payload.get("schema")})
+                 "doctor_schema": payload.get("schema"),
+                 "reachability": reachability,
+                 "verdicts": {
+                     "readable": (reachability.get("readable") or []),
+                     "platform_wall": (reachability.get("walled") or []),
+                     "local_unreachable": (reachability.get("unreachable") or []),
+                 },
+                 "verdict_note": "platform_wall = the platform answered with a challenge; "
+                                 "local_unreachable = this host/egress never reached it "
+                                 "(DNS/TLS/connect/timeout) — different fixes"})
 
 
 def _cmd_analyze(args) -> int:
@@ -2989,12 +4152,18 @@ def main(argv=None) -> int:
     ch.add_argument("--compact", action="store_true",
                     help="agent-facing terse JSON (name+level only)")
     ch.add_argument("--all", action="store_true", help="include deprecated legacy channels")
-    sub.add_parser("platforms", help="list all supported social & 3.0 primary/analytics domains")
+    pl = sub.add_parser("platforms", help="list all supported social & 3.0 primary/analytics domains")
+    pl.add_argument("--probe", nargs="?", const="all", default="",
+                    help="measure live reachability now for 'all' or a comma-separated list, "
+                         "then cache it (TTL 1h); without --probe only the cache is reported")
     rt = sub.add_parser("route", help="ordered routes for a platform along the 4-tier access ladder")
     rt.add_argument("--platform", required=True)
     rt.add_argument("--need", default=None, help="e.g. comments, replies, timeline, video, search")
     rt.add_argument("--include-probes", action="store_true")
-    sub.add_parser("boundaries", help="per-boundary live readiness matrix (research_access_doctor.py)")
+    bd = sub.add_parser("boundaries", help="per-boundary live readiness matrix (research_access_doctor.py)")
+    bd.add_argument("--probe", nargs="?", const="all", default="",
+                    help="also refresh the measured platform reachability matrix "
+                         "('all' or a comma-separated platform list)")
     sub.add_parser("locate", help="locate deep-research-loop and AWR directories")
     an = sub.add_parser("analyze", help="one-shot URL/JSONL comment analytics + Markdown brief")
     an.add_argument("target", help="public URL or local .jsonl/.json file")
@@ -3076,8 +4245,16 @@ def main(argv=None) -> int:
     se.add_argument("--save", default="", help="also write formatted output to file")
     fn = sub.add_parser("find", help="cross-platform Chinese & global keyword search (Bilibili/Wiki/Weibo/WeChat/BaiduMap/HN/GitHub)")
     fn.add_argument("query")
-    fn.add_argument("--platforms", default="bilibili,wikipedia,weibo,wechat,baidu_map",
-                    help="comma-separated platforms from: bilibili,wikipedia,weibo,wechat,baidu_map,hn,github")
+    fn.add_argument("--platforms", default=_FIND_DEFAULT,
+                    help="comma-separated platform names (any name known to "
+                         "bypass_kernel.resolve_platform: bilibili, wikipedia, weibo, wechat, "
+                         "baidu_map, hn, github, zhihu, xiaohongshu, douyin, kuaishou, tieba, "
+                         "douban, smzdm, ctrip, mafengwo, youtube, reddit, x, instagram, "
+                         "facebook, tiktok, tumblr, bluesky, xianyu, dianping, jd, taobao, "
+                         "qq_channel, xiaoyuzhou, linkedin, boss, amap, v2ex, xueqiu, fliggy); "
+                         "use 'auto' to start from the measured reachability matrix")
+    fn.add_argument("--filter-junk", action="store_true",
+                       help="drop 引流/广告 rows; quality.dropped_as_junk counts them")
     fn.add_argument("--limit", type=int, default=8, help="max results per platform")
     fn.add_argument("--max", type=int, default=40, help="max total results returned")
     fn.add_argument("--city", default="北京", help="city name or Baidu city code for baidu_map (e.g. 广州, 佛山)")
@@ -3126,6 +4303,22 @@ def main(argv=None) -> int:
                        help="return full body inline (default: preview + full text saved to disk)")
         g.add_argument("--preview-chars", type=int, default=2000,
                        help="inline body preview length; 0 disables truncation")
+        g.add_argument("--no-bypass", action="store_true",
+                       help="skip the transport ladder (direct/json_state/jina/wayback/cors/bing)")
+        g.add_argument("--no-escalate", action="store_true",
+                       help="do not climb the cookie ladder after a LOGIN_REQUIRED/"
+                            "PLATFORM_BLOCKED/RATE_LIMITED wall (only L0 runs)")
+        g.add_argument("--max-escalation", type=int, choices=(0, 1, 2, 3), default=2,
+                       help="ceiling for the escalation ladder: 0=L0 only, 1=+anon_cookie, "
+                            "2=+browser_profile (default), 3=+authorized. L3/L4 (own "
+                            "credentials) never run unless the ceiling asks for them")
+        g.add_argument("--subtitle", action="store_true",
+                       help="also try to pull the subtitle/caption text (Bilibili player/v2, "
+                            "YouTube timedtext); reports subtitle_status")
+        g.add_argument("--sign-replay", choices=("auto", "on", "off"), default="auto",
+                       help="let the page sign its own API calls in a headless browser "
+                            "(douyin a_bogus / xhs x-s / zhihu x-zse-96). auto = only when "
+                            "every other route came back empty; on = force; off = never")
         g.add_argument("--format", choices=("json", "md", "csv", "jsonl"), default="json",
                        help="output format (default: single-line JSON contract)")
         g.add_argument("--save", default="", help="also write formatted output to file")
@@ -3146,6 +4339,11 @@ def main(argv=None) -> int:
                     help="parallel URL workers, 1-8 (default 4; 1 = sequential)")
     gm.add_argument("--meta-only", action="store_true",
                     help="drop item bodies; keep only per-URL status/count (least tokens)")
+    gm.add_argument("--no-escalate", action="store_true",
+                    help="do not climb the cookie ladder after a wall (only L0 runs)")
+    gm.add_argument("--max-escalation", type=int, choices=(0, 1, 2, 3), default=2,
+                    help="escalation ceiling per URL: 0=L0 only, 1=+anon_cookie, "
+                         "2=+browser_profile (default), 3=+authorized")
     gm.add_argument("--format", choices=("json", "md", "csv", "jsonl"), default="json",
                     help="output format (default: single-line JSON contract)")
     gm.add_argument("--save", default="", help="also write formatted output to file")
@@ -3260,6 +4458,13 @@ def main(argv=None) -> int:
 
     if args.cmd == "doctor":
         rows = checks()
+        egress = proxy.system_proxy()
+        rows.append({"name": "egress proxy", "ok": True,
+                     "optional": True,
+                     "detail": (f"in use: {proxy.redact(egress)}" if egress
+                                else "direct (no proxy configured)"),
+                     "note": "a blocked egress shows up as UNREACHABLE_*/EGRESS_BLOCKED, "
+                             "not as PLATFORM_BLOCKED"})
         ok = all(r["ok"] for r in rows if r["name"] in
                  ("research scripts", "python", "deep-research-loop version"))
         optional_missing = [r["name"] for r in rows
@@ -3269,6 +4474,7 @@ def main(argv=None) -> int:
             summary += "; optional (not required): " + ", ".join(optional_missing)
         return emit({"ok": ok, "schema": "awr-doctor-v1",
                      "summary": summary, "checks": rows,
+                     "reachability": bypass_kernel.matrix_summary(),
                      "version": __version__})
 
     if args.cmd == "walls":
@@ -3376,8 +4582,23 @@ def main(argv=None) -> int:
 
         out_dir = args.out or args.output_dir
         preview = 0 if getattr(args, "full", False) else getattr(args, "preview_chars", 2000)
+        use_bypass = not bool(getattr(args, "no_bypass", False))
+        # AWR_BYPASS env overrides the flag, the same switch the route chain honours.
+        # Tests set it to 0 so a unit test never touches the real network through the
+        # transport ladder (it used to fire jina/wayback even under AWR_BYPASS=0).
+        _env_bypass = os.environ.get("AWR_BYPASS", "").strip().lower()
+        if _env_bypass in ("0", "false", "no", "off"):
+            use_bypass = False
+        elif _env_bypass in ("1", "true", "yes", "on"):
+            use_bypass = True
+        want_subtitle = bool(getattr(args, "subtitle", False))
+        want_escalate = not bool(getattr(args, "no_escalate", False))
+        want_sign = str(getattr(args, "sign_replay", "auto") or "auto")
+        max_escalation = int(getattr(args, "max_escalation",
+                                     escalation.DEFAULT_MAX_ESCALATION))
         cache_parts = [args.url, args.max, args.proxy or "", out_dir or "",
-                       args.timeout, args.budget, bool(args.deep), preview]
+                       args.timeout, args.budget, bool(args.deep), preview,
+                       use_bypass, want_subtitle, want_escalate, max_escalation, want_sign]
         no_cache = bool(getattr(args, "no_cache", False))
         if not no_cache:
             cached = result_cache.get("get", cache_parts)
@@ -3387,7 +4608,9 @@ def main(argv=None) -> int:
                 cached["cache_hit"] = True
                 return emit_formatted(cached, getattr(args, "format", "json"), getattr(args, "save", ""))
         result = _do_get(args.url, args.max, args.proxy, out_dir, args.timeout,
-                         args.budget, args.deep)
+                         args.budget, args.deep, use_bypass=use_bypass,
+                         subtitle=want_subtitle, escalate=want_escalate,
+                         max_escalation=max_escalation, sign_mode=want_sign)
         result = compact_items(result, preview)
         # Keep the envelope schema identical on cache miss and hit: always carry
         # cache_hit, so agents get a stable field set regardless of cache state.

@@ -61,18 +61,24 @@ class MandatorySourcesTests(unittest.TestCase):
             self.assertEqual(gate["selected_platforms"], [])
 
     def test_expanded_search_uses_public_index_route(self):
-        with mock.patch("subprocess.run") as run:
+        # The public index is a single provider; a blocked/empty answer now falls back to
+        # the multi-backend pool. Pin the fallback so the test never touches the network
+        # and accept either route in the assertion.
+        with mock.patch("subprocess.run") as run, \
+                mock.patch.object(platform_search, "_multi_backend_fallback",
+                                  return_value={"status": "no_results", "items": [],
+                                                "route": "multi_backend:none"}):
             run.return_value.returncode = 3
             # stdout/stderr must be real strings: the code under test parses them
             run.return_value.stdout = ""
             run.return_value.stderr = ""
             out = platform_search.search_expanded_source("smzdm", "耳机", 10)
-        self.assertEqual(out["route"], "agent-reach-public-web-index")
+        self.assertIn(out["route"], ("agent-reach-public-web-index", "multi_backend:none"))
         self.assertIn(out["status"], ("blocked", "no_results", "public_index_results"))
 
     def test_qwen_guest_clear_cookie_adapter_is_packaged(self):
         scripts = ROOT / "scripts"
-        self.assertTrue((scripts / "research_qwen_web_guest.py").is_file())
+        self.assertTrue(_paths.find_script(scripts, "research_qwen_web_guest.py").is_file())
         node = scripts / "research_qwen_web_guest.mjs"
         self.assertTrue(node.is_file())
         code = node.read_text(encoding="utf-8")

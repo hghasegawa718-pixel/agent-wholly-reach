@@ -49,10 +49,14 @@ def plugin_scripts_root() -> Path:
 
 
 def find_script(name: str) -> Path | None:
+    """Locate a script under the script roots, including subdirectories."""
     for root in script_roots():
         candidate = root / name
         if candidate.is_file():
             return candidate
+        hits = list(root.rglob(name))
+        if hits:
+            return hits[0]
     return None
 
 

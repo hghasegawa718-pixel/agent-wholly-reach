@@ -19,14 +19,14 @@ def _local_receipt(p):
 BASE = ROOT / "assets" / "live-receipts-1.6.214"
 P = BASE / "xhs-note-media-adapter-1214" / "xhs-note-media-result.json"
 OBS = BASE / "xhs-visual-observation-1214.json"
-ADAPTER = ROOT / "scripts" / "research_xhs_note_media.py"
+ADAPTER = _paths.find_script(ROOT / "scripts", "research_xhs_note_media.py")
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
 def test_adapter_is_bundled():
     s = ADAPTER.read_text(encoding="utf-8")
     assert "research_xhs_browser" in s and "research_media_full_read" in s
     assert "browser_profile_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER) == "9ef9b1ba3f054b7ac26aaff2077169658a4e16f600d21356033ae5d9bbd68212"
+    assert sha(ADAPTER) == "5169a55b5072a045da16b408c9bcf701769e76a8572e57a4b679aada68a8a601"
 
 def test_live_video_and_image_receipt():
     d = json.loads(P.read_text(encoding="utf-8"))

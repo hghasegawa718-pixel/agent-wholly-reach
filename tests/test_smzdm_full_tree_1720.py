@@ -4,7 +4,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'assets/live-receipts-1.6.321/smzdm-full-tree'
-SCRIPT = ROOT / 'scripts/research_smzdm_comments.py'
+SCRIPT = _paths.find_script(ROOT, "scripts/research_smzdm_comments.py")
 
 
 def load(name):

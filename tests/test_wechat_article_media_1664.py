@@ -3,7 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "research_wechat_index_body.py"
+SCRIPT = _paths.find_script(Path(__file__).resolve().parents[1] / "scripts", "research_wechat_index_body.py")
 
 def load():
     spec = importlib.util.spec_from_file_location("wx_media_body", SCRIPT)

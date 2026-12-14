@@ -474,16 +474,23 @@ def test_stop_hint_explains_every_boundary():
     """A bare PLATFORM_BLOCKED means nothing without the doc; the hint says what to do."""
     from agent_wholly_reach.cli import _STOP_HINTS, stop_hint
 
-    for reason in ("LOGIN_REQUIRED", "PLATFORM_BLOCKED", "RATE_LIMITED",
-                   "PROTECTED", "ACCESS_DENIED", "NOT_FOUND", "BUSY", "NO_DATA"):
+    # The eight original reasons must keep their hint.
+    required = {"LOGIN_REQUIRED", "PLATFORM_BLOCKED", "RATE_LIMITED", "PROTECTED",
+                "ACCESS_DENIED", "NOT_FOUND", "BUSY", "NO_DATA"}
+    assert required <= set(_STOP_HINTS)
+    # ...and every reason the transport layer can emit must be explained too:
+    # a WALL_*/UNREACHABLE_* code without a hint is exactly the "boundary with no
+    # advice" failure this test exists to prevent.
+    from agent_wholly_reach import evidence as _ev
+    documented = set(_ev.STOP_GUIDANCE) | {"WALL_SECURITY_CHECK", "WALL_CAPTCHA", "WALL_JS_SHELL"}
+    assert documented <= set(_STOP_HINTS), sorted(documented - set(_STOP_HINTS))
+    for reason in sorted(set(_STOP_HINTS)):
         hint = stop_hint(reason)
         assert hint, f"{reason} has no hint"
         assert len(hint) > 8, f"{reason} hint is too terse to be useful"
     # normal termination must not invent advice
     assert stop_hint(None) == ""
     assert stop_hint("") == ""
-    assert set(_STOP_HINTS) == {"LOGIN_REQUIRED", "PLATFORM_BLOCKED", "RATE_LIMITED",
-                                "PROTECTED", "ACCESS_DENIED", "NOT_FOUND", "BUSY", "NO_DATA"}
 
 
 def test_account_timeline_reports_boundary_without_network():

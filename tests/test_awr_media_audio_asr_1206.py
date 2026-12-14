@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib, json
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "research_media_full_read.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_full_read.py")
 FIRST = ROOT / "assets" / "live-receipts-1.6.206" / "media-full-read-youtube-1206" / "media-full-read-result.json"
 SECOND = ROOT / "assets" / "live-receipts-1.6.206" / "media-full-read-youtube-1206b" / "media-full-read-result.json"
 
@@ -10,7 +10,7 @@ def test_aac_reencode_fix_present():
     source = SCRIPT.read_text(encoding="utf-8")
     assert '"-c:a", "aac"' in source
     assert '"aac_reencode"' in source
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "fecac638447b35e11c4d4ab564ed28fb165ef49884c3289f43523961fffc6099"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "07beccc3f6b1752e0a41545b942e59791533974da21d3a1c79c298e5d0c1ac4f"
 
 
 def test_first_run_boundary_and_second_run_full_read():

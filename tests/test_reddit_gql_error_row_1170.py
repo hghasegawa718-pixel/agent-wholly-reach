@@ -6,7 +6,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-spec = importlib.util.spec_from_file_location("research_reddit_gql_error", SCRIPTS / "research_reddit_gql.py")
+spec = importlib.util.spec_from_file_location("research_reddit_gql_error", _paths.find_script(SCRIPTS, "research_reddit_gql.py"))
 mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)

@@ -13,4 +13,4 @@ def test_receipts():
  assert d['complete'] is False and d['no_login'] is True and d['no_cookies_read'] is True
  s=json.loads((D/'redlib-sorts-result.json').read_text('utf-8'))
  assert s['redlib_unique']==952 and s['new_ids']==[]
- assert (ROOT/'scripts/research_redlib_cursor.py').exists()
+ assert (_paths.find_script(ROOT, "scripts/research_redlib_cursor.py")).exists()

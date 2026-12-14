@@ -1,19 +1,17 @@
 [project]
 name = "agent-wholly-reach"
 version = "3.1.0"
-description = "Unified multi-platform evidence router, global primary-source CLI, comment analytics, and OSINT skill for AI agents."
+description = "One read-only CLI over public and licensed social platform routes."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [{name = "Agent Wholly Reach contributors"}]
-keywords = ["ai-agent", "agent-skill", "codex-skill", "claude-skill", "antigravity", "social-media", "osint", "cli"]
+keywords = ["ai-agent", "social-scraper", "web-reader", "cli", "codex-skill"]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 3 - Alpha",
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3 :: Only",
   "Topic :: Internet :: WWW/HTTP",
-  "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = []
 
@@ -25,10 +23,8 @@ agent-wholly-reach = "agent_wholly_reach.cli:main"
 awr = "agent_wholly_reach.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/hghasegawa718-pixel/agent-wholly-reach"
-Repository = "https://github.com/hghasegawa718-pixel/agent-wholly-reach"
-Issues = "https://github.com/hghasegawa718-pixel/agent-wholly-reach/issues"
-Releases = "https://github.com/hghasegawa718-pixel/agent-wholly-reach/releases"
+Homepage = "https://agent-wholly-reach.local"
+Documentation = "https://agent-wholly-reach.local/docs"
 
 [build-system]
 requires = ["hatchling"]

@@ -137,6 +137,124 @@ _SIGNALS = {
 }
 
 
+# --- transport-layer verdicts ------------------------------------------------
+# A platform wall and an unreachable host are different failures with different
+# fixes. These codes keep them apart; the legacy codes above stay untouched so
+# older adapters keep their existing meaning.
+WALL_STOP_REASONS = ("WALL_SECURITY_CHECK", "WALL_CAPTCHA", "WALL_JS_SHELL")
+NETWORK_STOP_REASONS = ("UNREACHABLE_DNS", "UNREACHABLE_TLS", "UNREACHABLE_CONNECT",
+                        "UNREACHABLE_TIMEOUT", "UNREACHABLE_NETWORK", "EGRESS_BLOCKED")
+NEW_STOP_REASONS = WALL_STOP_REASONS + NETWORK_STOP_REASONS + (
+    "SSRF_BLOCKED", "PROVIDER_WALL")
+
+# reason -> (中文说明, 建议下一动作, 归类)
+STOP_GUIDANCE: dict[str, dict[str, str]] = {
+    "NO_DATA": {
+        "zh": "所有匿名路线都跑过，但没拿到数据",
+        "next": "核对链接是否完整（小红书要带 xsec_token）；加 --deep / --proxy 再试",
+        "class": "content",
+    },
+    "LOGIN_REQUIRED": {
+        "zh": "需要登录态才能继续，匿名窗口已到底",
+        "next": "改用 fallback_chain 里的镜像/移动端路线，或提供本平台会话",
+        "class": "platform_wall",
+    },
+    "PLATFORM_BLOCKED": {
+        "zh": "平台（或中转实例）主动挡住：风控、实例失效",
+        "next": "换出口 IP / 换实例；先看 reachability 判断是平台封了还是本机到不了",
+        "class": "platform_wall",
+    },
+    "WALL_SECURITY_CHECK": {
+        "zh": "命中安全检测/人机校验页：常以 HTTP 200 返回，正文只有几十字（36氪、腾讯云文档都这样）",
+        "next": "走 r.jina.ai 镜像或 m./mobi. 移动端域名重取；判定不能只看状态码",
+        "class": "platform_wall",
+    },
+    "WALL_CAPTCHA": {
+        "zh": "命中验证码/challenge 页（antip=、geetest、SourceVerifyCode 等）",
+        "next": "等冷却后换出口；或走镜像（jina / wayback）绕开验证页",
+        "class": "platform_wall",
+    },
+    "WALL_JS_SHELL": {
+        "zh": "正文由 JS 渲染：HTML 里只有空的 #root 或空 <noscript> 提示",
+        "next": "先抽 __NEXT_DATA__/__INITIAL_STATE__/ld+json 里的正文与价格，再退 jina 渲染",
+        "class": "platform_wall",
+    },
+    "SSRF_BLOCKED": {
+        "zh": "目标是回环/内网地址，被 SSRF 护栏拦下",
+        "next": "换成公网可解析域名；本地联调时显式打开 allow_private",
+        "class": "local_unreachable",
+    },
+    "UNREACHABLE_DNS": {
+        "zh": "DNS 解析失败：本机解析不到这个域名",
+        "next": "换 DNS / 换出口；或直接用镜像域名（m./mobi./share 页）重试",
+        "class": "local_unreachable",
+    },
+    "UNREACHABLE_TLS": {
+        "zh": "TLS 握手或证书校验失败",
+        "next": "换出口（可能是中间盒劫持），或改走镜像",
+        "class": "local_unreachable",
+    },
+    "UNREACHABLE_CONNECT": {
+        "zh": "TCP 连不上（拒绝/重置）：通常是出口被封或对端禁 ping 范围",
+        "next": "换代理池下一个出口，或换域名形态重试",
+        "class": "local_unreachable",
+    },
+    "UNREACHABLE_TIMEOUT": {
+        "zh": "连接或读取超时",
+        "next": "加大 --timeout、换出口；仍超时就走镜像",
+        "class": "local_unreachable",
+    },
+    "UNREACHABLE_NETWORK": {
+        "zh": "网络层不可达（路由/防火墙）",
+        "next": "确认出口可用后换镜像域名重试",
+        "class": "local_unreachable",
+    },
+    "EGRESS_BLOCKED": {
+        "zh": "出口被区域/ASN 风控（如 TikTok 地区封禁、云厂商封机房 IP）",
+        "next": "换 proxy 池里另一个地区的出口；这条与平台封禁无关",
+        "class": "local_unreachable",
+    },
+    "PROVIDER_WALL": {
+        "zh": "检索源回了验证码/限速页（搜狗 SourceVerifyCode、searx 浏览器校验、维基 429）",
+        "next": "该源进入退避期，换源或稍后重试；已回退 REST/备用端点",
+        "class": "platform_wall",
+    },
+}
+
+# Payload keys only this package emits; kept separate from _SIGNALS so older
+# adapter vocabularies keep their existing mapping.
+_WALL_SIGNALS = {
+    "security_check": "WALL_SECURITY_CHECK",
+    "captcha": "WALL_CAPTCHA",
+    "cf_challenge": "WALL_SECURITY_CHECK",
+    "js_shell": "WALL_JS_SHELL",
+    "ssrf_blocked": "SSRF_BLOCKED",
+    "login_wall": "LOGIN_REQUIRED",
+    "dns_fail": "UNREACHABLE_DNS",
+    "tls_error": "UNREACHABLE_TLS",
+    "connect_refused": "UNREACHABLE_CONNECT",
+    "connect_reset": "UNREACHABLE_CONNECT",
+    "timeout": "UNREACHABLE_TIMEOUT",
+    "unreachable": "UNREACHABLE_NETWORK",
+    "proxy_error": "EGRESS_BLOCKED",
+    "egress_blocked": "EGRESS_BLOCKED",
+    "provider_wall": "PROVIDER_WALL",
+}
+
+
+def guidance(reason: str | None) -> dict:
+    """中文说明 + 建议下一动作 + 归类（platform_wall / local_unreachable / content）。"""
+    if not reason:
+        return {}
+    return dict(STOP_GUIDANCE.get(str(reason), {}))
+
+
+def verdict_class(reason: str | None) -> str:
+    """``platform_wall`` vs ``local_unreachable`` vs ``content`` vs ``unknown``."""
+    row = STOP_GUIDANCE.get(str(reason or ""))
+    return row["class"] if row else "unknown"
+
+
 def bypass_enabled() -> bool:
     """UNRESTRICTED build: whether the challenge/identity bypass engine is on."""
     try:
@@ -167,6 +285,14 @@ def stop_signal(payload: dict) -> str:
         return "LOGIN_REQUIRED"
     if payload.get("rate_limited") is True:
         return "RATE_LIMITED"
+    # Transport verdicts first: a detected wall / classified network error is
+    # strictly more specific than a generic "blocked" word in the same payload.
+    for key in ("wall", "error_kind", "reachability_error"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            mapped = _WALL_SIGNALS.get(value.strip().lower())
+            if mapped:
+                return mapped
     for key in ("failure_category", "error_code", "error", "status", "stop_reason",
                 "classification", "classified_as", "expected_class", "http_status", "response_code"):
         value = payload.get(key)

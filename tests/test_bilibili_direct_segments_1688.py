@@ -3,7 +3,7 @@ import hashlib, json
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT / "assets" / "live-receipts-1.6.288" / "bilibili-danmaku-direct" / "bilibili-danmaku-direct-result.json"
-SCRIPT = ROOT / "scripts" / "research_bilibili_danmaku_direct_segments.py"
+SCRIPT = _paths.find_script(ROOT / "scripts", "research_bilibili_danmaku_direct_segments.py")
 REF = ROOT / "references" / "bilibili-anonymous-ceiling-1.6.288.md"
 SHA = "6163eda5cf892dbfcdaae2420dc287e25c5adf4d02639715dae7cbee3597780f"
 

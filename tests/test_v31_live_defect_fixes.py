@@ -101,7 +101,7 @@ def test_find_parallel_aggregation_and_markdown_export(capsys):
 
 def test_generic_article_stdlib_html_fallback():
     import importlib.util
-    script = PKG_ROOT / "scripts" / "research_generic_article.py"
+    script = _paths.find_script(PKG_ROOT / "scripts", "research_generic_article.py")
     spec = importlib.util.spec_from_file_location("rga_mod", script)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -145,7 +145,7 @@ def test_document_only_envelope_result_count_and_run_aliases():
 
 def test_scholar_search_arxiv_expr_and_aliases():
     import importlib.util
-    script = PKG_ROOT / "scripts" / "research_scholar_search.py"
+    script = _paths.find_script(PKG_ROOT / "scripts", "research_scholar_search.py")
     spec = importlib.util.spec_from_file_location("rss_mod", script)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

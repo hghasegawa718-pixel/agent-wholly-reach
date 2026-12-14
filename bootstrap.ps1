@@ -1,20 +1,21 @@
-# bootstrap.ps1 — rebuild the runtime environment for agent-wholly-reach
-# Usage: powershell -ExecutionPolicy Bypass -File bootstrap.ps1 [-Python path\to\python.exe] [-CoreOnly] [-SkipTests] [-WithRuntime] [-RuntimeRepo owner/repo] [-RuntimeFile path\to\zip]
+﻿# bootstrap.ps1 — rebuild the runtime environment for the slim package
+# Usage: powershell -ExecutionPolicy Bypass -File bootstrap.ps1 [-Python path\to\python.exe] [-CoreOnly] [-SkipTests]
+#
+# The slim zip excludes .venv. This script recreates .venv, installs dependencies,
+# installs agent-wholly-reach in editable mode (creating agent-wholly-reach.exe / awr.exe),
+# and verifies the CLI and offline test suite.
 
 param(
     [string] $Python = "",
     [switch] $CoreOnly,
-    [switch] $SkipTests,
-    [switch] $WithRuntime,
-    [string] $RuntimeRepo = "",
-    [string] $RuntimeFile = ""
+    [switch] $SkipTests
 )
 
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $venv = Join-Path $here ".venv"
 
-Write-Host "=== agent-wholly-reach environment bootstrap ==="
+Write-Host "=== agent-wholly-reach / deep-research-loop environment bootstrap ==="
 Write-Host "Package dir: $here"
 
 function Resolve-PythonCommand {
@@ -72,20 +73,12 @@ $py = Join-Path $venv "Scripts\python.exe"
 if (-not (Test-Path $py)) { $py = Join-Path $venv "bin\python" }
 if (-not (Test-Path $py)) { throw "venv python not found at $venv" }
 
-if ($WithRuntime -or $RuntimeRepo -or $RuntimeFile) {
-    $rtArgs = @(Join-Path $here "setup_runtime.py")
-    if ($RuntimeFile) { $rtArgs += @("--from-file", $RuntimeFile) }
-    elseif ($RuntimeRepo) { $rtArgs += @("--repo", $RuntimeRepo) }
-    & $py @rtArgs
-    if ($LASTEXITCODE -ne 0) { throw "setup_runtime.py failed" }
-}
-
 Write-Host "Upgrading pip ..."
 & $py -m pip install --upgrade pip 2>&1 | Select-Object -Last 3
 
 $reqFile = if ($CoreOnly) { "requirements-core.txt" } else { "requirements.txt" }
 $req = Join-Path $here $reqFile
-if (-not (Test-Path $req)) { throw "$reqFile missing" }
+if (-not (Test-Path $req)) { throw "$reqFile missing — slim package is incomplete" }
 
 Write-Host "Installing dependencies from $reqFile ..."
 & $py -m pip install -r $req 2>&1 | Select-Object -Last 15
@@ -119,4 +112,4 @@ if (-not $SkipTests) {
 Write-Host ""
 Write-Host "=== Done ==="
 Write-Host "CLI: $cliExe"
-Write-Host "Tip: Run 'python setup_runtime.py --check' or pass -WithRuntime to unpack GitHub Release binary tools."
+Write-Host "Use -CoreOnly to skip heavy browser/scientific tiers (requirements-optional.txt)."

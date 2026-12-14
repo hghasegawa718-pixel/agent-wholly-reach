@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib, json
 
 ROOT = Path(__file__).resolve().parents[1]
-S = ROOT / "scripts" / "research_bilibili_danmaku_corpus.py"
+S = _paths.find_script(ROOT / "scripts", "research_bilibili_danmaku_corpus.py")
 BASE = ROOT / "assets/live-receipts-1.6.293"
 FULL = BASE / "bilibili-all-layers-full-bv12vnceDE4R/bilibili-danmaku-union-result.json"
 CORPUS = BASE / "bilibili-danmaku-corpus-bv12vnceDE4R/danmaku-corpus-result.json"
