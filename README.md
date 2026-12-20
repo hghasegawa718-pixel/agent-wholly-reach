@@ -139,6 +139,8 @@ python awr.py run detective <同上子命令>
   - 捕获不到 feed：`status=blocked, stop_reason=WALL_SLIDER`（不伪造数据）。
 - 实测：作者页一次成功抓到首屏 JSON（`sohu_feed_first.json`，82,403B、10条、hasmore=true、lastId=1755158400,11684827），但后续 CloakBrowser 未能稳定复现、直连和普通 cookie 都返回滑块；要翻到2017旧视频需同浏览器会话通过滑块并沿 lastId 分页。AWR 已同步复制该适配器。
 
+
+- **2026-12-20 后续实测（滑块已实际打通）**：滚动作者主页触发的弹窗是 `tianai-captcha`（`#tianai-captcha-slider-bg-img` 600×360、`#tianai-captcha-slider-move-img` 110×360 RGBA、`#tianai-captcha-slider-move-btn`）。把滑块按 alpha bbox 紧裁、合成白底后，系统 Python 的 `ddddocr.DdddOcr(det=False,ocr=False).slide_match(..., simple_target=True)` 估缺口 x，再在 CloakBrowser 里分30步拖动；失败会换图，重试可多次通过。实测成功翻过多次滑块一路滚到公开 feed 底部：`sohu_dom_2018.txt` 40,824字符，页面显示“没有更多内容了”；最老条目只有 2017-08-14《头发居然是肥皂泡？乐乐天使之泡泡美人鱼娃娃！》，其间从2025-10倒序到2021-10后直接落到2017-08-14一条。全文关键词无《超大甜甜圈的攻击》/“贝尔公主”/“甜甜圈树”（仅2025-08-21有一条扭扭棒甜甜圈手工）。结论：**当前公开搜狐作者 feed 全量已翻到底且无目标；滑块不是当前主要障碍，旧集应是被删除/迁移，不能再把 WALL_SLIDER 当作未翻页理由。**
 ### 7. 停手/结案条件
 
 - **可以结案**：找到可复核的原始载体（带哈希/URL/日期）且达到 `confirmed`，或至少两条独立证据达到 `high`；把所有负面、已排除、未解列清并给下一步。
