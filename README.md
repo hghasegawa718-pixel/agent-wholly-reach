@@ -127,6 +127,18 @@ python awr.py run detective <同上子命令>
   结果看 `tieba-aiotieba-result.json` 的 `status/error/items[]`：`threads` 的 `tid/title/reply_count/last_reply_at`；`search` 的 `tid/title/text`。拿到 `tid` 后用上面的 `awr.py get https://tieba.baidu.com/p/<tid>` 读楼层；两者是互补层：aiotieba 客户端接口负责“找帖子”，AWR 负责“读帖子”。
 - **判读**：`status=ok` 只表示经客户端接口拿到列表或搜索候选，不表示该帖已解决；搜索页按关键词可能只有几条/被分词；不要伪造“已浏览全吧”。不要把游客无 cookie 的网页抓取失败当成整个贴吧不可读；也不要把适配器可用说成贴吧反爬“完全解决”（页面层仍会 WALL_CAPTCHA）。
 
+### 6.2 搜狐视频作者 feed 与滑块墙（2026-12-20 实测，AWR 新适配器）
+
+- 账号主页 `https://tv.sohu.com/s/follow/authorHome.html?uid=300622406` 的 feed 不是静态 HTML，而是 XHR：
+  - `https://hd-pc.my.tv.sohu.com/feed/public/pc/v1/home/list?lastId=&userId=<uid>&num=10`
+  - 可用 CloakBrowser 打开作者页时捕获首个响应；`data.feeds` 有 `feedTime / title / content.content_video.{vid,video_name,clips_duration_original,hor_big_pic}`，`data.hasmore/lastId` 可翻页。
+  - 普通 requests 直连返回 `{"name":"滑块验证","code":1}`；仅带浏览器页 cookie 或 XHR 头仍过不了。
+- 新增适配器：`scripts/adapters/sohu/research_sohu_author_feed.py`
+  - `--uid 300622406 --output-dir DIR --max-pages 2 --attempts 3 --wait-ms 10000`
+  - 成功：写 `sohu-author-feed-result.json`，`status=ok`、`items[]` 带 title/vid/publish_time/lastId；
+  - 捕获不到 feed：`status=blocked, stop_reason=WALL_SLIDER`（不伪造数据）。
+- 实测：作者页一次成功抓到首屏 JSON（`sohu_feed_first.json`，82,403B、10条、hasmore=true、lastId=1755158400,11684827），但后续 CloakBrowser 未能稳定复现、直连和普通 cookie 都返回滑块；要翻到2017旧视频需同浏览器会话通过滑块并沿 lastId 分页。AWR 已同步复制该适配器。
+
 ### 7. 停手/结案条件
 
 - **可以结案**：找到可复核的原始载体（带哈希/URL/日期）且达到 `confirmed`，或至少两条独立证据达到 `high`；把所有负面、已排除、未解列清并给下一步。
