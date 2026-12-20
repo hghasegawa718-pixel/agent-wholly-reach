@@ -141,6 +141,12 @@ python awr.py run detective <同上子命令>
 
 
 - **2026-12-20 后续实测（滑块已实际打通）**：滚动作者主页触发的弹窗是 `tianai-captcha`（`#tianai-captcha-slider-bg-img` 600×360、`#tianai-captcha-slider-move-img` 110×360 RGBA、`#tianai-captcha-slider-move-btn`）。把滑块按 alpha bbox 紧裁、合成白底后，系统 Python 的 `ddddocr.DdddOcr(det=False,ocr=False).slide_match(..., simple_target=True)` 估缺口 x，再在 CloakBrowser 里分30步拖动；失败会换图，重试可多次通过。实测成功翻过多次滑块一路滚到公开 feed 底部：`sohu_dom_2018.txt` 40,824字符，页面显示“没有更多内容了”；最老条目只有 2017-08-14《头发居然是肥皂泡？乐乐天使之泡泡美人鱼娃娃！》，其间从2025-10倒序到2021-10后直接落到2017-08-14一条。全文关键词无《超大甜甜圈的攻击》/“贝尔公主”/“甜甜圈树”（仅2025-08-21有一条扭扭棒甜甜圈手工）。结论：**当前公开搜狐作者 feed 全量已翻到底且无目标；滑块不是当前主要障碍，旧集应是被删除/迁移，不能再把 WALL_SLIDER 当作未翻页理由。**
+### 6.3 爱奇艺旧专辑分集 avlistinfo（2026-12-20 实测）
+
+- iQ.com 专辑页（例 `https://www.iq.com/album/小伶玩具2020-2020-19rrhwph45?lang=en_us`）的 `__NEXT_DATA__` 有 `albumInfo.albumId`（此处 251589001），但前端可能显示 total=0/Coming Soon；不代表旧 API 无数据。
+- 公开分集 API：`https://pcw-api.iqiyi.com/albums/album/avlistinfo?aid=251589001&page=1&size=100` 返回 `data.total=390`、`data.epsodelist[].name/vid/tvId/playUrl/publishTime`。
+- 分页有可用性缺口：size=100 的 page1-4 返回90/87/92/75个，共344个唯一标题，`hasMore` 字段不可靠；要按固定页号请求并记录缺口数。344/390可用标题全文扫描：只命中第321集白雪公主包包、333集白雪演奏、372集植物大战僵尸豌豆攻击，无超大甜甜圈/贝尔公主/甜甜圈树。
+- `www.iq.com/search?query=小伶玩具&lang=zh_cn` 的 `__NEXT_DATA__.props.initialState.search.result.videos` 可读，但本次地区返回误召回；不能把搜索结果想当然当完整旧片单。
 ### 7. 停手/结案条件
 
 - **可以结案**：找到可复核的原始载体（带哈希/URL/日期）且达到 `confirmed`，或至少两条独立证据达到 `high`；把所有负面、已排除、未解列清并给下一步。
