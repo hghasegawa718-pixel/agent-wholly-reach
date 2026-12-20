@@ -452,6 +452,8 @@ python awr.py run detective sources --query wayback   # 平台/资源地图：�
 
 **Cloudflare 保护页优先走 CloakBrowser（最强）再试 Scrapling**：① `python scripts/runtime/research_cloakbrowser.py --url <URL> --output-dir <DIR> --wait-ms 30000 --timeout 150` —— 实测 MidiShow root/search 在等足 30s 后通过挑战（title 真实、text 3,542/4,245 字）；wait-ms 10000 只有“请稍候…”65 字；必须检查 title/text_chars。② `python scripts/runtime/research_scrapling.py --url <URL> --output-dir <DIR> --mode stealth --solve-cloudflare --timeout 180`（fast 模式只是 TLS 指纹）—— 实测 MidiShow 仍停“请稍候…安全验证”、APKPure 超时、APKCombo 搜索页仍挑战。即使 exit=0/status=ok，也必须看标题与正文是否为真内容，否则如实记 CAPTCHA 边界；APKPure 页面仍被拦可用 `d.apkpure.com` 直链。
 
+**贴吧访问（2026-12-20 实测，防呆）**：`awr.py get https://tieba.baidu.com/f?kw=...` 与 `/f/search/res?...` 均为 `WALL_CAPTCHA`；不要据此判整个贴吧不可读。列吧首页/吧内搜索用随 skill 自带的 aiotieba 4.8.4 适配器：`python scripts/adapters/baidu/research_tieba_aiotieba.py --action threads --forum 失传媒体 --page 1 --limit 20 --output-dir <DIR>`；`--action search --forum 失传媒体 --input "求" --page 1 --limit 30 --output-dir <DIR>`。输出 `tieba-aiotieba-result.json` 的 `items[].tid/title/reply_count`；再用 `awr.py get https://tieba.baidu.com/p/<tid> --format json --budget 120 --max 250 --full --no-cache --save out.json` 读楼层。多数 `/p/` 帖可读但不保证；`status=ok` 只表示拿到候选/列表，不等于问题已解决；不要声称贴吧反爬“完全解决”。
+
 **判读纪律（最先踩的坑）**：
 
 1. 平台歌手/标题/百科/AI 答案都可能是二手污染（`Flash 8` 是素材站不是歌手；改名重传 + 新建词条的"作者"可完全虚构）。

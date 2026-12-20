@@ -104,6 +104,22 @@ def search_item(value):
     }
 
 
+def thread_item(value):
+    """Serialize a forum thread-list row from aiotieba.Client.get_threads."""
+    tid = getattr(value, "tid", None)
+    return {
+        "tid": str(tid) if tid is not None else None,
+        "url": f"https://tieba.baidu.com/p/{tid}" if tid is not None else None,
+        "title": str(getattr(value, "title", "") or ""),
+        "text": str(getattr(value, "content", "") or getattr(value, "text", "") or ""),
+        "author": author_name(getattr(value, "user", None)),
+        "author_id": user_id(getattr(value, "user", None)),
+        "reply_count": getattr(value, "reply_num", None),
+        "created_at": iso_time(getattr(value, "create_time", None)),
+        "last_reply_at": iso_time(getattr(value, "last_time", None)),
+    }
+
+
 def post_item(value):
     pid = getattr(value, "pid", None)
     tid = getattr(value, "tid", None)
@@ -148,6 +164,15 @@ async def acquire(args):
             },
         }
     async with aiotieba.Client() as client:
+        if args.action == "threads":
+            result = await client.get_threads(args.forum, pn=args.page, rn=args.limit)
+            objs = getattr(result, "objs", []) or []
+            return {
+                "items": [thread_item(item) for item in objs],
+                "error": response_error(result),
+                "page": args.page,
+                "has_more": len(objs) >= args.limit,
+            }
         if args.action == "search":
             if args.forum:
                 result = await client.search_in_forum(
@@ -231,8 +256,8 @@ def reexec_with_bundled_runtime(argv):
 def main(argv=None):
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser()
-    parser.add_argument("--action", choices=["search", "thread"], required=True)
-    parser.add_argument("--input", required=True)
+    parser.add_argument("--action", choices=["search", "thread", "threads"], required=True)
+    parser.add_argument("--input", default="")
     parser.add_argument("--forum")
     parser.add_argument("--page", type=int, default=1)
     parser.add_argument("--pages", type=int, default=10,
@@ -258,7 +283,9 @@ def main(argv=None):
             "automatic_retries": False,
         }, ensure_ascii=True))
         return 2
-    if not args.input.strip():
+    if args.action == "threads" and not (args.forum or "").strip():
+        parser.error("--forum is required for threads action")
+    if args.action != "threads" and not args.input.strip():
         parser.error("--input must not be empty")
     if not 1 <= args.page <= 1000:
         parser.error("--page must be between 1 and 1000")
@@ -269,8 +296,8 @@ def main(argv=None):
         parser.error(f"--limit must be between 1 and {maximum}")
     if not 0 <= args.comment_limit <= 200:
         parser.error("--comment-limit must be between 0 and 200")
-    if args.forum and args.action != "search":
-        parser.error("--forum is available only for search")
+    if args.forum and args.action not in ("search", "threads"):
+        parser.error("--forum is available only for search or threads")
 
     output = Path(args.output_dir).resolve()
     marker = output / "tieba-aiotieba-result.json"
@@ -358,8 +385,8 @@ def main(argv=None):
         },
         "automatic_retries": False,
         "limitations": [
-            "Search results are candidates; opening and checking a thread is separate.",
-            "Thread pages and embedded comments are bounded samples, not a complete server-side discussion tree.",
+            "Search results and thread-list rows are candidates; opening and checking a thread is separate.",
+            "Thread pages and embedded comments are bounded samples, not a complete server-side discussion tree. threads action is the forum home listing through the aiotieba client API.",
             "Verification pages and login requirements are preserved as access failures.",
         ],
     }

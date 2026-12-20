@@ -113,6 +113,20 @@ python awr.py run detective <同上子命令>
 - `sources`：按类别/关键词找历史上的平台与实测回退（`archive`、`audio_id_api`、`fallback_reader` 等）；输出里的 `access`/`caveat` 是经验，不是当前保证。
 - `add`/`report`：一条证据一张卡；负面证据也要 `--confidence negative` 入账；报告按置信刻度聚合。
 
+### 6.1 贴吧访问实测（2026-12-20）：别拿 `/f?kw=` 当入口，用 aiotieba 适配器
+
+- `awr.py get "https://tieba.baidu.com/f?kw=失传媒体吧"`、`kw=失传媒体`、`/f/search/res?...` 都返回 `ok=false / stop_reason=WALL_CAPTCHA`；说明页面层仍被验证码挡。
+- 具体帖子页 `https://tieba.baidu.com/p/<tid>` 多数可用 `awr.py get <URL> --format json --budget 120 --max 250 --full --no-cache --save out.json` 读到（返回 `root_comment`/`reply` 条目；不保证每个 tid 都成功）。
+- **列吧首页/吧内搜索**走随 skill 自带的 aiotieba 适配器（4.8.4，运行时 Python 自动 reexec）：
+  ```bash
+  # 失传媒体吧首页线程列表（19 条/页，默认按最后回复排序）
+  python scripts/adapters/baidu/research_tieba_aiotieba.py --action threads --forum 失传媒体 --page 1 --limit 20 --output-dir repro/tieba_threads
+  # 吧内搜索（用吧名限定，不要用 /f/search/res）
+  python scripts/adapters/baidu/research_tieba_aiotieba.py --action search --forum 失传媒体 --input "求" --page 1 --limit 30 --output-dir repro/tieba_search
+  ```
+  结果看 `tieba-aiotieba-result.json` 的 `status/error/items[]`：`threads` 的 `tid/title/reply_count/last_reply_at`；`search` 的 `tid/title/text`。拿到 `tid` 后用上面的 `awr.py get https://tieba.baidu.com/p/<tid>` 读楼层；两者是互补层：aiotieba 客户端接口负责“找帖子”，AWR 负责“读帖子”。
+- **判读**：`status=ok` 只表示经客户端接口拿到列表或搜索候选，不表示该帖已解决；搜索页按关键词可能只有几条/被分词；不要伪造“已浏览全吧”。不要把游客无 cookie 的网页抓取失败当成整个贴吧不可读；也不要把适配器可用说成贴吧反爬“完全解决”（页面层仍会 WALL_CAPTCHA）。
+
 ### 7. 停手/结案条件
 
 - **可以结案**：找到可复核的原始载体（带哈希/URL/日期）且达到 `confirmed`，或至少两条独立证据达到 `high`；把所有负面、已排除、未解列清并给下一步。

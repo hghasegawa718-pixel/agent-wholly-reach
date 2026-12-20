@@ -317,6 +317,16 @@ AWR：`python awr.py run detective <同上子命令>`（Windows 用 `.\awr.ps1 r
 
 ---
 
+### 9.9 贴吧：网页层 WALL_CAPTCHA 与 aiotieba 客户端接口（2026-12-20 实测）
+
+- 网页层：`awr.py get https://tieba.baidu.com/f?kw=失传媒体吧`、`?kw=失传媒体`、`/f/search/res?ie=utf-8&qw=...` → 均 `ok=false, stop_reason=WALL_CAPTCHA`。`https://tieba.baidu.com/p/<tid>` 多数能经 AWR get 读到楼层（如 p/9119929862 27 条、p/9447909928 210 条），但个别帖也会 WALL_CAPTCHA。
+- 找帖层：DRL/AWR 自带的 `scripts/adapters/baidu/research_tieba_aiotieba.py`（aiotieba 4.8.4，自动用 bundled runtime reexec）走贴吧客户端接口：
+  - 吧首页线程：`--action threads --forum 失传媒体 --page 1 --limit 20 --output-dir DIR` → 实测 19 条，字段 `tid/title/reply_count/last_reply_at`；可翻页 pn。
+  - 吧内搜索：`--action search --forum 失传媒体 --input "求" --page 1 --limit 30 --output-dir DIR` → 实测 ok，返回候选（`tid/title/text`）。
+  - 读具体帖：上面拿到的 tid → `awr.py get https://tieba.baidu.com/p/<tid> --format json --budget 100 --max 120 --full --no-cache --save out.json`。
+- 边界：客户端接口也可能遇验证码/登录/限流；`status=ok` 不保证该帖已解决，搜索候选可能少而偏；这解决的是“无须浏览器地找帖子+读多数帖”，不等于贴吧全部反爬归零，绝不可伪造全吧浏览。
+
+
 ## 十、七期平台/资源使用清单（一眼复现）
 
 | 期 | 主要平台与资源（按使用顺序） | 关键获取动作 |
