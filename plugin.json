@@ -1,7 +1,7 @@
 {
   "name": "agent-wholly-reach",
   "displayName": "Agent Wholly Reach",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "全源只读取证 CLI 与路由器：覆盖 30+ 社媒 47 条归一化路由（含四层突破：匿名→官方API→本人授权会话→客户端桥）+ 全球一手源（GDELT/arXiv/PubMed/OpenAlex/SEC/WorldBank/GitHub/多语种维基/Sitemap/长文档表格）+ 评论定量分析 + Markdown/CSV/JSONL 导出。",
   "author": { "name": "Agent Wholly Reach contributors" },
   "suggestedPrompts": [

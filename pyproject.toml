@@ -1,6 +1,6 @@
 [project]
 name = "agent-wholly-reach"
-version = "3.1.0"
+version = "3.2.0"
 description = "One read-only CLI over public and licensed social platform routes."
 readme = "README.md"
 license = {text = "MIT"}

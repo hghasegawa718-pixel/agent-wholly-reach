@@ -455,6 +455,7 @@ _RUN_ALIASES: dict[str, str] = {
     "link_hop": "primary_link_hop",
     "text_diff": "policy_text_diff",
     "wiki_multilang": "wiki_multilang_refs",
+    "detective": "research_provenance_trace.py",
 }
 
 

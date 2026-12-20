@@ -191,7 +191,7 @@ def test_version_and_unified_3_1_registry():
 def test_awr_zero_install_launcher_3_1_commands():
     code, out, err = _run_awr("version")
     assert code == 0, err
-    assert json.loads(out)["version"] == "3.1.0"
+    assert json.loads(out)["version"] == "3.2.0"
 
     code, out, err = _run_awr("platforms")
     assert code == 0, err

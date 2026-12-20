@@ -25,12 +25,35 @@ clean entrypoint:
 """
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parent
+while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
+    _ROOT = _ROOT.parent
+_SKILL_ROOT = _ROOT.parent
+for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
+    _s = str(_p)
+    if _s not in _sys.path:
+        _sys.path.insert(0, _s)
+import _paths
+
+
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "3.1.0"
+
+
+def _find(name: str):
+    """Locate a script file anywhere under scripts/ (subdirectories supported)."""
+    direct = SCRIPTS / name
+    if direct.is_file():
+        return direct
+    hits = list(SCRIPTS.rglob(name))
+    return hits[0] if hits else direct
+
+__version__ = "3.2.0"
 SCRIPTS = Path(__file__).resolve().parent
 
 COMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
@@ -64,6 +87,18 @@ COMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
     # UNRESTRICTED engine — browser cookies, captcha, rotation, plaintext vault
     "unrestricted": ("research_unrestricted.py", (), "Bypass engine: daily-browser cookies, captcha solving, identity/proxy rotation, plaintext vault"),
     "bypass": ("research_unrestricted.py", (), "Alias of 'unrestricted'"),
+    # Web search — multi-backend fallback (402 / captcha / quota)
+    "websearch": ("research_search_backends.py", (), "Multi-backend web search with captcha/402/quota fallback"),
+    # Anti-wall transport & reachability
+    "fetch": ("research_fetch_fallback.py", (), "Fetch a page through direct -> json_state -> jina -> wayback -> cors -> browser"),
+    "render": ("research_browser_render.py", (), "Headless-browser render for SPA pages that ship no data (prices, JS-only text)"),
+    "egress": ("research_egress_probe.py", (), "Separate unreachable_from_here from blocked_by_platform per host"),
+    "platforms": ("research_platform_matrix.py", (), "Per-platform readability matrix (reachable / blocked / unreachable)"),
+    # Key-stable state appends (no dangling evidence edges)
+    "state": ("research_state.py", (), "Atomic state append with persisted keys and reference validation"),
+    "record": ("research_record.py", (), "Fetch a URL and record it as a ledger source (quote + full body in one step)"),
+    # Internet detective / lost-media provenance (inspect, compare, wayback, add, report)
+    "detective": ("research_provenance_trace.py", (), "Artifact forensics, image compare, Wayback archaeology & case dossier"),
 }
 
 
@@ -93,7 +128,7 @@ def _cmd_start(rest: list[str]) -> int:
 
     runtime_info: dict = {"status": "reused"}
     if not db_path.is_file():
-        rt_script = SCRIPTS / "research_runtime.py"
+        rt_script = _find("research_runtime.py")
         if not rt_script.is_file():
             print(json.dumps({"ok": False, "error": "SCRIPT_MISSING", "script": str(rt_script)}, ensure_ascii=False))
             return 2
@@ -128,7 +163,7 @@ def _cmd_start(rest: list[str]) -> int:
 
     workbench_info: dict = {"status": "skipped"}
     if not ns.no_workbench:
-        wb_script = SCRIPTS / "research_workbench.py"
+        wb_script = _find("research_workbench.py")
         if wb_script.is_file():
             wb_cmd = [sys.executable, str(wb_script), "ensure",
                       "--db", str(db_path), "--manuscript-dir", str(manuscript_dir)]
@@ -178,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "error": "UNKNOWN_COMMAND", "command": cmd, "available": sorted(COMMANDS)}, ensure_ascii=False))
         return 2
     script, preset, _ = COMMANDS[cmd]
-    target = SCRIPTS / script
+    target = _find(script)
     if not target.is_file():
         print(json.dumps({"ok": False, "error": "SCRIPT_MISSING", "script": str(target)}, ensure_ascii=False))
         return 2
