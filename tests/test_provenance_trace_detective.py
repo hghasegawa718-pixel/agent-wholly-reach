@@ -114,7 +114,7 @@ def test_sources_resource_map_covers_platforms_and_access():
                    "archive_org", "discmaster", "flash8", "egloos", "kongregate", "4399",
                    "github", "huggingface", "pangle", "acoustid",
                    "audiotag", "google_maps", "korea_registry", "musicbrainz", "wikipedia",
-                   "jina_reader", "drl_websearch", "openstreetmap", "qq_qpic", "kbs_busan_1998", "apk_mirror_9k9k", "cr173_eip", "apkpure_direct", "scrapling_tier", "cloakbrowser_tier", "common_crawl", "shazamio", "maze_of_darkness_official", "eawpats_archive", "ia_soundfonts_500"):
+                   "jina_reader", "drl_websearch", "openstreetmap", "qq_qpic", "kbs_busan_1998", "apk_mirror_9k9k", "cr173_eip", "apkpure_direct", "scrapling_tier", "cloakbrowser_tier", "common_crawl", "shazamio", "maze_of_darkness_official", "eawpats_archive", "ia_soundfonts_500", "midicaps"):
         assert needed in ids, needed
     for x in pt.RESOURCE_MAP:
         assert x["name"] and x["category"] and x["use"] and x["access"] and x["cases"] and x["caveat"]
