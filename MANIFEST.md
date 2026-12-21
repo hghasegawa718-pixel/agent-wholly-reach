@@ -29,8 +29,10 @@
 - `scripts/adapters/baidu/research_tieba_aiotieba.py`：贴吧只读适配器（aiotieba 4.8.4；`threads` / `search` / `thread`），配套 `tests/test_tieba_aiotieba.py`。
 - `scripts/adapters/sohu/research_sohu_author_feed.py`：搜狐公开作者页 feed 捕获（CloakBrowser），滑块返回 `WALL_SLIDER`；旧 rVideo/旧播单边界属人工取证，不在该适配器内。
 - `references/lostmedia-bilibili-fieldnotes.md`：领域档案，收纳平台接口边界与第二至第五辑 B站失传媒体案例（27条视频的蒸馏）；`README.md` 仅保留 Agent 工具编排与防呆索引，不再按日期追加研究日志。
-- `scripts/INDEX.md` 重新生成（2026-12-21，319个脚本入口）；新增 `references/INDEX.md` 指向领域档案。
+- `scripts/INDEX.md` 重新生成（2026-12-21，321个脚本入口）；新增 `references/INDEX.md` 指向领域档案。
+- **平台获取层对齐（2026-12-21）**：按“AWR=平台获取子集 / DRL=获取全套+研究引擎”补齐。50个AWR-only工具文件纳入DRL（23个获取适配器 + `awr.py`/`awr.ps1` + `agent_wholly_reach/` 核心模块 + `assets/wmn-data.json`）；25个DRL-only平台获取/解析/浏览器支撑文件回填AWR，并补齐AWR测试所需的`assets/public-archives/ctrip-comments-126481-source.json`（16.4MB公开归档）。纯研究/写作/证据综合脚本只留DRL。`scripts/sync_roots.py --check` 现同时审计共享漂移与AWR-only脚本缺失；当前DRL脚本339个、AWR脚本321个。另清理DRL根目录3个未被引用的MJS重复副本（AWR已有嵌套同名正本），并移除AWR核心包2个`.bak`备份文件，不计作工具。
 - 回归：`tests/test_provenance_trace_detective.py` + `tests/test_tieba_aiotieba.py` 共15项通过；`drl.py detective version`、两适配器 `--help` 可用。
+- **防呆补充（2026-12-21）**：README/SKILL 固化“B站视频双通道硬规则”（逐帧/高频抽帧逐张看图 + 独立音频转写+时间码对齐）；DRL README/SKILL/研究模式预设固化“开工前先问用户选模式、换线必须报告原因并由用户确认”。
 
 ## 精简档发布门禁
 

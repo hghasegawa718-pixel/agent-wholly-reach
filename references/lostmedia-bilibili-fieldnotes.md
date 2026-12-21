@@ -88,7 +88,8 @@
 
 ## 三、领域工具栈与复现材料
 
-- **取元数据/评论**：Bilibili WBI 搜索、`x/web-interface/view`、`x/v2/reply/main`（一级）、`x/v2/reply/reply`（楼中楼）；字幕 API 对这批视频为空时改用音频转写或抽帧。
+- **B站视频双通道硬规则（README/SKILL已固化）**：B站视频必须①下载可读原视频→逐帧/高频抽帧截图（至少1fps，字幕/动作/疑点段2–5fps或逐帧）→联系表定位后逐张看图；②独立提取音轨→带时间码转写→关键处人耳/高精度模型复核；③按时间码把“帧文件/画面所见/音频转录/差异”对齐入档。只看标题/字幕/ASR/少量代表帧都不算读完；音乐/无旁白也要抽帧并确认音轨。
+- **取元数据/评论**：Bilibili WBI 搜索、`x/web-interface/view`、`x/v2/reply/main`（一级）、`x/v2/reply/reply`（楼中楼）；字幕 API 对这批视频为空时改用音频转写或抽帧；元数据/评论只作索引，不代替逐帧+转写。
 - **媒体转写/看图**：`yt-dlp` 下载音频/低清视频；`ffmpeg` 转16k单声道WAV；`faster-whisper tiny` 仅作廉价初稿（专名/年份会错，需标题/简介/评论/原片互证）；无旁白或幻灯片视频用OpenCV/Pillow抽帧联系表人工读字幕。
 - **外部互证**：Internet Archive/Wayback、期刊报纸库（如知网）、Wikipedia/Fandom/Lost Media Wiki、二手实体碟/旧货、作者/机构公开回复。
 - **本领域证据分级**：`found_original`（原件/原作者源文件/原始发行介质）、`found_partial`、`identified_source`（只确认来源/作者）、`recreated`（重制/重建/弹幕重建）、`simulation`（粉丝仿失传媒体）、`unresolved`、`hoax/refuted`。不要把重制或相似IP写成原件。
