@@ -147,6 +147,39 @@ python awr.py run detective <同上子命令>
 - 公开分集 API：`https://pcw-api.iqiyi.com/albums/album/avlistinfo?aid=251589001&page=1&size=100` 返回 `data.total=390`、`data.epsodelist[].name/vid/tvId/playUrl/publishTime`。
 - 分页有可用性缺口：size=100 的 page1-4 返回90/87/92/75个，共344个唯一标题，`hasMore` 字段不可靠；要按固定页号请求并记录缺口数。344/390可用标题全文扫描：只命中第321集白雪公主包包、333集白雪演奏、372集植物大战僵尸豌豆攻击，无超大甜甜圈/贝尔公主/甜甜圈树。
 - `www.iq.com/search?query=小伶玩具&lang=zh_cn` 的 `__NEXT_DATA__.props.initialState.search.result.videos` 可读，但本次地区返回误召回；不能把搜索结果想当然当完整旧片单。
+
+### 6.4 Agent 工具编排：侦探/失传媒体任务先选对脚本，再读领域档案
+
+> 详细案例已拆到 [`references/lostmedia-bilibili-fieldnotes.md`](references/lostmedia-bilibili-fieldnotes.md)（平台接口边界 + 第二至第五辑/27条B站案例 + R0–R9/十诫）。README 只保留“拿起来就能用”的调度规则，不再按日期堆研究日志。完整逐条研读原文在工作区 `bili-detective/失传媒体解密过程-第*辑*.md`。
+
+#### 按任务选首选脚本（DRL：`python scripts/drl.py <组> ...`；AWR：同一组参数用 `python awr.py run <组> ...`）
+
+| 你手上的任务 | 先调用 | 产物/怎么判读/防呆 |
+|---|---|---|
+| 不确定该查哪些站/工具箱是否可用 | `drl.py detective version`；`detective sources --query <主题>` | 返回能力/资源地图；地图是记忆不是保证，按当前网络重测 |
+| 拿到可疑图片/音视频/压缩包/网页 | `detective inspect SAMPLE` | 哈希三件套、魔数、EXIF/编码器/GIF/文本信号；`mtime`≠创作时间；第三方文件只静态清点，不执行 |
+| 判断两张图是否同一母本 | `detective compare MASTER CANDIDATE` | 只有 `identical` 能说字节相同；`near_duplicate/related_candidate` 只是线索，不能当作者证据 |
+| 旧网页/旧列表/存档时间线 | `detective wayback URL --prefix --from YYYY --to YYYY --limit N --out wb.json` | 看 timestamp/digest 版本簇；429/5xx 降速重试；0捕获≠不存在，也可能是未被抓取 |
+| 把发现写进案卷/出报告 | `detective add --evidence case/evidence.jsonl ...`；`detective report ...` | 一条证据一张卡（artifact/archive/search/interview/negative/hypothesis/gap/observation）；负面也入账；报告按置信度聚合，不把medium写成实锤 |
+| 贴吧列吧首页/吧内搜/读帖 | `scripts/adapters/baidu/research_tieba_aiotieba.py --action threads / search / thread ... --output-dir DIR` | `threads`: `--forum`；`search`: `--input`±`--forum`；`thread`: `--input`为tid或`/p/<tid>`链接，可`--pages`跟`has_more`。列表/搜索行是候选，必须再开帖；读不到时保留错误码；新运行换输出目录（已有marker需`--reuse-existing`才复用） |
+| 搜狐公开作者feed（当前页） | `scripts/adapters/sohu/research_sohu_author_feed.py --uid <uid> --output-dir DIR --max-pages N --num 10 --wait-ms 12000 --attempts 1` | 成功`status=ok`；遇到滑块返回`status=blocked/WALL_SLIDER`，**不能伪造空结果**。公开feed已人工滚到底无目标的边界见6.2；旧UGC `rvideo`接口不是本脚本功能，见领域档案 |
+| 旧搜狐rVideo/旧播单边界 | 先读 `references/lostmedia-bilibili-fieldnotes.md` §一 | 页码参数是`number`；旧播单`videos=[]`；v4 `10501` 对一批旧视频普遍相同→只能写“接口不服务这批旧UGC”，**不能当删除/不存在证据** |
+| B站案例/失传媒体方案 | 读 `references/lostmedia-bilibili-fieldnotes.md` | 先分忘名/真失传/废稿/假失传/粉丝重建/未证实；再按载体重放；完整报告在`bili-detective/` |
+| B站视频取元数据/评论/转写 | 既有WBI/评论适配器；`yt-dlp`、`ffmpeg`、`faster-whisper`见`references/offline-asr-1.6.195.md`等 | 先取元数据/评论；字幕空则音频转写或抽帧联系表。tiny转写专名/年份会错，必须用标题/简介/评论/原片互证；广告段不入结论 |
+
+#### Agent 最小作战循环（侦探/失传媒体）
+1. **定题**：是找名字、找原件、找作者、找某次修改/版本，还是求证“不存在”？写成1–3个可证伪问题。
+2. **固定**：`inspect`原件→存hash/元数据；把原页/评论/缩略图/帧图入案；下载只写新目录。不要覆盖原件。
+3. **分诊/选路**：忘名→片库/音乐/厂商/特征；真失传→上游载体；都市传说→最早文本+机构/作者；粉丝重建/仿真→先查简介/致谢/素材来源。
+4. **查证**：按载体找上游（旧官网/个人站/报纸/图书馆/CD/APK/母带/海外馆藏）与一手持有人（作者/成员/老师/收藏者）；评论/口述只做定位，不直接定案。
+5. **产出**：`add` → `report`；写清已确认/高置信/线索/负面/未解/下一步找谁。只有原件或≥2条独立可靠来源才升级。
+
+#### 四条最容易翻车的防呆
+- **状态码不是事实**：HTTP200/exit0/`status=ok`只说明调用成功，读字段/正文/总数/缺口再下结论；`10501`、空`videos=[]`、404、WALL_SLIDER各代表不同边界。
+- **标题不是证据**：标题写“已找回/原版”先读简介/致谢/评论；“Nintendo World Special Show”这类SM64素材拼接是粉丝重建（`reconstruction/simulation`），不能记`original`。
+- **翻译/转写会改主键**：Owain≠Owen；年份、曲名、机构名要保留原拼写并回原片/评论；tiny只做初稿。
+- **发布后仍要更新**：评论区/私信/Wiki可能补上视频没解出的答案（Heart-Man后续确认Annie Hickman、初音翻唱评论区称优酷链接恢复）；案卷要写“截至日期”。工具索引见[`scripts/INDEX.md`](scripts/INDEX.md)（2026-12-21重新生成，含新增adapters/sohu与engine/research_provenance_trace.py）。
+
 ### 7. 停手/结案条件
 
 - **可以结案**：找到可复核的原始载体（带哈希/URL/日期）且达到 `confirmed`，或至少两条独立证据达到 `high`；把所有负面、已排除、未解列清并给下一步。

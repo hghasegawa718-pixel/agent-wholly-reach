@@ -23,6 +23,15 @@
 | `.git/` / `.github/` / `.pytest_cache/` / `__pycache__/` / `*.bak*` | 开发残留 | ❌ | ❌ | 版本控制元数据、备份与临时字节码 |
 | `缝合记录.md` / `release-manifest.json` | 文档 | ✅ | ✅ | 集成记录与发布清单（严格无 BOM UTF-8） |
 
+## 2026-12-20~21 侦探模式新增与文档整理（与 DRL 同步）
+
+- `scripts/engine/research_provenance_trace.py`：失传媒体/物证溯源工具箱（`inspect` / `compare` / `wayback` / `sources` / `add` / `report` / `version`）；由 `scripts/drl.py detective ...` 路由，双包同步。
+- `scripts/adapters/baidu/research_tieba_aiotieba.py`：贴吧只读适配器（aiotieba 4.8.4；`threads` / `search` / `thread`），配套 `tests/test_tieba_aiotieba.py`。
+- `scripts/adapters/sohu/research_sohu_author_feed.py`：搜狐公开作者页 feed 捕获（CloakBrowser），滑块返回 `WALL_SLIDER`；旧 rVideo/旧播单边界属人工取证，不在该适配器内。
+- `references/lostmedia-bilibili-fieldnotes.md`：领域档案，收纳平台接口边界与第二至第五辑 B站失传媒体案例（27条视频的蒸馏）；`README.md` 仅保留 Agent 工具编排与防呆索引，不再按日期追加研究日志。
+- `scripts/INDEX.md` 重新生成（2026-12-21，319个脚本入口）；新增 `references/INDEX.md` 指向领域档案。
+- 回归：`tests/test_provenance_trace_detective.py` + `tests/test_tieba_aiotieba.py` 共15项通过；`drl.py detective version`、两适配器 `--help` 可用。
+
 ## 精简档发布门禁
 
 精简包通过 `build_slim_release.py` 构建，并在原子替换目标 `.zip` 前强制执行 4 项发布门禁：
