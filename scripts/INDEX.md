@@ -1,6 +1,6 @@
 # scripts 索引（agent-wholly-reach）
 
-生成时间：2026-12-21 · 文件总数：**321**（.py/.mjs/.cjs；不含缓存/虚拟环境）
+生成时间：2026-12-26 · 文件总数：**330**（.py/.mjs/.cjs；不含缓存/虚拟环境）
 
 **AWR = 平台获取层（DRL 的子集）**；只放读取、搜索、抓取、解析、访问回退及其运行支撑。DRL 内置同一套获取层并追加研究能力；研究/写作/证据综合脚本不放AWR。
 
@@ -433,15 +433,20 @@
 - `scripts/engine/research_provenance_trace.py`
 - `scripts/engine/research_source_memory.py`
 
-## runtime（34）
+## runtime（42）
 
 - `scripts/runtime/_safe_extract.py`
+- `scripts/runtime/firecrawl_local_stack.py`
+- `scripts/runtime/research_autoscraper.py`
 - `scripts/runtime/research_boundary_refresh_1197.py`
 - `scripts/runtime/research_browser_render.py`
 - `scripts/runtime/research_browser_use.py`
 - `scripts/runtime/research_camoufox.py`
 - `scripts/runtime/research_cloakbrowser.py`
 - `scripts/runtime/research_crawl4ai.py`
+- `scripts/runtime/research_crawlee.py`
+- `scripts/runtime/research_crawlee_runner.mjs`
+- `scripts/runtime/research_curl_impersonate.py`
 - `scripts/runtime/research_egress.py`
 - `scripts/runtime/research_egress_boundary.py`
 - `scripts/runtime/research_egress_probe.py`
@@ -451,6 +456,7 @@
 - `scripts/runtime/research_jina_reader.py`
 - `scripts/runtime/research_lightpanda.py`
 - `scripts/runtime/research_logged_browser.py`
+- `scripts/runtime/research_markitdown.py`
 - `scripts/runtime/research_mdream.py`
 - `scripts/runtime/research_media_full_read.py`
 - `scripts/runtime/research_pdf_layout.py`
@@ -466,9 +472,12 @@
 - `scripts/runtime/research_scrapling.py`
 - `scripts/runtime/research_scrapling_gate.py`
 - `scripts/runtime/research_scraptool.py`
+- `scripts/runtime/research_scrapy.py`
 - `scripts/runtime/research_search_backends.py`
 - `scripts/runtime/research_social_search.py`
+- `scripts/runtime/research_upstream_cli.py`
 - `scripts/runtime/research_video_ytdlp.py`
+
 
 ## tools（4）
 
@@ -477,7 +486,7 @@
 - `scripts/tools/research_crawlfeed.py`
 - `scripts/tools/research_frontier.py`
 
-## （根）（9）
+## （根）（10）
 
 - `scripts/_paths.py`
 - `scripts/capture_fliggy_reviews_1774.mjs`
@@ -488,3 +497,4 @@
 - `scripts/research_qwen_web_guest.mjs`
 - `scripts/research_result_store.cjs`
 - `scripts/research_weibo_sdk_replies.mjs`
+- `scripts/setup_crawler_runtimes.py`

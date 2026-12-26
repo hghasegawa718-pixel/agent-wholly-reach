@@ -1,0 +1,239 @@
+{
+ "schema": "drl-awr-crawler-toolchain-v1",
+ "updated": "2026-12-26",
+ "scope": "9 web-crawling projects from user screenshots (scrcpy excluded: Android screen mirroring, not web crawling)",
+ "notes": "upstream/ holds full source snapshots; runtimes under vendor/runtime,node,tools are executable layers; adapters under scripts are wrapped once and synced to DRL/AWR. Internal SDKs/service entrypoints are not re-wrapped to avoid duplicates. Upstream-native CLIs for scrapy/markitdown/Scrapling/browser-use/crawl4ai/crawlee are exposed verbatim through scripts/runtime/research_upstream_cli.py (no duplicated crawl logic).",
+ "tools": [
+  {
+   "key": "firecrawl",
+   "repo": "firecrawl/firecrawl",
+   "commit": "f9f78beab42ab2d645514b072b978137822a5146",
+   "license": "AGPL-3.0",
+   "status": "integrated",
+   "runtime_mode": "local_docker_selfhost",
+   "runtime_paths": [
+    "vendor/deploy/firecrawl",
+    "vendor/upstream/firecrawl"
+   ],
+   "version": "ghcr.io/firecrawl/firecrawl:latest (prebuilt) + playwright/nuq-postgres; API on 127.0.0.1:3002",
+   "adapter": "scripts/adapters/misc/research_firecrawl.py",
+   "stack_manager": "scripts/runtime/firecrawl_local_stack.py",
+   "awr_alias": "firecrawl",
+   "upstream_entrypoints": [
+    {
+     "name": "apps/api (Node service)",
+     "handling": "service_runtime via firecrawl_local_stack.py"
+    },
+    {
+     "name": "apps/playwright-service-ts",
+     "handling": "service_runtime (container)"
+    },
+    {
+     "name": "apps/nuq-postgres",
+     "handling": "database container"
+    },
+    {
+     "name": "apps/local Rust single binary",
+     "handling": "alternative runtime not installed; Docker full stack chosen"
+    },
+    {
+     "name": "apps/*-sdk",
+     "handling": "not duplicated; plugin uses REST /v2/scrape directly"
+    },
+    {
+     "name": "npx firecrawl-cli",
+     "handling": "cloud/local CLI not vendored; adapter covers local API"
+    }
+   ]
+  },
+  {
+   "key": "crawl4ai",
+   "repo": "unclecode/crawl4ai",
+   "commit": "ae5bf8403c68688cd2893b5890d32d4dda7cfb19",
+   "license": "Apache-2.0",
+   "status": "existing_reused",
+   "runtime_paths": [
+    "vendor/runtime/crawl4ai/Lib/site-packages",
+    "vendor/runtime/extract/Lib/site-packages"
+   ],
+   "installed_version": "0.9.6",
+   "upstream_head_version": "0.9.7",
+   "adapter": "scripts/runtime/research_crawl4ai.py",
+   "awr_alias": "crawl4ai",
+   "upstream_entrypoints": [
+    {
+     "name": "crawl4ai.cli:main (crwl)",
+     "handling": "core AsyncWebCrawler covered by adapter; CLI wrapper not duplicated"
+    },
+    {
+     "name": "crawl4ai-setup / crawl4ai-doctor / crawl4ai-migrate / crawl4ai-download-models",
+     "handling": "install/maintenance entrypoints; runtime pre-vendored"
+    }
+   ],
+   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py crawl4ai --help"
+  },
+  {
+   "key": "browser-use",
+   "repo": "browser-use/browser-use",
+   "commit": "9eee74e3a830a59669f2e5a0cb1212a02389196d",
+   "license": "MIT",
+   "status": "existing_reused",
+   "runtime_paths": [
+    "vendor/runtime/crawl4ai/Lib/site-packages"
+   ],
+   "installed_version": "1.0.12",
+   "adapter": "scripts/runtime/research_browser_use.py",
+   "awr_alias": "browser_use",
+   "requirements": "LLM API key for task execution",
+   "upstream_entrypoints": [
+    {
+     "name": "browser_use.cli:main / browser-use-tui",
+     "handling": "library Agent/Browser path covered by adapter; interactive CLI/TUI not duplicated"
+    }
+   ],
+   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py browser-use --help"
+  },
+  {
+   "key": "crawlee",
+   "repo": "apify/crawlee",
+   "commit": "81539a7ade3174a7101273198fc6b5ebf79b92e4",
+   "license": "Apache-2.0",
+   "status": "integrated_new",
+   "runtime_paths": [
+    "vendor/node/crawlee/node_modules/crawlee"
+   ],
+   "installed_version": "4.0.2",
+   "adapter": "scripts/runtime/research_crawlee.py",
+   "runner": "scripts/runtime/research_crawlee_runner.mjs",
+   "awr_alias": "crawlee",
+   "upstream_entrypoints": [
+    {
+     "name": "CheerioCrawler",
+     "handling": "covered by adapter"
+    },
+    {
+     "name": "PlaywrightCrawler / PuppeteerCrawler / AdaptivePlaywrightCrawler",
+     "handling": "library classes installed but optional browser deps not bundled; rendered pages use crawl4ai/Scrapling tiers to avoid duplicate browsers"
+    },
+    {
+     "name": "packages/crawlee/src/cli.ts (project scaffolding CLI)",
+     "handling": "not a crawl mode; not wrapped"
+    }
+   ],
+   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py crawlee --help"
+  },
+  {
+   "key": "scrapy",
+   "repo": "scrapy/scrapy",
+   "commit": "5a327c210739f002b1ab422f1d1a4b332df826a3",
+   "license": "BSD-3-Clause",
+   "status": "integrated_new",
+   "runtime_paths": [
+    "vendor/runtime/scrapy/Lib/site-packages"
+   ],
+   "installed_version": "2.20.0",
+   "adapter": "scripts/runtime/research_scrapy.py",
+   "awr_alias": "scrapy",
+   "upstream_entrypoints": [
+    {
+     "name": "scrapy.cmdline:execute",
+     "handling": "generic Spider crawl covered by adapter via CrawlerProcess in isolated subprocess; project CLI not duplicated"
+    }
+   ],
+   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py scrapy --help"
+  },
+  {
+   "key": "markitdown",
+   "repo": "microsoft/markitdown",
+   "commit": "3ad018d01cdd2227f8e0942c18b199df547503b5",
+   "license": "MIT",
+   "status": "integrated_new",
+   "runtime_paths": [
+    "vendor/runtime/markitdown/Lib/site-packages"
+   ],
+   "installed_version": "0.1.10",
+   "adapter": "scripts/runtime/research_markitdown.py",
+   "engine_wiring": "scripts/engine/research_deep_doc.py markitdown_view prefers vendored runtime",
+   "awr_alias": "markitdown",
+   "extras_installed": [
+    "docx",
+    "pptx",
+    "xlsx",
+    "pdf",
+    "outlook"
+   ],
+   "upstream_entrypoints": [
+    {
+     "name": "markitdown.__main__:main",
+     "handling": "convert_local/convert_url core covered by adapter; standalone console entrypoint not duplicated"
+    }
+   ],
+   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py markitdown --help"
+  },
+  {
+   "key": "Scrapling",
+   "repo": "D4Vinci/Scrapling",
+   "commit": "5ada7ab81b4e82423b78b95f71a716182730f8b8",
+   "license": "BSD-3-Clause",
+   "status": "existing_reused",
+   "runtime_paths": [
+    "vendor/runtime/scrapling"
+   ],
+   "installed_version": "0.5.1",
+   "upstream_head_version": "0.5.4",
+   "adapter": "scripts/runtime/research_scrapling.py",
+   "awr_alias": "scrapling",
+   "requirements": "optional stealth/Cloudflare via configured SCRAPLING_PYTHON venv",
+   "upstream_entrypoints": [
+    {
+     "name": "scrapling.cli:main",
+     "handling": "core Fetcher/StealthyFetcher path covered by adapter; CLI not duplicated"
+    },
+    {
+     "name": "scrapling-mcp",
+     "handling": "MCP server entrypoint not wrapped; out of adapter scope"
+    }
+   ],
+   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py scrapling --help"
+  },
+  {
+   "key": "autoscraper",
+   "repo": "alirezamika/autoscraper",
+   "commit": "68a818158c673bf320a8569da10a8b979c1d23fe",
+   "license": "MIT",
+   "status": "integrated_new",
+   "runtime_paths": [
+    "vendor/runtime/autoscraper/Lib/site-packages"
+   ],
+   "installed_version": "1.1.14",
+   "adapter": "scripts/runtime/research_autoscraper.py",
+   "awr_alias": "autoscraper",
+   "upstream_entrypoints": [
+    {
+     "name": "autoscraper.AutoScraper (library only)",
+     "handling": "covered by adapter (build/get_result/save/load)"
+    }
+   ]
+  },
+  {
+   "key": "curl-impersonate",
+   "repo": "lwthiker/curl-impersonate",
+   "commit": "822dbefe42e077fb9f3f16eaf0eca24944e5aadc",
+   "license": "MIT",
+   "status": "integrated_new",
+   "runtime_paths": [
+    "vendor/tools/curl-impersonate"
+   ],
+   "installed_version": "2.5.0 (Windows x86_64 binary from lexiforest/curl-impersonate; source clone is lwthiker)",
+   "adapter": "scripts/runtime/research_curl_impersonate.py",
+   "awr_alias": "curl_impersonate",
+   "upstream_entrypoints": [
+    {
+     "name": "curl-impersonate.exe + curl_chrome*/curl_firefox*/curl_safari*.bat wrappers",
+     "handling": "all wrappers kept in runtime; adapter --profile selects any via glob, default chrome136"
+    }
+   ]
+  }
+ ],
+ "upstream_cli_bridge": "scripts/runtime/research_upstream_cli.py"
+}

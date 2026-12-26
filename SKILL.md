@@ -54,6 +54,13 @@ python awr.py domain "example.com"
 文章类 `items[].text` 默认是预览，全文路径在 `items[].text_full_file`。
 重复请求会命中用户目录缓存（`%LOCALAPPDATA%\agent-wholly-reach\cache` / `~/.cache/agent-wholly-reach`，信封带 `cache_hit: true`），`--no-cache` 可绕过。
 
+## 通用爬虫工具矩阵（2026-12-26；9 个网页爬取 GitHub 项目已拉取）
+
+- 新增/现有适配器：`research_scrapy.py`（2.20.0）、`research_crawlee.py`（4.0.2 CheerioCrawler，Node≥22.15）、`research_markitdown.py`（0.1.10）、`research_autoscraper.py`（1.1.14）、`research_curl_impersonate.py`（2.5.0，HTTP/TLS 指纹）；既有 `research_crawl4ai.py`（0.9.6）、`research_browser_use.py`（1.0.12，LLM key）、`research_scrapling.py`（0.5.1）、`scripts/adapters/misc/research_firecrawl.py`（自托管 REST 客户端）。
+- 调用：`python awr.py run scrapy <url> --json`、`run crawlee <url> --json`、`run markitdown --file <doc> --json`、`run autoscraper --url <url> --wanted "<text>" --json`、`run curl_impersonate <url> --json`、`run firecrawl --health`。各适配器 `--health`/`--json`，静态 HTML 框架不执行 JS；需要浏览器渲染请走 crawl4ai/Scrapling/CloakBrowser。
+- 完整 commit/许可证/分层/命令见 [references/crawler-toolchain.md](references/crawler-toolchain.md)，vendor 结构见 `vendor/README.md`，自检 `python scripts/setup_crawler_runtimes.py --check`。
+
+
 ## 主命令
 
 | 命令 | 作用 |

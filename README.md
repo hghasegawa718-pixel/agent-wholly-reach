@@ -16,6 +16,7 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 
 > **架构定位（2026-12-21）**：AWR 只负责**平台获取层**（读取/搜索/抓取，`awr.py` + `agent_wholly_reach/` + 平台适配器），是 `deep-research-loop`（DRL）的轻量独立前层。DRL 已内置 AWR 全套获取工具，并额外提供 ACH、审计、计算、证据图谱、侦探与写作等研究能力。只取数可用 AWR；取数后要研究/核验/出稿用 DRL。
 
+> **🧰 通用爬虫栈（2026-12-26）**：9 个网页爬取 GitHub 项目已拉取整合——新增 Scrapy 2.20.0 / Crawlee 4.0.2（CheerioCrawler）/ MarkItDown 0.1.10 / AutoScraper 1.1.14 / curl-impersonate 2.5.0 适配器；crawl4ai 0.9.6、browser-use 1.0.12、Scrapling 0.5.1、Firecrawl REST 客户端+本地 Docker 自托管栈复用。用法：`python awr.py run scrapy <url> --json`、`python awr.py run crawlee <url> --json`、`python awr.py run markitdown --file <doc> --json`、`python awr.py run autoscraper --url <url> --wanted <sample> --json`、`python awr.py run curl_impersonate <url> --json`、`python awr.py run firecrawl --health`。完整矩阵/commit/license/边界见 [references/crawler-toolchain.md](references/crawler-toolchain.md)，自检 `python scripts/setup_crawler_runtimes.py --check`。
 ## B站视频取证：逐帧细看画面 + 独立转写音频（DRL/AWR 同一硬规则）
 
 > 只要任务涉及B站视频（BV/av/短链/下载文件/录屏/转载/合集），**必须同时做两路取证**：①下载可读视频后**逐帧/高频抽帧截图并逐张看图**；②从同一文件提取音轨做带时间码的转写。只拿到标题、简介、字幕、评论、ASR文本或几张代表帧，都不算读完视频。音乐/无旁白/纯字幕视频也要抽帧细看，并对音轨做静音/环境声/音乐检查。

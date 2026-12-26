@@ -456,6 +456,20 @@ _RUN_ALIASES: dict[str, str] = {
     "text_diff": "policy_text_diff",
     "wiki_multilang": "wiki_multilang_refs",
     "detective": "research_provenance_trace.py",
+    # Generic crawler/extraction tiers (scripts/runtime/research_*.py)
+    "firecrawl": "research_firecrawl.py",
+    "crawl4ai": "research_crawl4ai.py",
+    "browser_use": "research_browser_use.py",
+    "scrapling": "research_scrapling.py",
+    "cloakbrowser": "research_cloakbrowser.py",
+    "scraptool": "research_scraptool.py",
+    "crawlee": "research_crawlee.py",
+    "scrapy": "research_scrapy.py",
+    "markitdown": "research_markitdown.py",
+    "autoscraper": "research_autoscraper.py",
+    "curl_impersonate": "research_curl_impersonate.py",
+    "firecrawl_stack": "firecrawl_local_stack.py",
+    "upstream_cli": "research_upstream_cli.py",
 }
 
 

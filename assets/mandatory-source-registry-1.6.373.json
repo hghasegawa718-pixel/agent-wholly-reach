@@ -87,7 +87,7 @@
       "capability": "article_answer_and_bounded_comments",
       "adapters": [
         "research_zhihu_tardis.py",
-        "research_zhihu_comments.py"
+        "research_zhihu_answer_comments.py"
       ],
       "boundary": "问题/文章评论 403 或空；圈子、盐选需登录",
       "mandatory": true,

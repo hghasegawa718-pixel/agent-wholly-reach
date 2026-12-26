@@ -12,7 +12,9 @@ the default 3 tiers (trafilatura -> Jina -> Crawl4AI) stay the fallback chain.
 
 Stack: API + nuq-postgres + rabbitmq + valkey, started with HOST=0.0.0.0 and
 PROXY_SERVER pointing at the host proxy (host.docker.internal:7890 via --add-host).
-Endpoints are /v2/*, NOT /v1/*. Licence AGPL-3.0: call via HTTP, never vendor the source.
+Endpoints are /v2/*, NOT /v1/*. Licence AGPL-3.0: this adapter calls the self-hosted HTTP service;
+the upstream source checkout lives separately in vendor/upstream/firecrawl for provenance/deployment
+reference and is never imported into this process.
 """
 from __future__ import annotations
 
@@ -40,6 +42,7 @@ from typing import Any
 
 SCHEMA = "research-firecrawl-v1"
 DEFAULT_URL = os.environ.get("FIRECRAWL_URL", "http://127.0.0.1:3002")
+DEFAULT_BASE = DEFAULT_URL
 
 
 def utc_now() -> str:
@@ -74,15 +77,38 @@ def scrape(base: str, url: str, wait_ms: int, timeout: int) -> tuple[int | None,
     return 200, (doc.get("data") or {}), ""
 
 
+def health(base: str = DEFAULT_BASE) -> dict[str, Any]:
+    """Check whether the self-hosted Firecrawl HTTP endpoint is reachable (no scraping call)."""
+    result: dict[str, Any] = {"ok": False, "base": base, "runtime": "firecrawl-selfhosted-http",
+                               "requires_service": True, "crawler_mode": "REST /v2/scrape"}
+    try:
+        req = urllib.request.Request(base.rstrip("/") + "/", method="GET")
+        with urllib.request.urlopen(req, timeout=3) as r:
+            result.update({"ok": True, "http_status": getattr(r, "status", 200)})
+    except urllib.error.HTTPError as exc:
+        # Any HTTP response proves something is listening on the endpoint; 5xx is treated as unhealthy.
+        status = getattr(exc, "code", None)
+        result.update({"ok": bool(status and status < 500), "http_status": status, "error": str(exc)[:120]})
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    if not result["ok"]:
+        result["hint"] = "Self-hosted stack not running. Start Docker Desktop, then from DRL root run: python scripts/runtime/firecrawl_local_stack.py --start (or set FIRECRAWL_URL/--base)."
+    return result
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--url", required=True, help="page URL to scrape")
-    ap.add_argument("--output-dir", required=True)
+    ap.add_argument("--health", action="store_true", help="check self-hosted Firecrawl endpoint reachability")
+    ap.add_argument("--url", default=None, help="page URL to scrape")
+    ap.add_argument("--output-dir", default=None)
     ap.add_argument("--base", default=DEFAULT_URL)
     ap.add_argument("--wait", type=int, default=0, help="waitFor in ms (for JS pages)")
     ap.add_argument("--timeout", type=int, default=180)
     args = ap.parse_args(argv)
-
+    if args.health:
+        print(json.dumps(health(args.base), ensure_ascii=False, indent=2))
+        return 0 if health(args.base)["ok"] else 1
+    if not args.url or not args.output_dir:
+        ap.error("--url and --output-dir are required (or use --health)")
     out = Path(args.output_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
 

@@ -733,6 +733,13 @@ def markitdown_view(raw_path: Path, output_dir: Path) -> dict[str, Any]:
     Complements structured receipts; never replaces them.  Never raises."""
     out: dict[str, Any] = {"chars": 0, "markdown": ""}
     try:
+        # Prefer the skill's isolated MarkItDown runtime (DRL own, then sibling fallback) when present.
+        for _base in (_SKILL_ROOT, _SKILL_ROOT.parent / "deep-research-loop",
+                      Path.home() / ".codex" / "skills" / "deep-research-loop"):
+            _sp = _base / "vendor" / "runtime" / "markitdown" / "Lib" / "site-packages"
+            if (_sp / "markitdown").is_dir() and str(_sp) not in sys.path:
+                sys.path.append(str(_sp))
+                break
         from markitdown import MarkItDown  # type: ignore
         result = MarkItDown(enable_plugins=False).convert_local(str(raw_path))
         text = str(result.text_content or "")
