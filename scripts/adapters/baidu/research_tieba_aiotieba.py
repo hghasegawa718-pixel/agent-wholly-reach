@@ -29,6 +29,8 @@ import time
 
 SCHEMA = "research-tieba-aiotieba-v1"
 AIOTIEBA_VERSION = "4.8.4"
+# 4.9.0 keeps the get_threads/search_in_forum/get_posts read-only API used here; accept both.
+AIOTIEBA_COMPATIBLE_VERSIONS = ("4.8.4", "4.9.0")
 
 
 def utc_now():
@@ -155,12 +157,12 @@ def response_error(value):
 async def acquire(args):
     import aiotieba
 
-    if aiotieba.__version__ != AIOTIEBA_VERSION:
+    if aiotieba.__version__ not in AIOTIEBA_COMPATIBLE_VERSIONS:
         return {
             "items": [],
             "error": {
                 "code": "VERSION_MISMATCH",
-                "message": f"expected {AIOTIEBA_VERSION}, got {aiotieba.__version__}",
+                "message": f"expected one of {AIOTIEBA_COMPATIBLE_VERSIONS}, got {aiotieba.__version__}",
             },
         }
     async with aiotieba.Client() as client:

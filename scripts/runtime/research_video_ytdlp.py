@@ -832,6 +832,7 @@ def main(argv=None):
                   for row in media_rows}
         terminal = command_rows[-1] if command_rows else {}
         category = failure_category(terminal)
+        info_files = load_info_files(output)
         # A metadata read can still succeed even when yt-dlp exits non-zero for
         # one carousel child with no video format, as long as info JSON landed.
         if args.mode in {"metadata", "comments"} and info_files:
