@@ -24,6 +24,40 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 > - **文档导航**：[ROLES.md](docs/adapter-audit/ROLES.md) · [RUNTIME_CRAWLER_GUIDE.md](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md) · [PLATFORM_LIVE_MATRIX.md](docs/adapter-audit/PLATFORM_LIVE_MATRIX.md) · [CAPABILITY_MATRIX.md](docs/adapter-audit/CAPABILITY_MATRIX.md) · [ANTI_MISTAKES.md](docs/adapter-audit/ANTI_MISTAKES.md) · [CATALOG.md](docs/adapter-audit/CATALOG.md) · [VERIFICATION_GAPS.md](docs/adapter-audit/VERIFICATION_GAPS.md) · 逐脚本 `docs/adapter-audit/groups/`。
 > - **清理/实测摘要**：已删付费/API-key/凭据 18；8 个此前误删的平台适配器已恢复。已修复/重测：Facebook permalink 110 评论、TikTok meta（tt raw/TikWM 兜底）、Amap search/review（poiInfoPlan/cohz-amap 兜底，20 条评论）、QQ comments/replies（headed browser，旧帖 13 根/52 回复 complete=true）；Douban group_topic 代码已加 rexxar 回退；机房出口 403 风控，切换手机热点 223.104.87.46 后实测 status=ok、标题《冬季俄罗斯 跨年十日大成功！》、67 条回复（via=mobile_rexxar_api）；平台真实回归见平台矩阵；`mdream` 复测成功；Camoufox health ok 但 live 曾挂起；写门禁/隐私门禁实测见 `VERIFICATION_GAPS.md`。
 
+## 豆瓣 IP 风控与小组读取（重要，2026-12-27）
+
+> 豆瓣小组话题/评论接口对出口 IP 极敏感。**不要把 403 `need_permission` 当成脚本失效、空结果或普通验证码，也不要连续重试。** 先验证当前出口；风控可能表现为“需要登录”，也可能只是该出口 IP 被限流。
+
+### 实测对照（同一脚本/同一 topic）
+
+| 出口 | `www.douban.com/group/topic/...` | `m.douban.com/rexxar/api/v2/group/topic/...` | 结果 |
+|---|---|---|---|
+| 机房/VPN `154.64.226.183` | `403` → `sec.douban.com`（“有异常请求从你的 IP 发出，请登录使用豆瓣”） | `403 need_permission`（“访问方式有点像机器人程序，请登录”） | 失败；但同出口签名 Frodo `/api/v2/book/1084336` 仍 200，说明是小组接口/出口风控 |
+| 手机热点 `223.104.87.46` | 可访问 | `200`，返回 `title/content` | `research_douban_group_topic.py`：**`status=ok, topics_returned=1, replies_returned=67, via=mobile_rexxar_api`**（`rexxar_topic` 74687B / `rexxar_comments` 84428B） |
+
+- 外部资料：`gooliu/douban-mini` README 记录 `need_permission` 应归为“需要登录”，RSSHub #23277 要求 `DOUBAN_COOKIE`；但 RSSHub #24327（2026-12-23）也证实同一移动 API 在干净 IP 上可直接读取 60 个 topic，随后该测试 IP 被豆瓣封控。**因此先换出口验证；干净住宅/热点 IP 仍 403 时再考虑登录态。**
+- 当前脚本行为：`research_douban_group_topic.py` 先读 HTML，失败后自动回退移动 **rexxar v2 API**（`/rexxar/api/v2/group/topic/{id}` + `/comments`）；`research_douban_comment_replies.py`、`research_douban_rexxar_tree.py` 同属 rexxar 路线。**当前豆瓣适配器均为匿名读取，不读取 Cookie/Token**；需要登录态时须另配授权会话，不能靠改 UA/CloakBrowser 解决。
+- 使用建议：
+  1. 先验证当前出口（见下方命令），返回 `HTTP:200` 且 JSON 有 `title`/`content` 才运行；
+  2. 遇 403：**停止连续重试**，切手机热点/住宅宽带/干净代理（`--proxy http://HOST:PORT`，脚本只接受无认证的 `http://host:port`；或先建本地 SSH 转发端口）；
+  3. 不要用机房/VPS、免费代理或高频批量；RSSHub 实测连续读取 60 篇后 IP 被封；同一 topic 取到后缓存结果，批次间留间隔；
+  4. 风控可能持续数十分钟到数小时；换出口后先小流量验证。记录 403/404/验证页回执，**不能把 403 写成“0 条评论”**。
+- 快速验证当前出口：
+
+```powershell
+curl.exe -sS -m 20 -A "Mozilla/5.0" `
+  -H "Referer: https://m.douban.com/" `
+  -w "`nHTTP:%{http_code}`n" `
+  "https://m.douban.com/rexxar/api/v2/group/topic/506062472"
+```
+
+- 干净出口验证通过后：
+```powershell
+python scripts/adapters/douban/research_douban_group_topic.py `
+  --topic-url "https://www.douban.com/group/topic/506062472/" `
+  --output-dir out/douban
+```
+
 ## 视频平台取证：候选视频必须尽可能下载 + 逐帧画面 + 独立音轨转写（DRL/AWR 同一硬规则）
 
 > 适用于 **B站、YouTube、抖音、快手、TikTok、Instagram Reel/视频帖、X 视频、微信视频号、微博视频、Tumblr 等一切视频平台**，以及本地视频/录屏/转载/合集。**候选视频不能只停留在标题、封面、简介、评论、字幕或平台摘要：必须尽可能把可访问的原视频/音频实际下载到隔离目录（记录 URL、大小、SHA-256、分辨率/时长/编码），再做画面 + 音轨 + 元数据 + 字幕/评论交叉核验。** 只拿到标题、简介、字幕、评论、ASR 文本或几张代表帧，都不算读完视频；音乐/无旁白/纯字幕视频也要抽帧细看并检查音轨静音/环境声/音乐。
