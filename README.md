@@ -21,7 +21,7 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 > 这是主入口。逐脚本细节在 `docs/adapter-audit/`，README 只保留执行顺序、分支处置和最容易误判的重点。规模：DRL **347** / AWR **333** 脚本，runtime **42**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
 
 ### 第一步：进入方式
-- **DRL**：先加载 skill；再按下方“开工闸门”问用户选模式，未选定前不检索/抓取/写结论。DRL 内置完整 AWR 获取层，并额外提供研究、审计、计算与写作。
+- **DRL（研究/成稿）**：先加载 DRL skill 并按 DRL 的“开工闸门”问清研究模式；DRL 内置 AWR 获取层，并叠加研究、审计、计算与写作。
 - **AWR**：只做平台获取层；只需取数用 AWR，取数后要研究/核验/成稿转 DRL。
 - **先判断任务**：平台专用取数 / 通用静态网页 / JS 渲染页 / 登录或写操作 / 文档视频 / 搜索索引。
 
@@ -30,7 +30,7 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 2. **平台已知先用专用**：`scripts/adapters/<平台>/` 或 AWR 路由；不要用通用爬虫/搜索摘要冒充平台原生结果。
 3. **通用网页按成本升级**：平台适配器 → 公开 HTTP/正文解析（`fetch_shim`/`fetch_fallback`/`extract`/`mdream`）→ TLS 指纹（`scraptool`/`curl_impersonate`/`scrapling --mode fast`）→ 无头 JS（`browser_render`/`crawl4ai`）→ 隐身浏览器（`cloakbrowser`/`scrapling js|stealth`）→ 结构化批量（`scrapy`/`crawlee`）。
 4. **搜索兜底**：原生搜索优先；360 公共索引为空时，`research_xhs_search.py`/`research_douyin_search.py`/`research_zhihu_search.py`/`research_so360_ecommerce.py` 自动走共享 Yahoo helper，保留 `via/source=yahoo_public_index`，不冒充原生搜索。
-5. **视频取证**：候选视频必须尽可能下载到隔离目录，再做逐帧画面 + 独立音轨转写 + 字幕/评论交叉核验；只读标题/封面/评论不算看完（详见下节）。
+5. **视频取证**：候选视频必须尽可能下载到隔离目录，再做逐帧画面 + 独立音轨转写 + 字幕/评论交叉核验；只读标题/封面/评论不算看完（详见下文“视频平台取证”）。
 
 ### 第三步：按现象分支处置
 | 现象 | 先做什么 | 不要做什么 |
