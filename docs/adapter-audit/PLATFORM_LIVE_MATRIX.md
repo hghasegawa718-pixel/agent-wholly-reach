@@ -22,7 +22,7 @@
 | 知乎 | `research_zhihu_search.py --query 静音键盘` 经 Yahoo fallback 返回 3 条 | 保留；搜索已接入共享 Yahoo 兜底 |
 | 百度贴吧 | `research_tieba_aiotieba.py --action threads --forum 失传媒体` exit0 | 保留 |
 | 携程 | `research_ctrip_ask_browser.py --url you.ctrip.com/asks/detail?askId=16826114` 返回 2 个回答 | 保留 |
-| 豆瓣 | `research_douban_group_topic.py` 已加移动 rexxar v2 API 回退，但当前 egress IP `154.64.226.183` 被豆瓣 403 `need_permission`（异常请求/请登录）拦住；HTML 与 rexxar 均 403 | 代码已修复，待 IP 解封/代理重试；不是适配器逻辑失败 |
+| 豆瓣 | `research_douban_group_topic.py` 已加移动 rexxar v2 API 回退；2026-10 起豆瓣把小组话题详情/评论匿名接口收紧为需登录（gooliu/douban-mini README、RSSHub PR #23277、Apify 均记录 need_permission/需 Cookie），本机 `154.64.226.183` 同时被 403 拦截；Frodo `/api/v2/book/1084336` 200，但 `/group/topic/...`、`/comments` 全部 403 | 代码已修复，匿名当前不可用；需 `DOUBAN_COOKIE`/Bearer 或未风控代理才能实测 200 |
 | 快手 | `research_kuaishou_tesla_tree.py --photo-id 3x5pf8ia4zc76tc` 返回 21 根评 | 保留 |
 | V2EX | `research_v2ex.py --limit 5` 返回 5 条 | 保留 |
 | 雪球 | `research_xueqiu.py --mode quote --symbol SH600519` 返回 1 条 | 保留 |
@@ -42,7 +42,7 @@
 - **Amap search**：浏览器入口被滑块拦截时，直连 `/service/poiInfoPlan`（city 名称映射 adcode），实测成都火锅返回 10 个 POI。
 - **Amap review gate**：浏览器仍记录滑块边界；新增 vendored MIT `cohz/Amap` app-protocol 客户端回退，实测 POI `B001C0899I`：rating=4.8、review_count=499、20 条评论正文。
 - **QQ comments/replies**：原因不是 RPC 失效，而是 headless 模式停在 TEO JS 挑战页；改为有头浏览器后正常捕获。新帖 comments 2 根/3 回复；旧帖 replies 13 根/52 回复、`complete=true`。
-- **Douban group_topic**：新增移动 rexxar v2 API 回退（`/rexxar/api/v2/group/topic/{id}` + comments）；当前 egress IP 被豆瓣风控（403 `need_permission`，异常请求/请登录），HTML/rexxar 都被拦截；代码已就绪，需换 IP/代理或等待解封后复测。
+- **Douban group_topic**：新增移动 rexxar v2 API 回退（`/rexxar/api/v2/group/topic/{id}` + comments）；检索确认 2026-10 起豆瓣已将小组话题详情/评论匿名接口收紧为需登录（`gooliu/douban-mini` README 明确 `need_permission` 应归为需要登录；RSSHub PR #23277 需 `DOUBAN_COOKIE`；Apify 同样说明需登录），本机出口 `154.64.226.183` 同时被 403 风控。HTML/rexxar/Frodo 小组接口均 403，Frodo 书籍接口 200。代码已就绪，需 `DOUBAN_COOKIE`/Bearer 或未风控代理复测。
 
 ## 误删复核与恢复（2026-12-27 19:xx）
 
