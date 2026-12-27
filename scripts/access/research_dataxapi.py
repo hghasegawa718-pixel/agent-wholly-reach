@@ -41,6 +41,7 @@ GAP_ENDPOINTS: dict[str, tuple[str, ...]] = {
     "weibo_comments": ("weibo.posts.comments.list", "weibo.comments.replies.list"),
     "tiktok_comments": ("tiktok.videos.comments.list", "tiktok.comments.replies.list"),
     "instagram_comments": ("instagram.posts.comments.list", "instagram.comments.replies.list"),
+    "instagram_about": ("instagram.users.history.get",),
     "facebook_comments": ("facebook.posts.comments.list",),
     "reddit_comments": ("reddit.posts.comments.list",),
     "youtube_replies": ("youtube.videos.comments.list", "youtube.comments.replies.list"),

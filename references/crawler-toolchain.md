@@ -1,4 +1,4 @@
-# 通用爬虫工具矩阵（DRL / AWR 通用；2026-12-26 整理）
+# 通用爬虫工具矩阵（DRL / AWR 通用；2026-12-26 整理，2026-12-27 当前审计补充）
 
 > 机器可读版本（工具→上游 commit→runtime→adapter→上游入口覆盖状态）见 [`crawler-toolchain.json`](./crawler-toolchain.json)。
 >
@@ -104,3 +104,35 @@ python awr.py run upstream_cli crawl4ai --help
 > 反复原则：同一个抓取任务优先选择最轻、可复核的一层；不要因为"都装了"就对所有页面跑浏览器/反爬；也不要把 `--health` 或静态 HTTP 成功冒充 JS 页面或登录后内容。第三方工具的许可证（AGPL-3.0 firecrawl、MIT/Apache/BSD 其余）保留在各自 `vendor/upstream/<repo>/LICENSE`。
 
 > Firecrawl 本地自托管说明（本机实测）：Docker Desktop + `vendor/deploy/firecrawl` 由 `scripts/runtime/firecrawl_local_stack.py` 生成；在当前 fake-IP/TUN DNS 环境，脚本默认让容器经 `http://host.docker.internal:7890` 主机代理访问公网并设置 `ALLOW_LOCAL_WEBHOOKS=true`；API 仅绑定 `127.0.0.1:3002`。若你的网络不需要上游代理，`--proxy ""` 可关闭。
+
+---
+
+## 5. 2026-12-27 全量审计后的当前状态、整合顺序与防呆
+
+> 逐脚本最新字段见 [`docs/adapter-audit/groups/H_runtime.md`](../docs/adapter-audit/groups/H_runtime.md) 与 [`docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md`](../docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md)。本节记录当前本机实际状态，不把旧版注释/历史回执当当前成功。
+
+### 5.1 健康与实测快照
+
+- `python -X utf8 scripts/setup_crawler_runtimes.py --check` → **9/9 OK**（firecrawl、crawl4ai、browser-use、crawlee、scrapy、markitdown、Scrapling、autoscraper、curl-impersonate 的 upstream/adapter/runtime/commit 均匹配）。
+- **当前可用路径**：`research_cloakbrowser.py` LIVE example.com（text_chars=917，约 16s）；`research_crawl4ai.py --health` ok；`research_scrapling.py --mode fast` LIVE example.com ok（自动用 vendor runtime，text_chars=172）；`research_browser_render.py --check` ok + example.com live ok；`research_crawlee.py` health + example.com live ok；`research_scrapy.py --health` ok；`research_curl_impersonate.py` health + live ok；`research_scraptool.py --health` ok；`research_autoscraper.py` health + example.com 1 row；`research_markitdown.py` health + 离线 txt ok；`research_lightpanda.py` health + live content ok；`research_fetch_shim.py` example.com live ok；Firecrawl 本地栈 `/status` HTTP 200（127.0.0.1:3002）。
+- **需条件/暂不可用**：`research_browser_use.py` health ok 但 `llm_ready=false`（需 OPENAI/ANTHROPIC/GOOGLE key，未付费）；`research_camoufox.py` package 在但 browser=null（`--install` 约 2.4GB，未执行）；`research_mdream.py` 离线 `--html` 30s timeout（先别放主链路）；`research_scrapling.py` 的 `js/stealth/solve-cloudflare` 本次仅 fast 为 LIVE，其余未冒充。
+- **本轮修复**：`research_fetch_fallback.py` 补 `import os`，`--no-proxy-retry` 不再 NameError（example.com 200/171 chars；pytest 19 passed）；`research_browser_render.py` 补 `--json` 兼容参数（`--check --json` 与 `URL --json` 复测 ok）。已同步 DRL/AWR。
+
+### 5.2 最短组合（按实际能力整合）
+
+1. 静态页：`research_fetch_shim.py URL --want text --json`（direct 成功）→ `research_extract.py` 清洗；不要为静态页直接上隐身浏览器。
+2. TLS/HTTP2 指纹（无 JS）：`research_scraptool.py` → `research_curl_impersonate.py --profile ...` → `research_scrapling.py --mode fast`。
+3. JS 渲染：`research_browser_render.py --check` → `URL --wait-ms 1500 --json` → `research_crawl4ai.py URL --json`（Markdown）→ `research_scrapling.py --mode js/stealth` → `research_cloakbrowser.py --url ... --output-dir ...`；一层失败再升一层，保留 via/attempts。
+4. 静态结构化/同域限额：`research_scrapy.py URL --max-pages N --json` 或 `research_crawlee.py URL --max-pages N --json`；需 JS 再换浏览器档。
+5. 文档：`research_markitdown.py --file ... --output-dir ... --json`；CID 文本 PDF 用 `research_pdf_text.py`/`research_pdf_layout.py`；扫描件/密集表格另做视觉/OCR，不硬说成功。
+6. 诊断出口：`research_egress.py --detect` / `--url URL` → `research_egress_probe.py --target name=URL` → `research_egress_boundary.py`；传输层失败才换出口，HTTP 403/429 不是“本机不可达”。
+7. 视频：`research_media_full_read.py`/`research_video_ytdlp.py` 产帧/音轨/OCR 只是材料，complete=false，必须视觉/听觉复核。
+
+### 5.3 本轮发现的调用坑（README/guide 已同步）
+
+- `--health`/`--check`/`--list` 不是通用参数：`research_scrapling.py` 无 `--health`；`research_upstream_cli.py` 只有 `--list`；`research_fetch_fallback.py` 无 `--health`；先 `--help`。
+- `research_cloakbrowser.py` **没有 `--json`**，结果写 `--output-dir` 内 JSON；`research_browser_render.py` 已补兼容 `--json`。
+- `research_camoufox.py --health` exit 1 是浏览器本体未安装（browser=null），不是平台封禁；`research_browser_use.py --health ok` 但 `llm_ready=false` 时不能跑任务。
+- `research_markitdown.py` 不是 JS 浏览器；`research_mdream.py` 离线 timeout 前应优先 `research_extract.py`/`research_markitdown.py`。
+- `research_public_index.py` 无 argparse CLI（模块 `search_index(...)`/内部 worker）；不要当普通命令；`research_public_reader.py` 本轮仅 COMPILE，当次使用需再跑存回执。
+

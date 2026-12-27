@@ -2866,46 +2866,128 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             status = "ok" if hits else "empty"
 
     elif platform == "weibo":
-        script = find_script("research_weibo_pc_search.py")
-        if script is None:
-            stop_reason = "ADAPTER_MISSING"
-            status = "error"
-        else:
-            pdir = base_out / "weibo"
-            argv = ["--query", query, "--output-dir", str(pdir), "--pages", "1",
-                    "--sorts", "default", "--timeout", str(max(10, min(timeout, 120)))]
+        # Desktop s.weibo.com requires login; the mobile search page renders
+        # native public cards anonymously (comprehensive/tabs/topics).  Use it
+        # first, and keep the PC visitor route only as a fallback when mobile
+        # returns no cards (e.g. a transient empty window).
+        script = find_script("research_weibo_search.py")
+        if script is not None:
+            pdir = base_out / "weibo_mobile"
+            argv = ["--query", query, "--output-dir", str(pdir),
+                    "--wait-ms", "2500", "--tab-wait-ms", "1200",
+                    "--max-topics", "1", "--timeout", str(max(10, min(timeout, 90)))]
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env, _ = _child_env(proxy_url=proxy_url)
             _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "weibo-pc-search-result.json")
+            data, _ = _read_receipt_json(pdir / "weibo-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason") or (
                     str(data.get("error")) if data.get("error") else None
                 )
-                for row in (data.get("statuses") or [])[:limit]:
+                for row in (data.get("items") or [])[:limit]:
+                    text = str(row.get("text") or "")
+                    # Mobile search cards expose author/text but not always a
+                    # post permalink.  Keep a canonical m.weibo.cn search URL
+                    # as the locator instead of dropping the hit downstream
+                    # for "missing URL".
+                    fallback_url = ("https://m.weibo.cn/search?containerid="
+                                    "100103type%3D1%26q%3D"
+                                    + urllib.parse.quote(query, safe=""))
                     hits.append({
-                        "id": str(row.get("id") or ""),
+                        "id": "weibo:" + hashlib.sha1(
+                            (str(row.get("author") or "") + "\n" + text).encode("utf-8", "replace")
+                        ).hexdigest()[:16],
                         "kind": "search_hit",
                         "source": "weibo",
-                        "title": str(row.get("text") or "")[:120],
+                        "title": text[:120],
                         "author": row.get("author"),
-                        "url": row.get("url"),
-                        "snippet": str(row.get("text") or "")[:320] or None,
+                        "url": row.get("url") or fallback_url,
+                        "snippet": text[:320] or None,
                         "views": None,
-                        "likes": row.get("likes"),
+                        "likes": None,
                         "published": row.get("created_at"),
+                    })
+                if hits:
+                    stop_reason = None
+                elif data.get("status") in ("native_results", "no_results"):
+                    stop_reason = "EMPTY"
+        if not hits:
+            script = find_script("research_weibo_pc_search.py")
+            if script is None:
+                stop_reason = stop_reason or "ADAPTER_MISSING"
+            else:
+                pdir = base_out / "weibo"
+                argv = ["--query", query, "--output-dir", str(pdir), "--pages", "1",
+                        "--sorts", "default", "--timeout", str(max(10, min(timeout, 120)))]
+                if proxy_url:
+                    argv += ["--proxy", proxy_url]
+                env, _ = _child_env(proxy_url=proxy_url)
+                _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+                data, _ = _read_receipt_json(pdir / "weibo-pc-search-result.json")
+                if isinstance(data, dict):
+                    fallback_reason = data.get("stop_reason") or (
+                        str(data.get("error")) if data.get("error") else None
+                    )
+                    for row in (data.get("statuses") or [])[:limit]:
+                        hits.append({
+                            "id": str(row.get("id") or ""),
+                            "kind": "search_hit",
+                            "source": "weibo",
+                            "title": str(row.get("text") or "")[:120],
+                            "author": row.get("author"),
+                            "url": row.get("url"),
+                            "snippet": str(row.get("text") or "")[:320] or None,
+                            "views": None,
+                            "likes": row.get("likes"),
+                            "published": row.get("created_at"),
+                        })
+                    if hits:
+                        stop_reason = None
+                    elif fallback_reason and not stop_reason:
+                        stop_reason = fallback_reason
+        status = "ok" if hits else "empty"
+
+    elif platform == "tieba":
+        script = find_script("research_tieba_aiotieba.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "tieba"
+            argv = ["--action", "search", "--input", query, "--limit",
+                    str(min(max(limit, 1), 50)), "--output-dir", str(pdir)]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "tieba-aiotieba-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason") or data.get("error")
+                for row in (data.get("items") or [])[:limit]:
+                    tid = str(row.get("tid") or "")
+                    hits.append({
+                        "id": tid,
+                        "kind": "search_hit",
+                        "source": "tieba",
+                        "title": row.get("title"),
+                        "author": row.get("author"),
+                        "url": (f"https://tieba.baidu.com/p/{tid}" if tid else None),
+                        "snippet": str(row.get("text") or row.get("abstract") or "")[:320] or None,
+                        "views": row.get("reply_count"),
+                        "likes": None,
+                        "published": row.get("created_at"),
+                        "forum": row.get("forum_name"),
                     })
                 if hits:
                     stop_reason = None
             status = "ok" if hits else "empty"
 
     elif platform == "wechat":
+        # Sogou iweixin (2026-12) is the primary working index; it is fast
+        # when not captcha'd.  If it returns no verified article URLs, fall
+        # back to the multi-engine public-index adapter (Bing RSS US / Yahoo /
+        # 360 + token relevance + og:title verification).
         script = find_script("research_sogou_wechat.py")
-        if script is None:
-            stop_reason = "ADAPTER_MISSING"
-            status = "error"
-        else:
+        if script is not None:
             pdir = base_out / "wechat"
             argv = ["--query", query, "--output-dir", str(pdir), "--pages", "1",
                     "--timeout", str(max(10, min(timeout, 120)))]
@@ -2915,7 +2997,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
             data, _ = _read_receipt_json(pdir / "sogou-wechat-result.json")
             if isinstance(data, dict):
-                stop_reason = data.get("stop_reason")
+                fallback_reason = data.get("stop_reason")
                 for row in (data.get("results") or [])[:limit]:
                     hits.append({
                         "id": str(row.get("result_id") or ""),
@@ -2923,11 +3005,327 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                         "source": "wechat",
                         "title": row.get("title"),
                         "author": row.get("account"),
-                        "url": None,
+                        "url": row.get("url") or None,
                         "snippet": str(row.get("summary") or "")[:320] or None,
                         "views": None,
                         "likes": None,
-                        "published": row.get("timestamp"),
+                        "published": row.get("publish_time") or row.get("timestamp"),
+                    })
+                if hits:
+                    stop_reason = None
+                elif fallback_reason and not stop_reason:
+                    stop_reason = fallback_reason
+        if not hits:
+            script = find_script("research_wechat_search_multi.py")
+            if script is None:
+                stop_reason = stop_reason or "ADAPTER_MISSING"
+                status = "error"
+            else:
+                pdir = base_out / "wechat_multi"
+                argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
+                        "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 90)))]
+                if proxy_url:
+                    argv += ["--proxy", proxy_url]
+                env, _ = _child_env(proxy_url=proxy_url)
+                _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+                data, _ = _read_receipt_json(pdir / "wechat-search-multi-result.json")
+                if isinstance(data, dict):
+                    stop_reason = data.get("stop_reason") or data.get("error")
+                    for row in (data.get("items") or [])[:limit]:
+                        hits.append({
+                            "id": str(row.get("url") or row.get("title") or ""),
+                            "kind": "search_hit",
+                            "source": "wechat",
+                            "title": row.get("title"),
+                            "author": row.get("account"),
+                            "url": row.get("url"),
+                            "snippet": str(row.get("summary") or "")[:320] or None,
+                            "views": None,
+                            "likes": None,
+                            "published": row.get("published"),
+                        })
+                    if hits:
+                        stop_reason = None
+        status = "ok" if hits else "empty"
+
+    elif platform == "xiaohongshu":
+        # XHS native search API requires a signed-in web_session (guest
+        # cookies get code -104).  Fall back to public 360 index discovery of
+        # /explore/<id> notes; those notes themselves are anonymously readable
+        # with research_xhs_ssr_note.py.
+        script = find_script("research_xhs_search.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "xhs_search"
+            argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "xhs-search-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason")
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": str(row.get("id") or row.get("url") or ""),
+                        "kind": "search_hit",
+                        "source": "xiaohongshu",
+                        "title": row.get("title"),
+                        "author": None,
+                        "url": row.get("url"),
+                        "snippet": str(row.get("snippet") or "")[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "so360_public_index",
+                    })
+                if hits:
+                    stop_reason = None
+            status = "ok" if hits else "empty"
+
+    elif platform == "dianping":
+        # Native Dianping mobile search/review redirect to mlogin.  Use the
+        # public 360 index to discover shop/review/discovery URLs; shop pages
+        # themselves are readable anonymously via research_dianping_shop.py.
+        script = find_script("research_dianping_search.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "dianping_search"
+            argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "dianping-search-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason")
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": f"{row.get('kind')}:{row.get('id')}",
+                        "kind": "search_hit",
+                        "source": "dianping",
+                        "title": row.get("title"),
+                        "author": None,
+                        "url": row.get("url"),
+                        "snippet": str(row.get("snippet") or "")[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "so360_public_index",
+                    })
+                if hits:
+                    stop_reason = None
+            status = "ok" if hits else "empty"
+
+    elif platform == "zhihu":
+        # Native search_v3 returns 400/403 anonymously and the search page
+        # needs a logged-in session.  Use 360 public index discovery as a
+        # clearly-labelled fallback.
+        script = find_script("research_zhihu_search.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "zhihu_search"
+            argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "zhihu-search-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason")
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": f"{row.get('kind')}:{row.get('id')}",
+                        "kind": "search_hit",
+                        "source": "zhihu",
+                        "title": row.get("title"),
+                        "author": None,
+                        "url": row.get("url"),
+                        "snippet": str(row.get("snippet") or "")[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "so360_public_index",
+                    })
+                if hits:
+                    stop_reason = None
+            status = "ok" if hits else "empty"
+
+    elif platform == "smzdm":
+        # The search page sits behind a tiny JS probe; CloakBrowser renders
+        # the real cards anonymously.  The adapter projects only public
+        # title/link/price hints and never reads a user profile.
+        script = find_script("research_smzdm_search.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "smzdm_search"
+            argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(20, min(timeout, 150)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 20)
+            data, _ = _read_receipt_json(pdir / "smzdm-search-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason")
+                for row in (data.get("items") or [])[:limit]:
+                    meta = " ".join(str(x) for x in (row.get("meta") or []) if x)
+                    hits.append({
+                        "id": str(row.get("url") or row.get("title") or ""),
+                        "kind": "search_hit",
+                        "source": "smzdm",
+                        "title": row.get("title"),
+                        "author": row.get("source"),
+                        "url": row.get("url"),
+                        "snippet": (str(row.get("price_hint") or "") + " " + meta).strip()[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                    })
+                if hits:
+                    stop_reason = None
+            status = "ok" if hits else "empty"
+
+    elif platform in ("jd", "taobao", "tmall"):
+        # Native marketplace search pages redirect anonymous browsers to a
+        # login/passport wall (JD) or a login shell (Taobao).  Fall back to the
+        # public 360 Search index filtered to marketplace-owned URLs; clearly
+        # labelled as third-party index discovery, never as native search.
+        script = find_script("research_so360_ecommerce.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / ("so360_" + platform)
+            argv = ["--query", query, "--platform", platform,
+                    "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "so360-ecommerce-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason")
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": str(row.get("url") or row.get("title") or ""),
+                        "kind": "search_hit",
+                        "source": platform,
+                        "title": row.get("title"),
+                        "author": None,
+                        "url": row.get("url"),
+                        "snippet": str(row.get("snippet") or "")[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "so360_public_index",
+                    })
+                if hits:
+                    stop_reason = None
+            status = "ok" if hits else "empty"
+
+    elif platform == "douyin":
+        # Douyin native signed search answers anonymous requests with
+        # status_code=2483 (login required).  Use public 360 index discovery
+        # of /video/, /note/ and /shipin/ links as a clearly-labelled fallback.
+        script = find_script("research_douyin_search.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "douyin_search"
+            argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "douyin-search-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("stop_reason")
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": f"{row.get('kind')}:{row.get('id')}",
+                        "kind": "search_hit",
+                        "source": "douyin",
+                        "title": row.get("title"),
+                        "author": None,
+                        "url": row.get("url"),
+                        "snippet": str(row.get("snippet") or "")[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "so360_public_index",
+                    })
+                if hits:
+                    stop_reason = None
+            status = "ok" if hits else "empty"
+
+    elif platform == "xianyu":
+        # alperien/xianyu-mcp drives a windowed browser against Goofish's own
+        # JS client with no account.  Its public feed/recommendations work;
+        # keyword search can be answered with RGV587 rate-limit — report that
+        # honestly instead of substituting homepage recommendations for search.
+        script = find_script("research_xianyu_mcp.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "xianyu_mcp_search"
+            argv = ["--mode", "search", "--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(35, min(timeout, 75)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 45)
+            data, _ = _read_receipt_json(pdir / "xianyu-mcp-result.json")
+            if isinstance(data, dict):
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": str(row.get("id") or row.get("url") or ""),
+                        "kind": "search_hit",
+                        "source": "xianyu",
+                        "title": row.get("title"),
+                        "author": row.get("seller"),
+                        "url": row.get("url"),
+                        "snippet": None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "xianyu_mcp",
+                    })
+                if not hits:
+                    stop_reason = str(data.get("status") or "EMPTY").upper()
+            status = "ok" if hits else "empty"
+
+    elif platform == "instagram":
+        # Instagram native account search needs a session (AgentReach upstream
+        # reports User not found).  Use Yahoo public site: index discovery as
+        # a clearly-labelled account-search fallback.
+        script = find_script("research_instagram_search.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"
+            status = "error"
+        else:
+            pdir = base_out / "instagram_search"
+            argv = ["--query", query, "--accounts-only", "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 45)))]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _read_receipt_json(pdir / "instagram-search-result.json")
+            if isinstance(data, dict):
+                stop_reason = data.get("error") or data.get("status")
+                for row in (data.get("items") or [])[:limit]:
+                    hits.append({
+                        "id": str(row.get("handle") or row.get("url") or ""),
+                        "kind": "search_hit",
+                        "source": "instagram",
+                        "title": row.get("title"),
+                        "author": row.get("handle"),
+                        "url": row.get("url"),
+                        "snippet": str(row.get("snippet") or "")[:320] or None,
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": "yahoo_public_index",
                     })
                 if hits:
                     stop_reason = None

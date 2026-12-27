@@ -235,5 +235,11 @@
    ]
   }
  ],
- "upstream_cli_bridge": "scripts/runtime/research_upstream_cli.py"
+ "upstream_cli_bridge": "scripts/runtime/research_upstream_cli.py",
+ "last_audit_2026_12_27": {
+  "guide": "docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md",
+  "health_checker": "scripts/setup_crawler_runtimes.py --check",
+  "health": "9/9 OK",
+  "current_notes": "CloakBrowser live example.com ok; crawl4ai health ok; Scrapling fast live ok via vendor runtime; browser-use needs LLM key; Camoufox browser not installed; mdream offline timeout; fetch_fallback os import + browser_render --json compatibility fixed and synced."
+ }
 }

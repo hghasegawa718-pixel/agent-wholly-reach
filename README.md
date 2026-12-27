@@ -162,7 +162,37 @@ python awr.py run detective <同上子命令>
 - 分页有可用性缺口：size=100 的 page1-4 返回90/87/92/75个，共344个唯一标题，`hasMore` 字段不可靠；要按固定页号请求并记录缺口数。344/390可用标题全文扫描：只命中第321集白雪公主包包、333集白雪演奏、372集植物大战僵尸豌豆攻击，无超大甜甜圈/贝尔公主/甜甜圈树。
 - `www.iq.com/search?query=小伶玩具&lang=zh_cn` 的 `__NEXT_DATA__.props.initialState.search.result.videos` 可读，但本次地区返回误召回；不能把搜索结果想当然当完整旧片单。
 
-### 6.4 Agent 工具编排：侦探/失传媒体任务先选对脚本，再读领域档案
+### 6.4 抖音公开评论分页（2026-12-27 实测；先读再判，别用 0 评论视频判死）
+
+> **常见误判**：拿一个本就 `comment_count=0` 或评论不可用的视频跑 `research_douyin_comments.py` 得到 `no_comments`，就断言“适配器没用/匿名评论拿不到”。`no_comments` 只说明该视频该次匿名窗口没有返回主评；先换一个有公开评论的视频验证。已有适配器本身支持 `--cursor` 分页与 `--count`（最大 50）。
+
+- **单窗读取（第一步）**：
+  ```bash
+  python scripts/adapters/douyin/research_douyin_comments.py \
+    --url "https://www.douyin.com/video/7694940173372575014" \
+    --cursor 0 --count 50 --output-dir repro/douyin-p0 --timeout 80
+  ```
+  看 `douyin-comments-result.json`：`status`、`comments[]`（`cid/text/author/create_time/digg_count/reply_count/embedded_replies`）、`pagination.total_hint`、`pagination.has_more`、`pagination.cursor`。
+- **继续下一页**：把上一次返回的 `pagination.cursor` 原样传给 `--cursor`（例如 `--cursor 50`），不要自己猜偏移；直到 `has_more=0`、cursor 不前进或返回空窗。
+- **自动多窗合并**（推荐）：
+  ```bash
+  python scripts/adapters/douyin/research_douyin_comments_pages.py \
+    --url "https://www.douyin.com/video/7694940173372575014" \
+    --count 50 --max-pages 6 --output-dir repro/douyin-pages --timeout 75
+  ```
+  看 `douyin-comments-pages-result.json`：`status`、`pages_fetched`、`total_hint`、`unique_comments`、`stop_reason`、`pages[]`、`comments[]`（按 `cid` 去重）。
+- **实测基准（2026-12-27）**：视频 `7694940173372575014`，`total_hint=106`；`--count 50` 两窗（cursor 0→50→100）分别返回 51/52 行，按 `cid` 去重后 **79 条**，`has_more=0`、`stop_reason=HAS_MORE_FALSE`。窗口会重叠，`total_hint` 是平台提示而非“应得唯一评论数”；不能把 79 说成 106，也不能说完整评论树。
+- **能力与边界**：这是匿名公开主评窗口（web `comment/list` 的 cursor/has_more + 旧 H5 可读正文合并、按 cid 去重；全新匿名浏览器上下文、不读用户 Cookie）。需要 Node/Playwright 浏览器桥运行时可用；若浏览器依赖缺失会报错，不会伪装成空结果。仅主评 + 内嵌回复预览；完整子回复树另走 `research_douyin_child_replies_sfkj.py` 等专项适配器；**抖音关键词搜索是另一条线，匿名仍被 `status_code=2483` 拦，不要拿评论适配器冒充搜索**。
+
+### 6.5 Instagram 评论多路线（2026-12-27 全量审计实测）
+
+> **常见误判**：只跑一次 SSR/免费首屏就断言 Instagram 评论只能付费。现有匿名路线不止一条，且结果都是有界样本。
+
+- 审计中拿到业务数据的路线：`instagram_anon_pagination.mjs`（14 条 GraphQL + 9 条 SSR，doc_id 29066632289630283，has_next_page=true）；`research_instagram_http_comments.py`（9 条）；`research_instagram_adlicio.py`（98 条评论 + 38 条回复，total_hint=15363）；`research_instagram_embed.py` 可用。
+- `research_instagram_loggedout_comments.py --post <shortcode> --limit 500` 源码沿 `page_info.end_cursor` 循环并逐页写 receipts；本轮审计未留它的 LIVE 回执（只作为源码确认的候选，不写成已实测全量）。需要验证时再单独跑并保存当次回执。
+- 边界：子回复完整树仍需登录；游客 GraphQL 可能间歇截断/限流，重跑前先保留旧回执；`complete=false` 不可写成全量评论树。完整逐脚本字段见 `docs/adapter-audit/groups/B_douyin_instagram_x.md`。
+
+### 6.6 Agent 工具编排：侦探/失传媒体任务先选对脚本，再读领域档案
 
 > 详细案例已拆到 [`references/lostmedia-bilibili-fieldnotes.md`](references/lostmedia-bilibili-fieldnotes.md)（平台接口边界 + 第二至第五辑/27条B站案例 + R0–R9/十诫）。README 只保留“拿起来就能用”的调度规则，不再按日期堆研究日志。完整逐条研读原文在工作区 `bili-detective/失传媒体解密过程-第*辑*.md`。
 
@@ -198,7 +228,7 @@ python awr.py run detective <同上子命令>
 - **状态码不是事实**：HTTP200/exit0/`status=ok`只说明调用成功，读字段/正文/总数/缺口再下结论；`10501`、空`videos=[]`、404、WALL_SLIDER各代表不同边界。
 - **标题不是证据**：标题写“已找回/原版”先读简介/致谢/评论；“Nintendo World Special Show”这类SM64素材拼接是粉丝重建（`reconstruction/simulation`），不能记`original`。
 - **翻译/转写会改主键**：Owain≠Owen；年份、曲名、机构名要保留原拼写并回原片/评论；tiny只做初稿。
-- **发布后仍要更新**：评论区/私信/Wiki可能补上视频没解出的答案（Heart-Man后续确认Annie Hickman、初音翻唱评论区称优酷链接恢复）；案卷要写“截至日期”。工具索引见[`scripts/INDEX.md`](scripts/INDEX.md)（2026-12-21重新生成，含新增adapters/sohu与engine/research_provenance_trace.py）。
+- **发布后仍要更新**：评论区/私信/Wiki可能补上视频没解出的答案（Heart-Man后续确认Annie Hickman、初音翻唱评论区称优酷链接恢复）；案卷要写“截至日期”。工具索引见[`scripts/INDEX.md`](scripts/INDEX.md)（2026-12-27 按实际文件重新生成：DRL 364 / AWR 346；完整能力见 `docs/adapter-audit/`）。
 
 ### 7. 停手/结案条件
 
@@ -249,6 +279,32 @@ agent-wholly-reach feed <rssroute>                           # RSSHub 路由
 文章类 `items[].text` 默认只给 2000 字预览，全文存到 `items[].text_full_file`；
 `--full` 可在标准输出直接拿全文。重复请求命中缓存（信封带 `cache_hit: true`），`--no-cache` 绕过。
 
+## 仓库结构与防呆导航（先读）
+
+```text
+agent-wholly-reach/
+├── README.md                 # 本文件：入口 + 安全使用
+├── SKILL.md                  # 技能正文/执行闸门
+├── docs/
+│   ├── README.md             # 文档总入口
+│   └── adapter-audit/        # 与 DRL 同源的 364 脚本全量审计
+│       ├── README.md         # 审计总则、组合、判读纪律（含 AWR 346 子集说明）
+│       ├── CAPABILITY_MATRIX.md / ANTI_MISTAKES.md / CATALOG.md
+│       └── groups/           # 8 组逐脚本报告（AWR 346 个全部在 DRL 364 审计内）
+├── scripts/                  # 346 个平台获取脚本（见 scripts/INDEX.md）
+├── agent_wholly_reach/       # AWR CLI 引擎
+├── assets/ / references/ / vendor/ / tests/
+├── awr.py / awr.ps1          # 主入口
+└── setup_runtime.py / bootstrap.* / MANIFEST.md etc.
+```
+
+**防呆五条（AWR 专用，完整版见 `docs/adapter-audit/ANTI_MISTAKES.md`）：**
+1. `status=ok` 不代表全量：先看 `comments_returned/items`、`total_hint`、`has_more`、`complete/stop_reason`。
+2. `CLI_HELP/COMPILE` 只证明能加载，不等于 LIVE 成功；引用能力注明证据层级。
+3. 0 评论视频不能判死评论适配器：抖音先换有公开评论的视频（如 `7694940173372575014`）；用 `--cursor/--count` 看下一页。
+4. 推荐流/公开索引/免费导出只是 fallback，不能冒充原生搜索；保留 `via=` 与 `limitations`。
+5. AWR 只有 346 个平台获取脚本；18 个 DRL-only 研究/写作/台账工具（含 `sync_roots.py`）不在 AWR，别拿“AWR 没有”判死整套实现。
+
 ## 命令面（20 个原生命令 + detective 侦探模式）
 
 | 命令 | 作用 |
@@ -266,18 +322,22 @@ agent-wholly-reach feed <rssroute>                           # RSSHub 路由
 
 | 平台 | 能拿到 | 拿不到 |
 |---|---|---|
-| B站 | 根评、部分子回复、弹幕、视频 | 隐藏评论 |
-| 微博 | 约 1.1 万根评（deep） | 深层评论 |
-| 小红书 | 正文计数；`comments` 游客签名读评论（部分笔记 461） | 全量评论树 |
-| 公众号 | 正文、元数据；留言精选公开文章 | 评论接口（需客户端会话，结构性封锁） |
-| 视频号 | 元数据、预览 | 评论（需微信客户端桥，结构性封锁） |
-| X | 公开搜索/主页/单帖/thread/关注关系 | 关注流时间线、受保护推文 |
-| Instagram | 主评 + 子回复（IgWatcher 间歇可用，重试可恢复） | 完整子回复树 |
-| Facebook | 约 50 根评 + 15 回复 | 完整回复树 |
-| TikTok | 非封禁出口下的评论 | 封禁出口下的一切 |
-| Reddit | Arctic Shift 归档 | 实时官方树（403） |
+| B站 | 评论、弹幕、文章/动态、视频媒体适配器（组 A 当前审计） | 多数为有界样本；隐藏评论/完整回复树边界 |
+| 抖音 | `research_douyin_comments.py --cursor/--count`（本轮实测 cursor 0→10 条、cursor 10→19 条、total_hint=106、has_more=1）；`research_douyin_comments_pages.py` 自动合并；v2 keyless 子回复成功；`research_douyin_detail.py` 分享页/浏览器 | 原生搜索匿名 `status_code=2483`；0 评论样本不能判死工具；窗口重叠按 cid 去重 |
+| 微博 | `research_weibo_search.py` 移动匿名搜索 + 评论/深层回复适配器（组 A） | PC visitor 登录墙不是全站不可读；深层评论边界 |
+| 小红书 | `research_xhs_browser.py`/`_dom_full`（10 根+7 回复，total_hint=424）；`research_xhs_notes.py`；`research_xhs_public.py`；`research_xhs_note_media.py`（1 视频/1 图/3 字幕） | 原生 API `NeedVerifyError`；SSR 可 `no_note`；无头模式评论为 0；全量评论树仍需登录 |
+| 公众号 | `research_sogou_wechat.py` iweixin 55 条；`research_wechat_mp_article.py` 30711 字；`research_wechat_search_multi.py` fallback | 旧 `research_wechat_search.py` 0 字节不能判死；评论接口需客户端会话 |
+| 视频号 | `research_wechat_channels.py` feed 描述；`_preview_api.py` 元数据；DataXAPI free 首屏（前轮另测）；`research_wechat_channels_wxdl*.py` 需本机微信 | 匿名 preview `comment_rows=0`；无微信进程 `channels/available=false` |
+| X | 见组 B 报告（本轮审计以 CLI_HELP/COMPILE/IMPORT 元数据为主，未把未 LIVE 的路线写成成功） | 关注流时间线/受保护推文需会话 |
+| Instagram | `instagram_anon_pagination.mjs`（14 GraphQL+9 SSR）；`research_instagram_http_comments.py`（9 条）；`research_instagram_adlicio.py`（98 评论+38 回复，total_hint=15363）；`research_instagram_embed.py`；`research_instagram_loggedout_comments.py` 源码支持 `--limit` 多页 | 完整子回复树仍登录墙；游客 GraphQL 间歇截断需重试；样本非全量 |
+| Facebook | 见组 F 报告（31 条 live 中的相关条目；部分脚本仅 CLI_HELP） | 完整回复树/登录边界 |
+| TikTok | `TikWM` 5/5692；直接回复 20；出口 OK/JP；签名 API 50 根+20 回复（组 D） | 无效代理会抛错；封禁出口下不可读 |
+| Reddit | GQL 19/20；双档案 5 条；Redlib 19 nodes（组 D） | Arctic Shift 部分 301/500；实时官方树 403；结果为有界样本 |
 
 逐条证据见 `缝合记录.md`；运行边界见 `walls` 命令。
+
+> **📘 现有适配器全量审计（2026-12-27，DRL 364/364；AWR 346/346 子集）**：先读 [`docs/adapter-audit/README.md`](docs/adapter-audit/README.md)、[`CAPABILITY_MATRIX.md`](docs/adapter-audit/CAPABILITY_MATRIX.md) 与 [`ANTI_MISTAKES.md`](docs/adapter-audit/ANTI_MISTAKES.md)（与 DRL 同一套获取层）。逐项审计覆盖 DRL `scripts/` 全部 364 个自有脚本；AWR 内的 346 个平台获取脚本全部是 DRL 子集（18 个 DRL-only 研究/写作/台账工具与 `sync_roots.py` 不在 AWR），全部包含在这 346 份审计中，并用**当前实测**（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST，时间戳均为 2026-12-27 Asia/Shanghai）记录类型/能力/边界/正确命令/常见误判/依赖/组合搭配；回执在 `_adapter-audit/receipts/`。**不要凭记忆或旧 docstring 判死已有脚本**；完整能力以 [`docs/adapter-audit/CATALOG.md`](docs/adapter-audit/CATALOG.md) 与 `docs/adapter-audit/groups/` 为准。
+ > **🕷 爬虫/浏览器运行时的当前能力/组合/防呆** 见 [`docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md`](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md)；逐脚本细节在 `docs/adapter-audit/groups/H_runtime.md`。先看健康快照：Camoufox 未装本体会 NEED_SETUP；browser-use 需 LLM key；mdream 离线 timeout；CloakBrowser/Crawl4AI/Scrapling fast/浏览器渲染等按该指南分层调用。
 
 ## 测试与构建
 

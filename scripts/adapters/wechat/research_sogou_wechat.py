@@ -38,6 +38,8 @@ SCHEMA = "research-sogou-wechat-v1"
 BASE = "https://weixin.sogou.com/weixin"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+UA_V2 = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+         "(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0")
 PROXY = re.compile(r"^https?://[^\s:/]+:\d+$")
 ITEM = re.compile(r'<li id="sogou_vr_\d+_box_\d+"[\s\S]*?</li>', re.I)
 TITLE = re.compile(r"<h3>[\s\S]*?<a[^>]*>([\s\S]*?)</a>[\s\S]*?</h3>", re.I)
@@ -46,6 +48,91 @@ ACCOUNT = re.compile(r'<span class="all-time-y2">([\s\S]*?)</span>', re.I)
 STAMP = re.compile(r"timeConvert\('(\d+)'\)")
 TOKEN = re.compile(r"(token=)[A-Za-z0-9]+", re.I)
 URLTOKEN = re.compile(r"([?&]url=)[^&\"']+", re.I)
+
+# 2026-12 Sogou WeChat redesign redirects /weixin to www.sogou.com/iweixin,
+# a Next.js/RSC page whose result cards are <article class="result-card"> and
+# whose title anchor is already a signed direct mp.weixin.qq.com URL.
+IWEIXIN_CARD = re.compile(r'<article\s+class="result-card"[^>]*>[\s\S]*?</article>', re.I)
+IWEIXIN_TITLE = re.compile(r'<a\b([^>]*linkid&quot;:&quot;title&quot;[^>]*)>([\s\S]*?)</a>', re.I)
+IWEIXIN_SUMMARY = re.compile(r'linkid&quot;:&quot;summary&quot;[\s\S]*?<p\b[^>]*>([\s\S]*?)</p>', re.I)
+IWEIXIN_META = re.compile(
+    r'linkid&quot;:&quot;metainfo&quot;[\s\S]*?<span\b[^>]*>([\s\S]*?)</span>\s*'
+    r'<span\b[^>]*>([\s\S]*?)</span>', re.I)
+HREF_ATTR = re.compile(r'href\s*=\s*"([^"]*)"', re.I)
+
+
+def modern_headers(referer: str | None = None) -> dict[str, str]:
+    """Full browser fetch-metadata headers needed by the iweixin frontend."""
+    h = {
+        "User-Agent": UA_V2,
+        "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
+                   "image/avif,image/webp,image/apng,*/*;q=0.8,"
+                   "application/signed-exchange;v=b3;q=0.7"),
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "same-origin", "Sec-Fetch-User": "?1",
+        "Upgrade-Insecure-Requests": "1",
+        "sec-ch-ua": '"Chromium";v="142", "Microsoft Edge";v="142", "Not?A_Brand";v="24"',
+        "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Windows"',
+    }
+    if referer:
+        h["Referer"] = referer
+    return h
+
+
+def parse_iweixin_items(raw: bytes) -> list[dict[str, Any]]:
+    """Parse 2026-12 iweixin RSC result-card markup (direct WeChat links)."""
+    text = raw.decode("utf-8", "replace")
+    rows: list[dict[str, Any]] = []
+    for card in IWEIXIN_CARD.findall(text):
+        title_match = IWEIXIN_TITLE.search(card)
+        if not title_match:
+            continue
+        attrs, title_html = title_match.group(1), title_match.group(2)
+        href_match = HREF_ATTR.search(attrs)
+        link = html.unescape(href_match.group(1)) if href_match else ""
+        summary_match = IWEIXIN_SUMMARY.search(card)
+        meta_match = IWEIXIN_META.search(card)
+        title = scrub(title_html)
+        rows.append({
+            "title": title,
+            "summary": scrub(summary_match.group(1)) if summary_match else None,
+            "account": scrub(meta_match.group(1)) if meta_match else None,
+            "timestamp": scrub(meta_match.group(2)) if meta_match else None,
+            "publish_time": scrub(meta_match.group(2)) if meta_match else None,
+            "url": link or None,
+            "result_id": hashlib.sha256((title + "\n" + link).encode("utf-8")).hexdigest()[:16],
+            "route": "iweixin_result_card",
+        })
+    return rows
+
+
+def fetch_search(url: str, proxy: str | None, timeout: int) -> dict[str, Any]:
+    """Warm a fresh Sogou session and fetch the search page.
+
+    The 2026-12 frontend answers a bare urllib request with an empty body or
+    a captcha redirect; a session that first visits weixin.sogou.com/ (to get
+    SNUID/SUV) plus full Sec-Fetch/sec-ch UA hints gets the real result-card
+    HTML.  This is anonymous public-page reading; no user cookie is read.
+    """
+    try:
+        import requests
+    except Exception:  # pragma: no cover - requests is bundled with the runtime
+        return fetch(url, proxy, timeout)
+    session = requests.Session()
+    session.trust_env = False
+    proxies = {"http": proxy, "https": proxy} if proxy else None
+    try:
+        session.get("https://weixin.sogou.com/", headers=modern_headers(),
+                    timeout=min(timeout, 15), proxies=proxies)
+        response = session.get(url, headers=modern_headers("https://weixin.sogou.com/"),
+                               timeout=timeout, proxies=proxies, allow_redirects=True)
+        return {"http_status": response.status_code,
+                "raw": response.content[:4_000_000],
+                "location": None, "final_url": response.url, "error": None}
+    except Exception as exc:  # noqa: BLE001
+        return {"http_status": None, "raw": b"", "location": None,
+                "final_url": None, "error": type(exc).__name__}
 
 
 def utc_now() -> str:
@@ -130,9 +217,12 @@ def run(args: argparse.Namespace) -> int:
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     first_link: str | None = None
+    last_route = "sogou_wechat_legacy"
     for page_no in range(1, args.pages + 1):
-        url = BASE + "?" + urlencode({"type": 2, "query": args.query, "page": page_no})
-        response = fetch(url, args.proxy, args.timeout)
+        url = BASE + "?" + urlencode({"type": 2, "s_from": "input", "query": args.query,
+                                      "ie": "utf8", "page": page_no,
+                                      "_sug_": "n", "_sug_type_": ""})
+        response = fetch_search(url, args.proxy, args.timeout)
         raw_text = response["raw"].decode("utf-8", "replace")
         if first_link is None:
             link_match = re.search(r'href="(/link\?url=[^"]+)"', raw_text)
@@ -140,7 +230,14 @@ def run(args: argparse.Namespace) -> int:
                 first_link = link_match.group(1).replace("&amp;", "&")
         path = out / f"search-page-{page_no}.html"
         path.write_text(redact(raw_text), encoding="utf-8")
-        batch = parse_items(response["raw"])
+        batch = parse_iweixin_items(response["raw"])
+        route = "iweixin_result_card" if batch else "sogou_wechat_legacy"
+        if batch:
+            last_route = route
+        if not batch:
+            batch = parse_items(response["raw"])
+            if batch:
+                last_route = route
         fresh = 0
         for row in batch:
             key = row["result_id"]
@@ -149,11 +246,13 @@ def run(args: argparse.Namespace) -> int:
                 rows.append(row)
                 fresh += 1
         low_html = raw_text.lower()
+        final_url = response.get("final_url") or ""
         challenge_detected = bool(
             response["http_status"] == 200
             and not batch
             and (
                 len(response["raw"]) == 0
+                or "/captcha/" in final_url
                 or "antispider" in low_html
                 or "seccode" in low_html
                 or "验证码" in raw_text
@@ -161,6 +260,7 @@ def run(args: argparse.Namespace) -> int:
         )
         page_error = response["error"] or ("PLATFORM_BLOCKED" if challenge_detected else None)
         pages.append({"page": page_no, "url": url, "http_status": response["http_status"],
+                      "final_url": final_url, "route": route,
                       "rows": len(batch), "new": fresh, "bytes": len(response["raw"]),
                       "raw_sha256": sha256(response["raw"]), "error": page_error,
                       "challenge_detected": challenge_detected, "file": path.name})
@@ -187,7 +287,7 @@ def run(args: argparse.Namespace) -> int:
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "query": args.query,
         "status": "ok" if rows else "failed", "source": "Sogou WeChat public web index",
-        "pages": pages, "results": rows, "results_returned": len(rows),
+        "route": last_route, "pages": pages, "results": rows, "results_returned": len(rows),
         "stop_reason": stop_reason,
         "redirect_boundary": boundary, "complete": False,
         "authentication": "none", "cookies_read": False, "credential_values_persisted": False,

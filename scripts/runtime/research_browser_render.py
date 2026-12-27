@@ -250,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--proxy", default=None)
     parser.add_argument("--save", default=None)
     parser.add_argument("--preview", type=int, default=400)
+    parser.add_argument("--json", action="store_true", help="emit JSON report (default; compatibility flag)")
     args = parser.parse_args(argv)
 
     if args.check or not args.url:

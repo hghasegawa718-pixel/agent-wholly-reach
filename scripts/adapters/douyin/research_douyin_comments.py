@@ -5,6 +5,19 @@ anonymous browser session can still call the web comment list endpoint. That
 endpoint returns structured cursors and reply totals, while the older H5
 endpoint returns readable Chinese text. This adapter reads both, merges them by
 comment id, and never claims a full thread.
+
+USAGE (read this before judging the adapter):
+  python scripts/adapters/douyin/research_douyin_comments.py --url <video URL or id> --cursor 0 --count 50 --output-dir <dir> --timeout 80
+  # key fields in douyin-comments-result.json:
+  #   status, comments[], pagination.total_hint, pagination.has_more, pagination.cursor
+  # continue: pass pagination.cursor from the previous receipt as --cursor; stop on has_more=0, cursor repeating/stuck, or empty/error status.
+  # automatic merge across windows: research_douyin_comments_pages.py --url ... --count 50 --max-pages 6 --output-dir <dir>
+
+PITFALLS:
+  * A video that genuinely has 0 visible comments returns status=no_comments/empty for that video; it does NOT prove the adapter is broken. Validate on a public video with comments (e.g. 7694940173372575014).
+  * --count accepts 1..50 per window. Windows may overlap; total_hint is a platform hint, not the number of unique retrievable top-level comments (measured: two count=50 windows -> 51+52 rows -> 79 unique cids, total_hint=106, has_more=0).
+  * Needs the AWR browser bridge runtime (Node/Playwright); missing browser runtime is an error, not an empty successful result. No user Cookie/profile/login is read; fresh anonymous context.
+  * This returns top-level comments plus embedded reply previews only; full reply trees use separate specialised adapters. Douyin keyword SEARCH is a different endpoint and still returns status_code 2483 for anonymous callers.
 """
 from __future__ import annotations
 
