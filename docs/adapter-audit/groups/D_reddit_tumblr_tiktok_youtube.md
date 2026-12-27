@@ -224,6 +224,34 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：标准库 + 临时匿名浏览器/桥 + Adlicio 公共端点。
 - **建议组合**：TikTok 评论优先用 20（TikWM mirror 实测 5 条成功）或 23（签名 API 实测 50 条）；本脚本当前形态不可用。
 
+## scripts/adapters/tiktok/research_tiktok_cli.py
+
+- **类型**：adapter / 捆绑 `tiktok-cli` 二进制的 12 模式只读封装。
+- **能做什么**：`--mode {comments,discover,hashtag,posts,raw,replies,search,sound,trending,user,users,video}` + `--target`，匿名运行 documented read 命令，记录二进制 SHA-256 与 stderr 分类；签名 CDN URL/token query 写盘前裁成 `scheme://host/path`。
+- **不能/边界**：不导入用户 Cookie/资料/登录态；API 平面易被 TikTok WAF 拦截，命中时 `status=walled` 并以 `stderr_category` 记录、不重试、不绕过；`--mode` 必填。
+- **正确用法**（`--mode`、`--output-dir` 必填；多数模式需 `--target`）：
+  ```powershell
+  python -B -X utf8 "$S\adapters\tiktok\research_tiktok_cli.py" --mode video --target 6718335390845095173 --limit 3 --timeout 15 --output-dir "$OUT\18_tiktok_cli"
+  ```
+- **当前实测**：`LIVE`，`2026-12-27T17:21:16+08:00`–`17:21:18+08:00`，精确命令 `python -X utf8 -B "$S\adapters\tiktok\research_tiktok_cli.py" --mode video --target 6718335390845095173 --limit 3 --timeout 15 --output-dir "$R\live\18_tiktok_cli\out"`，`status=EXIT_4`：`{"schema":"research-tiktok-cli-v1","status":"walled","record_count":0,"execution":{"returncode":4,"timed_out":false,"stdout_bytes":0,"stderr_bytes":153,"stderr_category":"waf_challenge"}}`；`records.jsonl` 0 字节，落盘 2 文件。回执：`live/18_tiktok_cli/receipt.json`；CLI_HELP：`help_runs/18.txt`。
+- **常见误判**：把 `record_count=0` 当视频无数据（实际 WAF walled）；把 `EXIT_4` 当脚本崩溃；以为所有 12 种 mode 都同样被封（本次仅测 `video`）。
+- **依赖**：标准库 + 捆绑 `tiktok-cli` 二进制（版本 0.2.1、SHA-256 `c135de98...`）；可选 `--proxy`。
+- **建议组合**：与 19 共用同一 bundled tt 二进制家族，本次两者均被 WAF/工具错误挡住；取数改用 20/21/23。
+
+## scripts/adapters/tiktok/research_tiktok_cli_meta.py
+
+- **类型**：adapter / 捆绑 Apache-2.0 `tt` CLI 单视频元数据读取。
+- **能做什么**：显式浏览器 User-Agent + 可选代理调用 `assets/tiktok-cli-0.2.1/tt.exe`，记录二进制摘要、分类 WAF 退出码、写 `tiktok-cli-meta-result.json`/`tiktok-cli-stderr.txt`/`tiktok-cli-video.json`。
+- **不能/边界**：不读用户 Cookie/登录态/token/浏览器资料；不重试、不绕过 WAF；`--url` 与 `--output-dir` 必填。
+- **正确用法**：
+  ```powershell
+  python -B -X utf8 "$S\adapters\tiktok\research_tiktok_cli_meta.py" --url 6718335390845095173 --timeout 15 --output-dir "$OUT\19_tiktok_cli_meta"
+  ```
+- **当前实测**：`LIVE`，`2026-12-27T17:21:18+08:00`–`17:21:20+08:00`，精确命令 `python -X utf8 -B "$S\adapters\tiktok\research_tiktok_cli_meta.py" --url 6718335390845095173 --timeout 15 --output-dir "$R\live\19_tiktok_cli_meta\out"`，`status=EXIT_2`：`{"status":"failed","stop_reason":"tool_error","video_id":null,"result":"...\\out\\tiktok-cli-meta-result.json"}`；结果包 `exit_code=1`、`tiktok-cli-stderr.txt` 为 `ERROR | Read universal data: script blob not found.`、`tiktok-cli-video.json` 为 `[]`，落盘 3 文件。回执：`live/19_tiktok_cli_meta/receipt.json`；CLI_HELP：`help_runs/19.txt`。
+- **常见误判**：把 `script blob not found` 当视频不存在或参数格式错误；把 `video_id=null` 当工具未解析 id（上游二进制自身报错）；把 `EXIT_2` 与 18 的 `EXIT_4` 混为同一 WAF 分类。
+- **依赖**：标准库 + `assets/tiktok-cli-0.2.1/tt.exe`（SHA-256 `c135de98...`）。
+- **建议组合**：与 18 同二进制家族；视频元数据目前改用 22（region gate 检测）与 20 的 `tikwm-detail.json`，评论用 20/23。
+
 ## scripts/adapters/tiktok/research_tiktok_comments.py
 
 - **类型**：adapter / TikTok 公开评论采集（原生匿名 JSON API + TikWM 公共镜像 + 可选回复）。

@@ -1,6 +1,6 @@
-# DRL/AWR 全量脚本审计目录（339/339）
+# DRL/AWR 全量脚本审计目录（347/347）
 审计时间：2026-12-27 16:56–17:55 Asia/Shanghai。依据：本轮逐脚本源码阅读 + 当前实测回执（LIVE/CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST），未使用历史回执替代当前验证。未破解登录/付费/验证码；未修改 DRL/AWR 仓库。
-总览：8 组报告完整覆盖 339/339，逐脚本当前实测证据在 `_adapter-audit/receipts/<组名>/`。
+总览：8 组报告完整覆盖 347/347，逐脚本当前实测证据在 `_adapter-audit/receipts/<组名>/`。
 ## 按平台/场景的正确组合搭配
 | 场景 | 首选脚本与顺序 | 不要误判 |
 |---|---|---|
@@ -180,6 +180,8 @@
 | `scripts/adapters/reddit/research_reddit_video_media.py` | D_reddit_tumblr_tiktok_youtube | Read a public Reddit-hosted video anonymously and perform full media extraction. |
 | `scripts/adapters/reddit/research_redlib_cursor.py` | D_reddit_tumblr_tiktok_youtube | Crawl one public Redlib instance's bounded comment cursors, anonymously. |
 | `scripts/adapters/tiktok/research_tiktok_adlicio.py` | D_reddit_tumblr_tiktok_youtube | Read a bounded public TikTok comment sample through a public viewer. |
+| `scripts/adapters/tiktok/research_tiktok_cli.py` | D_reddit_tumblr_tiktok_youtube | Read public TikTok metadata with the bundled tiktok-cli binary, anonymously. |
+| `scripts/adapters/tiktok/research_tiktok_cli_meta.py` | D_reddit_tumblr_tiktok_youtube | Read one public TikTok video record with the bundled Apache-2.0 tt CLI. |
 | `scripts/adapters/tiktok/research_tiktok_comments.py` | D_reddit_tumblr_tiktok_youtube | Read bounded public TikTok comments through the site's anonymous JSON API. |
 | `scripts/adapters/tiktok/research_tiktok_direct_replies.py` | D_reddit_tumblr_tiktok_youtube | Read TikTok public comment replies through the site's anonymous reply endpoint. |
 | `scripts/adapters/tiktok/research_tiktok_region_gate.py` | D_reddit_tumblr_tiktok_youtube | TikTok egress-region gate: separate "our exit is blocked" from "TikTok is down". |
@@ -205,6 +207,8 @@
 | `scripts/adapters/youtube/research_youtube_piped_tree.py` | D_reddit_tumblr_tiktok_youtube | Read YouTube comment parent/child pages from public Piped API instances. |
 | `scripts/adapters/youtube/research_youtube_subtitle.py` | D_reddit_tumblr_tiktok_youtube | YouTube subtitle adapter — captions via Invidious, no API key, no login. |
 | `scripts/adapters/youtube/research_youtube_transcript.py` | D_reddit_tumblr_tiktok_youtube | Read bounded excerpts from an explicitly supplied browser YouTube transcript. |
+| `scripts/adapters/amap/research_amap_review_gate.py` | E_misc_and_domestic_vertical | Record the anonymous Amap POI comment boundary from the site's own browser. |
+| `scripts/adapters/amap/research_amap_search_browser.py` | E_misc_and_domestic_vertical | Capture the anonymous Amap search response through the site's own browser. |
 | `scripts/adapters/baidu/research_baidu_map_comments.py` | E_misc_and_domestic_vertical | Read public Baidu Map POI comments through the site's choicepage API. |
 | `scripts/adapters/baidu/research_baidu_map_places.py` | E_misc_and_domestic_vertical | Read public Baidu Map POI search results, ratings and visible comments. |
 | `scripts/adapters/baidu/research_tieba_aiotieba.py` | E_misc_and_domestic_vertical | Read bounded public Baidu Tieba search results or thread posts with aiotieba. |
@@ -250,6 +254,7 @@
 | `scripts/adapters/misc/research_writing_packet.py` | E_misc_and_domestic_vertical | Freeze explicitly selected writing inputs; never sends them to a service. |
 | `scripts/adapters/bluesky/research_bluesky_public.py` | F_other_platforms | Read Bluesky anonymously through the public AT Protocol AppView. |
 | `scripts/adapters/douban/research_douban_comment_replies.py` | F_other_platforms | Read Douban group topic replies through the public mobile rexxar endpoints. |
+| `scripts/adapters/douban/research_douban_group_topic.py` | F_other_platforms | Read public Douban group topics and visible replies anonymously. |
 | `scripts/adapters/douban/research_douban_rexxar_tree.py` | F_other_platforms | Read a public Douban group topic's full comment tree through anonymous rexxar. |
 | `scripts/adapters/douban/research_douban_topic_closure.py` | F_other_platforms | Certify that a public Douban topic's anonymous comment corpus is closed. |
 | `scripts/adapters/facebook/research_adlicio_comments.py` | F_other_platforms | Anonymous public comment samples from Adlicio's public tool API. |
@@ -258,6 +263,7 @@
 | `scripts/adapters/facebook/research_facebook_comment_plugin_boundary.py` | F_other_platforms | Record the anonymous Facebook comment-plugin boundary with SHA-256 receipts. |
 | `scripts/adapters/facebook/research_facebook_jina_comments.py` | F_other_platforms | Read a bounded public comment/reply sample from a Facebook post via Jina. |
 | `scripts/adapters/facebook/research_facebook_mobile_replies.py` | F_other_platforms | Read public Facebook reply bodies from the anonymous mobile page. |
+| `scripts/adapters/facebook/research_facebook_permalink_comments.py` | F_other_platforms | Read Facebook Page post comments anonymously via the rendered permalink. |
 | `scripts/adapters/fliggy/research_fliggy_detail.py` | F_other_platforms | Read public Fliggy travel-product detail and visible reviews anonymously. |
 | `scripts/adapters/fliggy/research_fliggy_jina_detail.py` | F_other_platforms | Read a public Fliggy item detail page through Jina Reader as a fallback. |
 | `scripts/adapters/github/research_github.py` | F_other_platforms | GitHub adapter — anonymous read of repos, files, issues, and search. |
@@ -273,6 +279,8 @@
 | `scripts/adapters/mafengwo/research_mafengwo_weng.py` | F_other_platforms | Read public Mafengwo short notes through a third-party public page reader. |
 | `scripts/adapters/mafengwo/research_mafengwo_wxapp_closure_1775.py` | F_other_platforms | Anonymous Mafengwo POI comment closure through the public wxapp window. |
 | `scripts/adapters/qq/research_qq_channel.py` | F_other_platforms | Read public Tencent QQ Channel guild feeds and posts via a public reader. |
+| `scripts/adapters/qq/research_qq_channel_comments.py` | F_other_platforms | Read public Tencent QQ Channel post comments through the site's own browser. |
+| `scripts/adapters/qq/research_qq_channel_replies.py` | F_other_platforms | Read QQ Channel next-page replies through the site's anonymous RPC. |
 | `scripts/adapters/sohu/research_sohu_author_feed.py` | F_other_platforms | Sohu Video author feed reader (uid -> paginated 视频 feed items). |
 | `scripts/adapters/v2ex/research_v2ex.py` | F_other_platforms | V2EX adapter — anonymous read of hot topics, nodes, topics, and replies. |
 | `scripts/adapters/xueqiu/research_xueqiu.py` | F_other_platforms | Xueqiu (雪球) adapter — quote, stock search, hot posts, hot stocks. |
@@ -369,6 +377,6 @@
 | `scripts/runtime/research_search_backends.py` | H_runtime | Multi-backend web search scheduler with failure-mode classification. |
 | `scripts/runtime/research_social_search.py` | H_runtime | Plan per-platform searches and read three narrow public metadata/embed APIs. |
 | `scripts/runtime/research_upstream_cli.py` | H_runtime | Passthrough bridge to upstream-native CLIs in the vendored runtimes. |
-| `scripts/runtime/research_yahoo_index.py` | H_runtime | Shared Yahoo public-index fallback helper (no API key; used by XHS/Douyin/Zhihu/JD/Taobao search fallbacks) |
+| `scripts/runtime/research_yahoo_index.py` | H_runtime | Shared Yahoo public-index fallback helper (no API key; XHS/Douyin/Zhihu/JD/Taobao search fallback) |
 
 | `scripts/runtime/research_video_ytdlp.py` | H_runtime | Search or download YouTube/Bilibili videos and read public TikTok/Instagram/Douyin |

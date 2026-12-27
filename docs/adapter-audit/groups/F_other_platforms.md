@@ -44,6 +44,21 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：标准库 urllib/hashlib/re/json/pathlib + `_paths`。
 - **建议组合**：与 #4 `research_douban_rexxar_tree.py` 互补（#4 取分页根+回复树），二者结果均可交 #5 `research_douban_topic_closure.py` 做闭合核验；#3 HTML 路径可作入口发现。
 
+## scripts/adapters/douban/research_douban_group_topic.py
+
+- **类型**：Adapter / 豆瓣小组公开探索页与主题 HTML 读取器
+- **能做什么**：从 `/group/explore` 发现带 `_spm_id` 的第一方公开主题链接（或读取显式 `--topic-url`），抓主题 HTML 并解析正文与可见回复，写 `douban-group-result.json` 与原 HTML 回执。
+- **不能/边界**：裸主题 URL 可能被拒（`access=denied`），只通过公开探索路径解析；不读 Cookie/token/浏览器资料，无自动重试；`--max-topics` 限定主题数，`complete=false`。
+- **正确用法**（从源码 argparse 得出；可复制命令）：
+  ```powershell
+  python -X utf8 "$S\adapters\douban\research_douban_group_topic.py" --max-topics 1 --timeout 20 --output-dir "$OUT\douban_group_topic"
+  ```
+  CLI：--topic-url、--no-resolve、--output-dir（必填）、--proxy、--max-topics（8）、--timeout（30）。
+- **当前实测**：`LIVE`；`2026-12-27T16:59:44+08:00`；exit 2，1.17s；命令：`python -X utf8 <script> --max-topics 1 --timeout 20 --output-dir $R\douban_group_topic`。 stdout：`{"schema": "research-douban-group-topic-v1", "status": "failed", "topics_returned": 1, "replies_returned": 0}`。 `douban_group_topic/explore.html`（51185 B）与 `topic-1.html`（3020 B）；结果 `status=failed, topics_returned=1, replies_returned=0`，主题项 `title=豆瓣, body_text="", access=denied`。 回执：`receipts/F_other_platforms/_runlog/douban_group_topic.json`。
+- **常见误判**：把 HTTP 200 当作拿到正文（本次 200 但 `body_text` 为空、`access=denied`）；以为裸主题 URL 总能直接抓；把探索页回执误作评论数据。
+- **依赖**：标准库 urllib/html/re/hashlib/json + `_paths`。
+- **建议组合**：先用本脚本从探索页拿允许的 `_spm_id` 链接，再以主题 ID 交给 #2/#4 rexxar 接口取结构化评论，最后用 #5 核闭合。
+
 ## scripts/adapters/douban/research_douban_rexxar_tree.py
 
 - **类型**：Adapter / 豆瓣小组主题 rexxar 完整评论树采集器
@@ -163,6 +178,21 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **常见误判**：把 `status=ok` 当成已取回复（本次未给 `--comment-id` 且禁用了展开）；把 `other_visible=70` 当结构化回复树；把 `parent_hint` 当服务端确认的父子关系。
 - **依赖**：标准库 urllib/base64/hashlib/json + `_paths` + `research_douyin_comments`（浏览器桥）+ CloakBrowser Chromium。
 - **建议组合**：先用 #8/#12 拿根评论 ID，再以 `--comment-id` 跑本脚本并启用 `--expand-passes` 取回复体。
+
+## scripts/adapters/facebook/research_facebook_permalink_comments.py
+
+- **类型**：Adapter / Facebook 页面帖子 permalink 匿名渲染评论读取器
+- **能做什么**：以真实无头浏览器打开 Page 帖子 permalink，等待 DOM 渲染并滚动，抽取 `role=article` 的评论节点（作者、正文、相对时间、comment_id），写 `facebook-permalink-comments-result.json`。
+- **不能/边界**：不用已退役的 Comments 插件；普通 HTTP 返回 400，必须有浏览器引擎；不读 Cookie/凭据；`--wait-ms`/`--scrolls` 控制窗口，logged-out 仅首屏约 10 条评论，本次 `items=110` 含非评论节点，`complete` 未标真。
+- **正确用法**（从源码 argparse 得出；可复制命令）：
+  ```powershell
+  python -X utf8 "$S\adapters\facebook\research_facebook_permalink_comments.py" --url https://www.facebook.com/NASA/posts/1587860636042640 --wait-ms 4000 --scrolls 0 --output-dir "$OUT\fb_permalink"
+  ```
+  CLI：--url（必填）、--output-dir（必填）、--proxy、--wait-ms（12000）、--scrolls（3）、--headed；无单独 --timeout。
+- **当前实测**：`LIVE`；`2026-12-27T17:00:28+08:00`；exit 0，20.20s；命令：`python -X utf8 <script> --url https://www.facebook.com/NASA/posts/1587860636042640 --wait-ms 4000 --scrolls 0 --output-dir $R\fb_permalink`。 stdout：`{"schema": "research-facebook-permalink-comments-v1", "status": "ok", "stop_reason": "OK", "comments_returned": 110}`。 结果 `status=ok, stop_reason=OK, comments_returned=110, browser_used=true, cookies_read=false, credentials_persisted=false`；`items` 110 项（首项 `id=fb_0,kind=comment`）。 回执：`receipts/F_other_platforms/_runlog/fb_permalink_comments.json`。
+- **常见误判**：把 `comments_returned=110` 当 110 条独立评论（结果含 article 等非纯评论 DOM 节点，limitations 明确首屏仅约 10 条）；把 #9 插件退役等同于 permalink 不可用；把 `--wait-ms 4000` 当 HTTP 超时。
+- **依赖**：标准库 base64/json/pathlib + `playwright` + `_paths`。
+- **建议组合**：Facebook 匿名评论首选（本次最有效）；与 #8 反应/首屏数据、#11 回复体组合，覆盖正文+反应+回复。
 
 ## scripts/adapters/fliggy/research_fliggy_detail.py
 
@@ -394,6 +424,36 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **常见误判**：把 Reader 结果当直连 QQ 频道成功；把帖子预览当完整评论；把 bot-check 挑战当作本脚本已绕过。
 - **依赖**：标准库 urllib/hashlib/re/json + `_paths` + `research_jina_reader`。
 - **建议组合**：QQ 频道入口：先用本脚本发现频道/帖子链接，再把帖子 URL 交给 #28 与 #29 取评论与下一页回复。
+
+## scripts/adapters/qq/research_qq_channel_comments.py
+
+- **类型**：Adapter / QQ 频道帖子评论与自定义首屏窗口浏览器采集器
+- **能做什么**：在站点自有匿名浏览器上下文捕获 `GetFeedComments` RPC 响应并投影评论/回复；`--probe-cursor` 触发一次站点匿名续页重放；第二次匿名捕获把公开 `replyListNum` 从 1 改到 20，按 ID 合并以暴露首屏遗漏的回复。
+- **不能/边界**：不读 Cookie/token/头值/浏览器资料，只改公开请求字段；需要 Node + Playwright 桥；`--reply-list-num 0` 禁用二次捕获；计数只是 hint，`complete=false`。
+- **正确用法**（从源码 argparse 得出；可复制命令）：
+  ```powershell
+  python -X utf8 "$S\adapters\qq\research_qq_channel_comments.py" --url "https://pd.qq.com/s/example" --output-dir "$OUT\qq_comments" --probe-cursor --reply-list-num 20
+  ```
+  CLI：--url（必填）、--output-dir（必填）、--proxy、--timeout（45）、--probe-cursor（开关）、--reply-list-num（20，0 禁用）。
+- **当前实测**：CLI_HELP_ONLY；本组当前回执目录 `receipts/F_other_platforms/` 下无该脚本的 `_runlog`/结果记录，不引用其他组的实测或历史案例；未执行 LIVE（需具体公开帖子 URL 与浏览器桥）。
+- **常见误判**：把 `--probe-cursor` 当全量翻页开关（仅一次匿名续页重放）；把 `replyListNum` 当鉴权参数；把首屏捕获当完整评论树。
+- **依赖**：标准库 os/re/json/hashlib/subprocess + `_paths` + `research_tumblr_notes`（Node/Playwright 桥）。
+- **建议组合**：与 #29 串联：#28 取根评论与 `attachInfo`，#29 调 `GetNextPageReplies` 取下一页回复；#27 提供帖子 URL 发现。
+
+## scripts/adapters/qq/research_qq_channel_replies.py
+
+- **类型**：Adapter / QQ 频道下一页回复匿名 RPC 读取器
+- **能做什么**：从公开帖子页取得 `GetFeedComments` 根评论与每根 `attachInfo`，经捆绑浏览器桥以官方前端公开字段（`comment_id`/`attach_info`/`feed_id`/`page_size=5`/`guild_id`/`channel_id`）调用 `GetNextPageReplies`，写 `research-qq-channel-replies-v1`。
+- **不能/边界**：不读 Cookie/token/头值/浏览器资料；需要 #28 同页提供的公开字段与 Node/Playwright 桥；`--page-size`/`--max-pages` 限定窗口，结果 `complete=false`。
+- **正确用法**（从源码 argparse 得出；可复制命令）：
+  ```powershell
+  python -X utf8 "$S\adapters\qq\research_qq_channel_replies.py" --url "https://pd.qq.com/s/example" --output-dir "$OUT\qq_replies" --page-size 5 --max-pages 5
+  ```
+  CLI：--url（必填）、--output-dir（必填）、--proxy、--timeout（45）、--page-size（5）、--max-pages（20）。
+- **当前实测**：CLI_HELP_ONLY；本组当前回执目录 `receipts/F_other_platforms/` 下无该脚本的 `_runlog`/结果记录，不引用其他组的实测或历史案例；未执行 LIVE（需具体公开帖子 URL 与浏览器桥）。
+- **常见误判**：把 `page_size=5` 当回复总数；以为它能独立从零抓根评论（依赖页面已有的 `attachInfo`）；把公开 RPC 字段当作 token。
+- **依赖**：标准库 os/re/json/hashlib/subprocess + `_paths` + `research_qq_channel_comments`、`research_tumblr_notes`（Node/Playwright 桥）。
+- **建议组合**：紧接 #28 使用；先 #28 捕获根与 attachInfo，再本脚本扩下一页回复，#27 负责频道/帖子发现。
 
 ## scripts/adapters/sohu/research_sohu_author_feed.py
 

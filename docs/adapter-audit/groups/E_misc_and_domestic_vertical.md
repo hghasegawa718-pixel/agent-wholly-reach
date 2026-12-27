@@ -12,6 +12,40 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 
 注意：命令中的 `$OUT` 在实测时指向 `runs/<id>/out` 等一次性目录；所有写入型脚本（14、39）与 `--send` 选项（17、24、26、35、36、37、53）在本次审计中均未执行真实写入/付费/登录请求。
 
+## scripts/adapters/amap/research_amap_review_gate.py
+
+- **类型**：Adapter / 高德 POI 评论匿名边界取证（浏览器桥）
+- **能做什么**：用全新匿名非持久浏览器打开高德地点页，捕获站点自身发出的 /ssr/api/getPoiComment?id=<poi> 响应，按反自动化特征分类并把原始响应投影与 SHA-256 存盘（schema research-amap-review-gate-v1）。
+- **不能/边界**：不读 Cookie/token/浏览器配置、不解 x5secdata 或验证码；实际拿到的是平台反爬边界而非评论正文；必须启动 Node + Playwright 无头浏览器。
+- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
+  ```powershell
+  python -X utf8 "$S\adapters\amap\research_amap_review_gate.py" --poi-id B000A83C6F --output-dir "$R\runs\01_amap_review_gate\out" --timeout 30
+  ```
+  CLI 参数：--poi-id（必填）；--output-dir（必填）；--proxy；--timeout [default=90]。
+- **当前实测**：`LIVE`；`2026-12-27T17:01:17+08:00`；exit=2，compile=true，elapsed=17.09s；审计方法：CLI 真实最小调用；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/01_amap_review_gate/receipt.json`。
+  - stdout 关键输出：{"schema": "research-amap-review-gate-v1", "status": "failed", "classification": "no_api_response", "receipts": []}
+  - artifacts：`out/amap-review-gate-result.json`（相对于 `runs/01_amap_review_gate/`）。
+- **常见误判**：把 failed/no_api_response 当作“该 POI 没有评论”或脚本故障；把浏览器捕获误当匿名直连 HTTP 能力；忽略 --timeout 是整体浏览器任务预算。
+- **依赖**：标准库 + research_tumblr_notes.bridge_path/node_executable/playwright_modules + assets/browser-bridge/pw.mjs + Node/Playwright/Chromium。
+- **建议组合**：与 02 的高德搜索边界取证配对，构成高德匿名可达性证据；评论正文改用 03 百度地图 comments 或 09 携程 comments 等可取端点。
+
+## scripts/adapters/amap/research_amap_search_browser.py
+
+- **类型**：Adapter / 高德 POI 搜索匿名边界取证（浏览器桥）
+- **能做什么**：用全新非持久匿名浏览器加载高德搜索页，捕获站点自身 /service/poiInfo 请求，保存脱敏 URL 与响应体并给出类型化边界分类。
+- **不能/边界**：不读 Cookie/token/配置、不解题；反自动化响应被记录为边界而不是 POI 列表；需 Node + Playwright 浏览器。
+- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
+  ```powershell
+  python -X utf8 "$S\adapters\amap\research_amap_search_browser.py" --query 火锅 --city 110000 --output-dir "$R\runs\02_amap_search_browser\out" --timeout 30
+  ```
+  CLI 参数：--output-dir（必填）；--query [default='火锅']；--city [default='110000']；--proxy；--timeout [default=90]。
+- **当前实测**：`LIVE`；`2026-12-27T17:01:34+08:00`；exit=2，compile=true，elapsed=15.68s；审计方法：CLI 真实最小调用；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/02_amap_search_browser/receipt.json`。
+  - stdout 关键输出：{"schema": "research-amap-search-browser-v1", "status": "failed", "classification": "no_poi_response", "receipts": []}
+  - artifacts：`out/amap-search-result.json`（相对于 `runs/02_amap_search_browser/`）。
+- **常见误判**：把 anti-automation 当空搜索结果；把 --query/--city 默认值当成任意城市都可用；以为无需浏览器进程。
+- **依赖**：标准库 + research_tumblr_notes 浏览器桥 + Node/Playwright/Chromium。
+- **建议组合**：与 01 一起作为高德“匿名浏览器可达性”双证据；需要真实 POI 数据时转 04 百度地图 places 或 09 携程。
+
 ## scripts/adapters/baidu/research_baidu_map_comments.py
 
 - **类型**：Adapter / 百度地图 POI 评论（choicepage 公开接口）
