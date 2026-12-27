@@ -58,3 +58,5 @@ python scripts/runtime/research_cloakbrowser.py --url https://example.com --outp
 1. **先平台专用，后通用；先静态 HTTP，后 TLS，后无头，最后才 CloakBrowser。**
 2. **`status=ok`/exit 0/health ok 不是全量或目标成功；先看 `items/comments`、`total_hint`、`has_more`、`complete`、`via/attempts`。**
 3. **第三方索引、Reader、推荐流、免费导出、浏览器结果都要标注来源/边界；0 评论/空样本不能判死适配器。**
+
+> **视频平台硬规则**：对 B站/YouTube/抖音/快手/TikTok/Instagram Reel/X/微信视频号/微博/Tumblr 等候选视频，必须尽可能实际下载本体到隔离目录并保留哈希/元数据，再做逐帧画面 + 独立音轨转写 + 字幕/评论交叉核验；只读标题/封面/评论/摘要不算看完。下载失败必须记录 URL、错误与替代通道，不能把未下载写成已看完。详见 README「视频平台取证」章节。

@@ -24,16 +24,17 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 > - **文档导航**：[ROLES.md](docs/adapter-audit/ROLES.md) · [RUNTIME_CRAWLER_GUIDE.md](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md) · [PLATFORM_LIVE_MATRIX.md](docs/adapter-audit/PLATFORM_LIVE_MATRIX.md) · [CAPABILITY_MATRIX.md](docs/adapter-audit/CAPABILITY_MATRIX.md) · [ANTI_MISTAKES.md](docs/adapter-audit/ANTI_MISTAKES.md) · [CATALOG.md](docs/adapter-audit/CATALOG.md) · [VERIFICATION_GAPS.md](docs/adapter-audit/VERIFICATION_GAPS.md) · 逐脚本 `docs/adapter-audit/groups/`。
 > - **清理/实测摘要**：已删付费/API-key/凭据 18 + 平台实测无用 8（TikTok CLI、Facebook permalink、Douban group_topic、Amap 两脚本、QQ comments/replies）+ 新增 Yahoo helper；平台真实回归见平台矩阵；`mdream` 复测成功；Camoufox health ok 但 live 曾挂起；写门禁/隐私门禁实测见 `VERIFICATION_GAPS.md`。
 
-## B站视频取证：逐帧细看画面 + 独立转写音频（DRL/AWR 同一硬规则）
+## 视频平台取证：候选视频必须尽可能下载 + 逐帧画面 + 独立音轨转写（DRL/AWR 同一硬规则）
 
-> 只要任务涉及B站视频（BV/av/短链/下载文件/录屏/转载/合集），**必须同时做两路取证**：①下载可读视频后**逐帧/高频抽帧截图并逐张看图**；②从同一文件提取音轨做带时间码的转写。只拿到标题、简介、字幕、评论、ASR文本或几张代表帧，都不算读完视频。音乐/无旁白/纯字幕视频也要抽帧细看，并对音轨做静音/环境声/音乐检查。
+> 适用于 **B站、YouTube、抖音、快手、TikTok、Instagram Reel/视频帖、X 视频、微信视频号、微博视频、Tumblr 等一切视频平台**，以及本地视频/录屏/转载/合集。**候选视频不能只停留在标题、封面、简介、评论、字幕或平台摘要：必须尽可能把可访问的原视频/音频实际下载到隔离目录（记录 URL、大小、SHA-256、分辨率/时长/编码），再做画面 + 音轨 + 元数据 + 字幕/评论交叉核验。** 只拿到标题、简介、字幕、评论、ASR 文本或几张代表帧，都不算读完视频；音乐/无旁白/纯字幕视频也要抽帧细看并检查音轨静音/环境声/音乐。
 
-1. **先保存元数据与可得字幕**：`python awr.py get "<B站URL>" --format json --full --save meta.json`（或WBI/评论适配器）记下 BV/UP/标题/发布时间/分P/时长/字幕状态；这些只是索引，不替代原画面与原声。
-2. **画面通道（逐帧截图细看）**：下载公开视频后，用 `ffmpeg` 抽取每个时间点的原始截图（常规至少 **1 fps**；字幕切换、道具、手部动作、快速剪辑、疑点区间用 **2–5 fps 或逐帧**），保留 `frames/<timestamp>_<index>.jpg` 与帧号；先看 contact sheet 定位事件，再用宿主看图工具逐张读原帧。**禁止只看封面/少量代表帧/OCR文本**；OCR、自动字幕只是辅助，需与实际画面核对。
-3. **音频通道（独立转写）**：从同一视频提取音轨（如 `ffmpeg -i video -vn -ac 1 -ar 16000 audio.wav`），用ASR生成带时间码的逐字稿；关键台词、专名、数字、年份用更高精度模型、人耳或原始字幕复核。`faster-whisper tiny`只作初稿；无旁白也要确认静音/音乐/音效情况。
-4. **对齐与留证**：每条重要发现写成 `时间码/帧文件名 + 画面实际所见 + 口播/音轨转写 + 两者是否一致 + 置信度`。口播与字幕冲突、广告/植入、二创错配、删帧/拼接都要记录。禁止只凭转写写“视频讲了什么”，也禁止只凭截图猜声音和语境。
-5. **推荐工具链**：`scripts/runtime/research_media_full_read.py` 可做初始抽帧/联系表/音轨草稿；默认代表帧不够时，必须用 `ffmpeg` 加密抽帧并**逐张人工看图**，同时独立转写音轨。不要用OCR结果冒充“看过画面”。
-6. **入库**：把帧图路径、音频转写文件、时间码对照表写入案卷/报告；结论只引实际逐帧看过、实际听过/转写核对过的片段。
+1. **候选筛选与下载（先下载，再判断）**：从搜索/列表/评论/推荐/合集/账号时间线发现的候选视频，先保存候选 manifest（平台、URL/ID、标题、作者、时长、封面、发现来源/时间）；对**所有进入最终候选、拟引用或拟以“同源/排除”为由处理的公开视频，尽可能实际下载本体**，不要只看标题/封面/评论就排除或下结论。下载优先用随包 `research_video_ytdlp.py --mode video ...` 或 `research_media_full_read.py --url ... --output-dir ...`（具体参数按脚本 `--help`；支持有界大小/时长/本地文件）；保留原文件/哈希/大小/时长/分辨率/编码。优先原清晰度；受大小/地区/登录/DRM 限制时记录降级/缺口，**下载失败必须有回执**（URL/ID、平台、错误、尝试过的工具/通道、是否找到镜像/复用本地文件/录屏）；不能悄悄用搜索摘要/评论替代视频本体，也不能把“未下载”写成“已看完”。
+2. **先保存元数据与可得字幕**：`python awr.py get "<视频URL>" --format json --full --save meta.json`（或平台专用适配器）记下平台/ID/作者/标题/发布时间/时长/字幕状态；这些只是索引，不替代原画面与原声。
+3. **画面通道（逐帧截图细看）**：下载公开视频后，用 `ffmpeg` 抽取每个时间点的原始截图（常规至少 **1 fps**；字幕切换、道具、手部动作、快速剪辑、疑点区间用 **2–5 fps 或逐帧**），保留 `frames/<timestamp>_<index>.jpg` 与帧号；先看 contact sheet 定位事件，再用宿主看图工具逐张读原帧。**禁止只看封面/少量代表帧/OCR 文本**；OCR、自动字幕只是辅助，需与实际画面核对。
+4. **音频通道（独立转写）**：从同一视频提取音轨（如 `ffmpeg -i video -vn -ac 1 -ar 16000 audio.wav`），用 ASR 生成带时间码的逐字稿；关键台词、专名、数字、年份用更高精度模型、人耳或原始字幕复核。`faster-whisper tiny` 只作初稿；无旁白也要确认静音/音乐/音效情况。
+5. **对齐与留证**：每条重要发现写成 `时间码/帧文件名 + 画面实际所见 + 口播/音轨转写 + 两者是否一致 + 置信度`。口播与字幕冲突、广告/植入、二创错配、删帧/拼接都要记录。禁止只凭转写写“视频讲了什么”，也禁止只凭截图猜声音和语境。
+6. **推荐工具链**：`scripts/runtime/research_media_full_read.py` 可做下载（有界）/抽帧/联系表/音轨草稿；`research_video_ytdlp.py` 可按需下载/搜索/读取元数据；默认代表帧不够时，必须用 `ffmpeg` 加密抽帧并**逐张人工看图**，同时独立转写音轨。不要用 OCR 结果冒充“看过画面”。
+7. **入库与覆盖记录**：把候选 manifest、原视频/哈希、帧图路径、音频转写文件、时间码对照表、下载失败/降级回执写入案卷/报告；写清“候选 N 个 / 实际下载 M 个 / 未下载原因”；结论只引实际逐帧看过、实际听过/转写核对过的片段。
 
 ## 先读：互联网侦探 AI Agent 防呆（《互联网大冒险》蒸馏）
 
