@@ -2030,6 +2030,144 @@ def _sign_replay_rung(key: str, need: str) -> dict | None:
     )
 
 
+def search_via_yahoo(query: str, *, site: str = "", limit: int = 8,
+                     timeout: float = 25.0, proxy: str | None = None) -> dict:
+    """Site-restricted public Yahoo index fallback (no API key).
+
+    Used after the reader/DDG route is empty or blocked.  This is a public
+    search index, not a platform-native search API; callers label it
+    via=yahoo_public_index and keep the domain filter strict.
+    """
+    q = f"site:{site} {query}".strip() if site else query
+    url = "https://search.yahoo.com/search?" + urllib.parse.urlencode({"p": q})
+    body = ""
+    got = {"status": None, "error": "not_attempted"}
+    for attempt in range(5):
+        try:
+            import requests
+            sess = requests.Session()
+            sess.trust_env = False
+            rr = sess.get(url, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                "Accept-Language": "zh-CN,zh;q=0.9", "Accept": "text/html,application/xhtml+xml",
+                "Connection": "close"}, proxies=({"http": proxy, "https": proxy} if proxy else None),
+                timeout=timeout)
+            body = rr.text
+            got = {"status": rr.status_code, "error": ("" if rr.status_code == 200 else f"HTTP {rr.status_code}")}
+            if rr.status_code < 500:
+                break
+        except Exception as exc:
+            body = ""
+            got = {"status": None, "error": f"{type(exc).__name__}: {exc}"[:200]}
+        if attempt < 4:
+            time.sleep(0.8 * (attempt + 1))
+    hits: list[dict] = []
+    seen: set[str] = set()
+    error = got.get("error") or ""
+    try:
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(body, "html.parser")
+        for d in soup.select("div.algo"):
+            a = d.select_one("a[href]")
+            if not a:
+                continue
+            href = a.get("href", "")
+            m = re.search(r"/RU=([^/]+)/", href)
+            target = urllib.parse.unquote(m.group(1)) if m else href
+            host = _host_of(target)
+            if not target.startswith(("http://", "https://")) or not host:
+                continue
+            if site and not (host == site or host.endswith("." + site)):
+                continue
+            if target in seen:
+                continue
+            seen.add(target)
+            title = " ".join(a.get_text(" ", strip=True).split())
+            snippet = " ".join(d.get_text(" ", strip=True).split())
+            if not title:
+                continue
+            hits.append({"title": title[:240], "url": target, "host": host,
+                         "snippet": snippet[:320], "via": "yahoo_public_index"})
+            if len(hits) >= max(1, limit):
+                break
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"[:200]
+    if not hits and not error:
+        error = "no_result_links"
+    return {"ok": bool(hits), "via": "yahoo_public_index", "query": q,
+            "status": got.get("status"), "error": "" if hits else error,
+            "items": hits, "raw_chars": len(body)}
+
+
+def search_via_bing(query: str, *, site: str = "", limit: int = 8,
+                    timeout: float = 25.0, proxy: str | None = None) -> dict:
+    """Site-restricted Bing HTML public-index fallback (no API key)."""
+    q = f"site:{site} {query}".strip() if site else query
+    url = "https://www.bing.com/search"
+    body = ""
+    got = {"status": None, "error": "not_attempted"}
+    for attempt in range(4):
+        try:
+            import requests
+            sess = requests.Session(); sess.trust_env = False
+            rr = sess.get(url, params={"q": q, "count": str(max(4, min(limit * 2, 20)))},
+                          headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                                   "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.7"},
+                          proxies=({"http": proxy, "https": proxy} if proxy else None),
+                          timeout=timeout)
+            body = rr.text
+            got = {"status": rr.status_code, "error": ("" if rr.status_code == 200 else f"HTTP {rr.status_code}")}
+            if rr.status_code < 500:
+                break
+        except Exception as exc:
+            body = ""; got = {"status": None, "error": f"{type(exc).__name__}: {exc}"[:200]}
+        if attempt < 3:
+            time.sleep(0.7 * (attempt + 1))
+    import base64
+    hits: list[dict] = []; seen: set[str] = set(); error = got.get("error") or ""
+    try:
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(body, "html.parser")
+        for block in soup.select("li.b_algo"):
+            a = block.select_one("h2 a")
+            if not a:
+                continue
+            href = a.get("href", "")
+            if "bing.com/ck/a" in href:
+                query_params = urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
+                encoded = (query_params.get("u") or [""])[0]
+                if encoded.startswith("a1"):
+                    b = encoded[2:]
+                    b += "=" * (-len(b) % 4)
+                    try:
+                        href = base64.urlsafe_b64decode(b.encode("ascii")).decode("utf-8", "replace")
+                    except Exception:
+                        pass
+            host = _host_of(href)
+            if not href.startswith(("http://", "https://")) or not host:
+                continue
+            if site and not (host == site or host.endswith("." + site)):
+                continue
+            if href in seen:
+                continue
+            seen.add(href)
+            title = " ".join(a.get_text(" ", strip=True).split())
+            snippet = " ".join(block.get_text(" ", strip=True).split())
+            if not title:
+                continue
+            hits.append({"title": title[:240], "url": href, "host": host,
+                         "snippet": snippet[:320], "via": "bing_public_index"})
+            if len(hits) >= max(1, limit):
+                break
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"[:200]
+    if not hits and not error:
+        error = "no_result_links"
+    return {"ok": bool(hits), "via": "bing_public_index", "query": q,
+            "status": got.get("status"), "error": "" if hits else error,
+            "items": hits, "raw_chars": len(body)}
+
+
 def platform_fallbacks(platform: str, need: str = "auto") -> list[dict]:
     """Ordered next routes after ``PLATFORM_BLOCKED`` / ``LOGIN_REQUIRED``.
 
@@ -2525,7 +2663,7 @@ SITE_DOMAINS: dict[str, str] = {
     "x": "x.com", "instagram": "instagram.com", "facebook": "facebook.com",
     "tiktok": "tiktok.com", "tumblr": "tumblr.com", "bluesky": "bsky.app",
     "xianyu": "goofish.com", "dianping": "dianping.com", "jd": "jd.com",
-    "taobao": "taobao.com", "qq_channel": "channels.weixin.qq.com",
+    "taobao": "taobao.com", "qq_channel": "pd.qq.com",
     "xiaoyuzhou": "xiaoyuzhoufm.com", "linkedin": "linkedin.com", "boss": "zhipin.com",
     "amap": "amap.com", "v2ex": "v2ex.com", "xueqiu": "xueqiu.com", "fliggy": "fliggy.com",
 }

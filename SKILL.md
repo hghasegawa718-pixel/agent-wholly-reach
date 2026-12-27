@@ -137,6 +137,15 @@ python awr.py domain "example.com"
 
 **交付包**：`dist/*-slim.zip` 为通过 4 重隔离门禁的精简档（排除历史回执、本地缓存与 `.venv`），解压即可 `python awr.py` 直跑或运行 `bootstrap.ps1` 建虚拟环境。边界见 `MANIFEST.md`。
 
+### AWR `find` 跨平台发现：默认全平台（2026-12-27）
+
+- `awr.py find <query>` 默认等价于 `--platforms all`，覆盖 `available_platforms()` 的 **全部 36 个注册平台**；`auto/all/matrix` 不再只跑旧的 5 个默认或 11 个 builtin/http。
+- **26 个原生分支**（21 个既有 + 新增 `amap`/`youtube`/`x`/`tiktok`/`xueqiu`；`tmall` 为 taobao 别名）走平台专用/公开接口：`amap`→POI 搜索、`youtube`→yt-dlp search、`x`→anonTweet search、`tiktok`→TikTok CLI（缺 binary/walled 则降级）、`xueqiu`→股票搜索；其余既有分支见 `cli._FIND_BUILTIN`/`_FIND_HTTP_SEARCH`。
+- **10 个 reader-only 平台**（`boss,ctrip,douban,facebook,fliggy,kuaishou,linkedin,mafengwo,qq_channel,tumblr`）没有原生匿名关键词接口：先用 reader/DDG，再用 **Yahoo public index**、再用 **Bing public index** 做 `site:` 限定检索；`adapter=false, reader_only=true, fallback_used=yahoo_public_index|bing_public_index`，不冒充原生搜索。
+- 任一平台无命中且公共索引 200 无结果 → `status=empty, stop_reason=EMPTY`；原生硬错误（如 `PROVIDER_WALL`）保留；不再静默 `ADAPTER_MISSING`。
+- `platforms_summary[].adapter` 只在有原生 find 分支时为 true；`fallback_used` 仅在 reader/Yahoo/Bing 实际命中时填；每个平台都有一条 summary，不得把某平台漏掉。
+- 实测 `find "静音键盘" --platforms all`：36/36 平台均进入 summary；Yahoo/Bing 兜底可返回 `ctrip/boss/douban/facebook/fliggy/kuaishou/linkedin/mafengwo/tumblr` 等站点结果；`tiktok` 原生 walled 后会继续公共索引兜底。
+
 ## 反墙：平台不可读 / 不可达时怎么走（3.2）
 
 墙上失败不是"内容不存在"。每条链路都会返回 `bypass.attempts`（逐级结果）与 `fallback_chain`（下一步可试什么），

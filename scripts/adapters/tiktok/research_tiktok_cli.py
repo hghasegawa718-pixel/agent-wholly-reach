@@ -35,8 +35,16 @@ from urllib.parse import urlsplit
 
 SCHEMA = "research-tiktok-cli-v1"
 ASSET_DIR = _SKILL_ROOT / "assets" / "tiktok-cli"
-MANIFEST = ASSET_DIR / "manifest.json"
-BINARY = ASSET_DIR / "tt.exe"
+_BINARY_CANDIDATES = [
+    ASSET_DIR / "tt.exe",
+    _SKILL_ROOT / "assets" / "tiktok-cli-0.2.1" / "tt.exe",
+    _SKILL_ROOT.parent / "deep-research-loop" / "assets" / "tiktok-cli" / "tt.exe",
+    _SKILL_ROOT.parent / "deep-research-loop" / "assets" / "tiktok-cli-0.2.1" / "tt.exe",
+    Path.home() / ".codex" / "skills" / "deep-research-loop" / "assets" / "tiktok-cli" / "tt.exe",
+    Path.home() / ".codex" / "skills" / "deep-research-loop" / "assets" / "tiktok-cli-0.2.1" / "tt.exe",
+]
+BINARY = next((p for p in _BINARY_CANDIDATES if p.is_file() and (p.parent / "manifest.json").is_file()), ASSET_DIR / "tt.exe")
+MANIFEST = BINARY.parent / "manifest.json"
 MODES = {"video", "raw", "user", "posts", "comments", "replies", "search",
          "users", "hashtag", "sound", "trending", "discover"}
 ID_RE = re.compile(r"^[A-Za-z0-9_@\-]{1,120}$")
@@ -138,7 +146,10 @@ def run(args: argparse.Namespace) -> int:
     if args.mode not in MODES:
         raise ValueError("unsupported_tiktok_cli_mode")
     target = (args.target or "").strip() or None
-    if target and not ID_RE.fullmatch(target):
+    id_only_modes = {"video", "raw", "comments", "replies"}
+    if target and args.mode in id_only_modes and not ID_RE.fullmatch(target):
+        raise ValueError("invalid_target")
+    if target and args.mode not in id_only_modes and len(target) > 200:
         raise ValueError("invalid_target")
     if args.mode in ("video", "raw", "comments", "replies") and not target:
         raise ValueError("target_required")

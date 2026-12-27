@@ -2572,10 +2572,19 @@ def _cmd_search(args) -> int:
 # list: any name bypass_kernel.resolve_platform() knows is accepted by `find`,
 # and a platform without a built-in adapter reports ADAPTER_MISSING plus its
 # fallback chain instead of being rejected at the door.
-_FIND_BUILTIN = ("bilibili", "wikipedia", "weibo", "wechat", "baidu_map", "hn", "github")
+_FIND_BUILTIN = (
+    "bilibili", "wikipedia", "weibo", "wechat", "baidu_map", "hn", "github",
+    "tieba", "xiaohongshu", "dianping", "zhihu", "smzdm", "jd", "taobao", "tmall",
+    "douyin", "xianyu", "instagram", "amap", "youtube", "x", "tiktok", "xueqiu",
+)
 _FIND_PLATFORMS = _FIND_BUILTIN  # backwards-compatible alias
 _FIND_HTTP_SEARCH = ("bluesky", "xiaoyuzhou", "reddit", "v2ex")
-_FIND_DEFAULT = "bilibili,wikipedia,weibo,wechat,baidu_map"
+# Registered platforms with no native keyword endpoint in AWR's anonymous tier:
+# they are still attempted via the reader-rendered public index search and are
+# reported with adapter=false + fallback_used, never silently skipped.
+_FIND_READER_ONLY = ("boss", "ctrip", "douban", "facebook", "fliggy", "kuaishou",
+                     "linkedin", "mafengwo", "qq_channel", "tumblr")
+_FIND_DEFAULT = "all"
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -2688,6 +2697,32 @@ def _find_http_search(platform: str, query: str, limit: int, timeout: int,
                     "likes": row.get("score"),
                     "published": row.get("created_utc"),
                 })
+    elif platform == "v2ex":
+        qs = urllib.parse.urlencode({"q": query, "size": cap})
+        data, err = _find_http_json(f"https://www.sov2ex.com/api/search?{qs}",
+                                    timeout, proxy_url, ua=bypass_kernel.BROWSER_UA)
+        if err:
+            stop_reason = err
+        elif isinstance(data, dict):
+            for row in (data.get("hits") or [])[:limit]:
+                src = row.get("_source") if isinstance(row.get("_source"), dict) else {}
+                tid = str(src.get("id") or row.get("_id") or "")
+                hits.append({
+                    "id": f"v2ex:{tid}",
+                    "kind": "search_hit",
+                    "source": "v2ex",
+                    "title": src.get("title") or "",
+                    "author": src.get("member"),
+                    "url": (f"https://www.v2ex.com/t/{tid}" if tid else None),
+                    "snippet": str(src.get("content") or "")[:320] or None,
+                    "views": src.get("replies"),
+                    "likes": None,
+                    "published": src.get("created"),
+                })
+            if hits:
+                stop_reason = None
+            else:
+                stop_reason = "EMPTY"
     else:
         stop_reason = "ADAPTER_MISSING"
     return hits, stop_reason
@@ -3356,7 +3391,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                         "source": "baidu_map",
                         "title": row.get("name"),
                         "author": None,
-                        "url": None,
+                        "url": "https://map.baidu.com/search/" + urllib.parse.quote(str(row.get("name") or query)) + "/",
                         "snippet": snip or None,
                         "views": row.get("comment_count_hint"),
                         "likes": None,
@@ -3366,19 +3401,166 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     stop_reason = None
             status = "ok" if hits else "empty"
 
+    elif platform == "amap":
+        script = find_script("research_amap_search_browser.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"; status = "error"
+        else:
+            pdir = base_out / "amap_search"
+            argv = ["--query", query, "--city", city or "北京", "--output-dir", str(pdir),
+                    "--timeout", str(max(30, min(timeout, 180)))]
+            if proxy_url:
+                argv += ["--proxy", proxy_url]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, max(timeout, 30) + 60)
+            data, _ = _read_receipt_json(pdir / "amap-search-result.json")
+            if isinstance(data, dict):
+                if data.get("status") == "ok":
+                    for row in (data.get("items") or [])[:limit]:
+                        pid = str(row.get("id") or "")
+                        hits.append({"id": pid, "kind": "search_hit", "source": "amap",
+                                     "title": row.get("name"), "author": None,
+                                     "url": (f"https://www.amap.com/place/{pid}" if pid else None),
+                                     "snippet": str(row.get("address") or "")[:320] or None,
+                                     "views": None, "likes": None, "published": None,
+                                     "via": data.get("direct_fallback") or "amap_search_browser"})
+                    if hits:
+                        stop_reason = None
+                if not hits:
+                    stop_reason = data.get("classification") or data.get("stop_reason") or "EMPTY"
+            status = "ok" if hits else "empty"
+
+    elif platform == "youtube":
+        script = find_script("research_video_ytdlp.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"; status = "error"
+        else:
+            pdir = base_out / "youtube_search"
+            argv = ["--search-query", query, "--platform", "youtube",
+                    "--limit", str(min(max(limit, 1), 10)), "--mode", "metadata",
+                    "--output-dir", str(pdir), "--timeout", str(max(20, min(timeout, 120)))]
+            if proxy_url:
+                argv += ["--proxy", proxy_url]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 40)
+            data, _ = _read_receipt_json(pdir / "ytdlp-result.json")
+            if isinstance(data, dict):
+                for row in (data.get("candidates") or [])[:limit]:
+                    hits.append({"id": str(row.get("id") or row.get("url") or ""),
+                                 "kind": "search_hit", "source": "youtube",
+                                 "title": row.get("title"), "author": row.get("uploader"),
+                                 "url": row.get("url"), "snippet": None, "views": None,
+                                 "likes": None, "published": None, "via": "yt_dlp_search"})
+                if hits:
+                    stop_reason = None
+                else:
+                    stop_reason = data.get("failure_category") or data.get("status") or "EMPTY"
+            status = "ok" if hits else "empty"
+
+    elif platform == "x":
+        script = find_script("research_anon_tweet.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"; status = "error"
+        else:
+            pdir = base_out / "x_search"
+            argv = ["--mode", "search", "--query", query, "--pages", "1",
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            if proxy_url:
+                argv += ["--proxy", proxy_url]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
+            data, _ = _read_receipt_json(pdir / "anon-tweet-result.json")
+            if isinstance(data, dict):
+                for row in (data.get("items") or [])[:limit]:
+                    text = str(row.get("text") or "")
+                    hits.append({"id": str(row.get("id") or row.get("url") or ""),
+                                 "kind": "search_hit", "source": "x",
+                                 "title": text[:120], "author": row.get("author_screen_name") or row.get("author_name"),
+                                 "url": row.get("url"), "snippet": text[:320] or None,
+                                 "views": None, "likes": row.get("favorite_count"),
+                                 "published": row.get("created_at"), "via": "anonTweet_public_BFF"})
+                if hits:
+                    stop_reason = None
+                else:
+                    stop_reason = data.get("status") or data.get("error") or "EMPTY"
+            status = "ok" if hits else "empty"
+
+    elif platform == "tiktok":
+        script = find_script("research_tiktok_cli.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"; status = "error"
+        else:
+            pdir = base_out / "tiktok_search"
+            argv = ["--mode", "search", "--target", query, "--limit", str(min(max(limit, 1), 10)),
+                    "--output-dir", str(pdir), "--timeout", str(max(15, min(timeout, 90)))]
+            if proxy_url:
+                argv += ["--proxy", proxy_url]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
+            data, _ = _read_receipt_json(pdir / "tiktok-cli-result.json")
+            if isinstance(data, dict):
+                for row in (data.get("records") or [])[:limit]:
+                    author = row.get("author")
+                    if isinstance(author, dict):
+                        author = author.get("unique_id") or author.get("nickname")
+                    rid = row.get("id") or row.get("aweme_id") or row.get("video_id")
+                    stats = row.get("stats") if isinstance(row.get("stats"), dict) else {}
+                    hits.append({"id": str(rid or row.get("url") or ""), "kind": "search_hit",
+                                 "source": "tiktok", "title": row.get("desc") or row.get("title") or row.get("text"),
+                                 "author": author, "url": row.get("url") or (f"https://www.tiktok.com/video/{rid}" if rid else None),
+                                 "snippet": str(row.get("desc") or row.get("title") or "")[:320] or None,
+                                 "views": stats.get("playCount") or row.get("play_count"),
+                                 "likes": stats.get("diggCount") or row.get("digg_count"), "published": row.get("create_time"),
+                                 "via": "tiktok-cli"})
+                if hits:
+                    stop_reason = None
+                else:
+                    stop_reason = data.get("error") or data.get("status") or "EMPTY"
+            else:
+                stop_reason = "ADAPTER_RUNTIME_MISSING"
+            status = "ok" if hits else "empty"
+
+    elif platform == "xueqiu":
+        script = find_script("research_xueqiu.py")
+        if script is None:
+            stop_reason = "ADAPTER_MISSING"; status = "error"
+        else:
+            pdir = base_out / "xueqiu_search"
+            argv = ["--mode", "search", "--query", query, "--limit", str(min(max(limit, 1), 20)),
+                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
+            if proxy_url:
+                argv += ["--proxy", proxy_url]
+            env, _ = _child_env(proxy_url=proxy_url)
+            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
+            data, _ = _read_receipt_json(pdir / "result.json")
+            if isinstance(data, dict):
+                for row in (data.get("items") or [])[:limit]:
+                    rid = str(row.get("id") or "")
+                    hits.append({"id": rid, "kind": "search_hit", "source": "xueqiu",
+                                 "title": row.get("title"), "author": None,
+                                 "url": (f"https://xueqiu.com/S/{rid}" if rid else None),
+                                 "snippet": str(row.get("text") or "")[:320] or None,
+                                 "views": None, "likes": None, "published": None, "via": "xueqiu_anonymous_token"})
+                if hits:
+                    stop_reason = None
+                else:
+                    stop_reason = data.get("stop_reason") or "EMPTY"
+            status = "ok" if hits else "empty"
+
     elif platform in _FIND_HTTP_SEARCH:
         hits, stop_reason = _find_http_search(platform, query, limit, timeout, proxy_url)
         status = "ok" if hits else ("empty" if stop_reason in (None, "ACCESS_DENIED")
                                     else "error")
 
     else:
-        # Accepted platform, but no bundled keyword adapter: say so plus the
-        # routes a caller can still try, instead of a hard whitelist rejection.
-        stop_reason = "ADAPTER_MISSING"
+        # No native anonymous keyword endpoint is wired for this registered
+        # platform. Mark it explicitly; the reader-rendered public index below
+        # still attempts a site-restricted search.
+        stop_reason = "READER_FALLBACK_ONLY" if platform in _FIND_READER_ONLY else "ADAPTER_MISSING"
         status = "error"
 
     fallback_used = ""
-    if not hits and stop_reason not in (None, ""):
+    if not hits:
         # Last resort: search through a reader-rendered engine. This is what
         # keeps `find` producing results when the platform's own search page
         # answers with a captcha (搜狗 SourceVerifyCode / 微博 LOGIN_REQUIRED).
@@ -3411,7 +3593,59 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             status = "ok"
             fallback_used = reader["via"]
         else:
-            stop_reason = stop_reason or "NO_DATA"
+            # Jina/DDG is often empty from mainland exits; try the
+            # site-restricted Yahoo public index before declaring a boundary.
+            try:
+                yahoo = bypass_kernel.search_via_yahoo(
+                    query, site=site, limit=max(1, min(limit, 10)),
+                    timeout=max(15, min(timeout, 40)), proxy=proxy_url or None)
+            except Exception as exc:  # noqa: BLE001
+                yahoo = {"ok": False, "items": [], "error": f"{type(exc).__name__}: {exc}"}
+            if yahoo.get("ok"):
+                for row in yahoo["items"]:
+                    hits.append({
+                        "id": row["url"],
+                        "kind": "search_hit",
+                        "source": platform,
+                        "title": (row.get("title") or "")[:160],
+                        "author": None,
+                        "url": row["url"],
+                        "snippet": row.get("snippet"),
+                        "views": None,
+                        "likes": None,
+                        "published": None,
+                        "via": yahoo.get("via", "yahoo_public_index"),
+                        "via_host": row.get("host"),
+                    })
+                stop_reason = None
+                status = "ok"
+                fallback_used = yahoo.get("via", "yahoo_public_index")
+            else:
+                if not hits:
+                    try:
+                        bing = bypass_kernel.search_via_bing(
+                            query, site=site, limit=max(1, min(limit, 10)),
+                            timeout=max(15, min(timeout, 40)), proxy=proxy_url or None)
+                    except Exception as exc:  # noqa: BLE001
+                        bing = {"ok": False, "items": [], "error": f"{type(exc).__name__}: {exc}"}
+                    if bing.get("ok"):
+                        for row in bing["items"]:
+                            hits.append({"id": row["url"], "kind": "search_hit", "source": platform,
+                                         "title": (row.get("title") or "")[:160], "author": None,
+                                         "url": row["url"], "snippet": row.get("snippet"),
+                                         "views": None, "likes": None, "published": None,
+                                         "via": bing.get("via", "bing_public_index"),
+                                         "via_host": row.get("host")})
+                        stop_reason = None; status = "ok"; fallback_used = bing.get("via", "bing_public_index")
+                if not hits:
+                    # A 200 search page with zero target-domain links is an
+                    # observed empty window (not an adapter crash).  Keep hard
+                    # native errors such as PROVIDER_WALL visible.
+                    if (yahoo.get("status") == 200 or bing.get("status") == 200) and not yahoo.get("items") and not bing.get("items"):
+                        if stop_reason in (None, "", "READER_FALLBACK_ONLY"):
+                            stop_reason = "EMPTY"; status = "empty"
+                    else:
+                        stop_reason = stop_reason or "NO_DATA"
 
     summary = {
         "platform": platform,
@@ -3420,6 +3654,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         "stop_reason": stop_reason,
         "elapsed_seconds": round(time.monotonic() - started, 3),
         "adapter": platform in _FIND_BUILTIN or platform in _FIND_HTTP_SEARCH,
+        "reader_only": platform in _FIND_READER_ONLY,
         "fallback_used": fallback_used or None,
     }
     if not hits:
@@ -3461,15 +3696,11 @@ def _cmd_find(args) -> int:
     auto = (not raw) or any(item.lower() in ("auto", "all", "matrix") for item in raw)
     matrix = bypass_kernel.matrix_summary()
     if auto:
-        # Prefer what was measured reachable on this host; fall back to the
-        # bundled default set when nothing has been probed yet.
-        measured = [p for p in matrix["readable"]]
-        for plat in measured:
-            canon, _ = bypass_kernel.resolve_platform(plat)
-            if canon and canon in (_FIND_BUILTIN + _FIND_HTTP_SEARCH) and canon not in requested:
-                requested.append(canon)
-        if not requested:
-            requested = [p.strip() for p in _FIND_DEFAULT.split(",") if p.strip()]
+        # "all/auto/matrix" and the default MUST mean every canonical platform,
+        # not only the old builtin five or 11 builtin/http platforms.  Every
+        # platform is attempted; per-platform summaries say native/reader-only
+        # and the actual observed boundary.
+        requested = list(bypass_kernel.available_platforms())
     else:
         for item in raw:
             canon, suggestion = bypass_kernel.resolve_platform(item)

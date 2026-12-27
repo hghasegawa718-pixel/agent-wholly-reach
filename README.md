@@ -23,6 +23,7 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 ```bash
 agent-wholly-reach get "https://example.com/article"        # 读网页/文章/社交平台
 agent-wholly-reach search "graph neural networks"           # 搜 6 个学术源 + 5 个专题源
+agent-wholly-reach find "静音键盘"                           # 跨平台发现：默认全部 36 个注册平台（native / reader-only fallback）
 agent-wholly-reach whois "someuser"                          # 跨站查用户名
 agent-wholly-reach email "user@example.com"                  # 查邮箱注册痕迹
 agent-wholly-reach domain "example.com"                      # 子域 / IP / MX
