@@ -1,6 +1,6 @@
 # scripts 索引（agent-wholly-reach）
-生成时间：2026-12-27 · 文件总数：**332**（.py/.mjs/.js；排除缓存/第三方）
-**AWR = 平台获取层（DRL 的子集）**；当前 332 个脚本，全部包含在 DRL 346 脚本中。
+生成时间：2026-12-27 · 文件总数：**325**（.py/.mjs/.js；排除缓存/第三方）
+**AWR = 平台获取层（DRL 的子集）**；当前 325 个脚本，全部包含在 DRL 339 脚本中。
 ## 目录统计
 | 目录 | 数量 |
 |---|---:|
@@ -13,15 +13,14 @@
 | `access/research_socialfetch.py` | 1 |
 | `access/research_unrestricted.py` | 1 |
 | `access/research_wechat_channels_dataxapi_free.py` | 1 |
-| `adapters/amap` | 2 |
 | `adapters/baidu` | 4 |
 | `adapters/bilibili` | 34 |
 | `adapters/bluesky` | 1 |
 | `adapters/ctrip` | 4 |
 | `adapters/dianping` | 6 |
-| `adapters/douban` | 4 |
+| `adapters/douban` | 3 |
 | `adapters/douyin` | 14 |
-| `adapters/facebook` | 7 |
+| `adapters/facebook` | 6 |
 | `adapters/fliggy` | 2 |
 | `adapters/github` | 1 |
 | `adapters/instagram` | 18 |
@@ -29,11 +28,11 @@
 | `adapters/kuaishou` | 8 |
 | `adapters/mafengwo` | 3 |
 | `adapters/misc` | 30 |
-| `adapters/qq` | 3 |
+| `adapters/qq` | 1 |
 | `adapters/reddit` | 14 |
 | `adapters/smzdm` | 3 |
 | `adapters/sohu` | 1 |
-| `adapters/tiktok` | 8 |
+| `adapters/tiktok` | 6 |
 | `adapters/tumblr` | 12 |
 | `adapters/v2ex` | 1 |
 | `adapters/wechat` | 15 |
@@ -101,6 +100,7 @@
 | `runtime/research_social_search.py` | 1 |
 | `runtime/research_upstream_cli.py` | 1 |
 | `runtime/research_video_ytdlp.py` | 1 |
+| `runtime/research_yahoo_index.py` | 1 |
 | `tools/research_acquisition_gap.py` | 1 |
 | `tools/research_crawlfeed.py` | 1 |
 | `tools/research_frontier.py` | 1 |
@@ -120,10 +120,6 @@
 - `scripts/access/research_socialfetch.py`
 - `scripts/access/research_unrestricted.py`
 - `scripts/access/research_wechat_channels_dataxapi_free.py`
-
-### adapters/amap
-- `scripts/adapters/amap/research_amap_review_gate.py`
-- `scripts/adapters/amap/research_amap_search_browser.py`
 
 ### adapters/baidu
 - `scripts/adapters/baidu/research_baidu_map_comments.py`
@@ -186,7 +182,6 @@
 
 ### adapters/douban
 - `scripts/adapters/douban/research_douban_comment_replies.py`
-- `scripts/adapters/douban/research_douban_group_topic.py`
 - `scripts/adapters/douban/research_douban_rexxar_tree.py`
 - `scripts/adapters/douban/research_douban_topic_closure.py`
 
@@ -213,7 +208,6 @@
 - `scripts/adapters/facebook/research_facebook_comment_plugin_boundary.py`
 - `scripts/adapters/facebook/research_facebook_jina_comments.py`
 - `scripts/adapters/facebook/research_facebook_mobile_replies.py`
-- `scripts/adapters/facebook/research_facebook_permalink_comments.py`
 
 ### adapters/fliggy
 - `scripts/adapters/fliggy/research_fliggy_detail.py`
@@ -294,8 +288,6 @@
 
 ### adapters/qq
 - `scripts/adapters/qq/research_qq_channel.py`
-- `scripts/adapters/qq/research_qq_channel_comments.py`
-- `scripts/adapters/qq/research_qq_channel_replies.py`
 
 ### adapters/reddit
 - `scripts/adapters/reddit/research_adlicio_reddit_search.py`
@@ -323,8 +315,6 @@
 
 ### adapters/tiktok
 - `scripts/adapters/tiktok/research_tiktok_adlicio.py`
-- `scripts/adapters/tiktok/research_tiktok_cli.py`
-- `scripts/adapters/tiktok/research_tiktok_cli_meta.py`
 - `scripts/adapters/tiktok/research_tiktok_comments.py`
 - `scripts/adapters/tiktok/research_tiktok_direct_replies.py`
 - `scripts/adapters/tiktok/research_tiktok_region_gate.py`
@@ -508,6 +498,7 @@
 - `scripts/runtime/research_social_search.py`
 - `scripts/runtime/research_upstream_cli.py`
 - `scripts/runtime/research_video_ytdlp.py`
+- `scripts/runtime/research_yahoo_index.py`
 
 ### root
 - `scripts/setup_crawler_runtimes.py`

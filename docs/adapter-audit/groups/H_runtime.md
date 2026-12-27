@@ -707,3 +707,14 @@
 - 常见误判：把默认不读 cookies 误解为可自动抓登录内容；把 --cookies-browser 当成匿名证据；忽略播放列表不跟随与大小/时长上限导致误判‘无结果’；把未安装 yt-dlp 当平台封锁。
 - 依赖：yt-dlp 可执行（default_ytdlp_executable() 查找）、ffprobe、_paths.py、research_agent_reach_setup.py；Python 标准库 argparse/hashlib/json/os/pathlib/re/shutil/subprocess/time/urllib。
 - 建议组合：与 research_media_full_read.py（帧/OCR/视觉复核）串联；被 research_boundary_refresh_1197.py 调用读取 TikTok 元数据；与 research_egress.py 的代理重试/--proxy 配合定位出口问题。
+
+## scripts/runtime/research_yahoo_index.py
+
+- 类型：Python 共享搜索索引兜底模块（Yahoo 公共索引，无 API key）。
+- 能做什么：`search_yahoo(query, timeout=25, limit=10)` 请求 `search.yahoo.com/search?p=...`，解析 `div.algo`，解码 `/RU=` 跳转，返回公开 title/url/snippet（source=yahoo_public_index）；供 XHS/Douyin/Zhihu/JD/Taobao 搜索兜底复用。
+- 不能/边界：第三方公共索引，不是平台原生搜索；有排名偏置/限流/结果缺漏；不读 Cookie/API key，不保证跨次稳定。
+- 正确用法：`from research_yahoo_index import search_yahoo; y=search_yahoo("site:xiaohongshu.com/explore 佛山 糖水", timeout=25, limit=5)`；由调用方按目标域名/路径过滤并标注 source。
+- 当前实测：2026-12-27 随四个适配器实测：Douyin=3 条、Zhihu=3 条、JD=3 条、Taobao=3 条、XHS=3 条（site:xiaohongshu.com/explore），均 status=ok。
+- 常见误判：把它当 XHS/Douyin/Zhihu 原生搜索；对 XHS 的 site 查询必须带 `/explore` 路径；Yahoo 空结果不等于目标内容不存在。
+- 依赖：requests、bs4、标准库。
+- 建议组合：各 `research_*_search.py` / `research_so360_ecommerce.py` 在 360 索引为空时自动调用；读到 URL 后再用对应详情/正文适配器。

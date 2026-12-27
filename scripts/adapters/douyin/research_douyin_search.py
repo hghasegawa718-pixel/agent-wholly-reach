@@ -82,6 +82,22 @@ def main(argv: list[str] | None = None) -> int:
             raw = resp.read(3_000_000); status = getattr(resp, "status", None)
         rows = parse_results(raw.decode("utf-8", "replace"), args.limit)
         err = None
+        fallback = None
+        if not rows:
+            import sys as _sys
+            _rt = Path(__file__).resolve().parents[2] / "runtime"
+            if str(_rt) not in _sys.path: _sys.path.insert(0, str(_rt))
+            from research_yahoo_index import search_yahoo
+            y = search_yahoo(q, args.timeout, args.limit)
+            yrows = []
+            for it in y.get("rows", []):
+                m = CONTENT_RE.search(it.get("url", ""))
+                if not m: continue
+                yrows.append({"id": m.group(2), "kind": m.group(1), "title": it.get("title", "")[:220],
+                              "url": f"https://www.douyin.com/{m.group(1)}/{m.group(2)}",
+                              "snippet": it.get("snippet", "")[:320], "source": "yahoo_public_index"})
+                if len(yrows) >= max(1, args.limit): break
+            if yrows: rows, fallback = yrows, "yahoo_public_index"
     except Exception as exc:  # noqa: BLE001
         raw = b""; status = None; rows = []; err = f"{type(exc).__name__}: {exc}"[:200]
     result = {
@@ -89,8 +105,8 @@ def main(argv: list[str] | None = None) -> int:
         "query": args.query, "request_url": url, "http_status": status,
         "raw_sha256": hashlib.sha256(raw).hexdigest() if raw else None,
         "status": "ok" if rows else "empty", "stop_reason": None if rows else ("BLOCKED" if err else "EMPTY"),
-        "items": rows, "items_returned": len(rows), "error": err, "complete": False,
-        "authentication": "none: public 360 Search index", "cookies_read": False,
+        "items": rows, "items_returned": len(rows), "error": err, "index_fallback": locals().get("fallback"), "complete": False,
+        "authentication": "none: public 360/Yahoo Search index", "cookies_read": False,
         "limitations": [
             "Third-party public index, not Douyin native search (native web search returns status_code 2483 for anonymous requests).",
             "Index coverage/ranking is search-engine order; verify video/note on Douyin itself.",

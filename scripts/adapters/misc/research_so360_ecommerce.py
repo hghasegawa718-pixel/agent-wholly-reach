@@ -83,6 +83,21 @@ def main(argv: list[str] | None = None) -> int:
         page = raw.decode("utf-8", "replace")
         rows = parse_results(page, args.platform, args.limit)
         err = None
+        fallback = None
+        if not rows:
+            import sys as _sys
+            _rt = Path(__file__).resolve().parents[2] / "runtime"
+            if str(_rt) not in _sys.path: _sys.path.insert(0, str(_rt))
+            from research_yahoo_index import search_yahoo
+            yq = f"site:" + ("jd.com" if args.platform == "jd" else "taobao.com") + f" {args.query} {HINTS[args.platform]}"
+            y = search_yahoo(yq, args.timeout, args.limit)
+            yrows = []
+            for it in y.get("rows", []):
+                if not _host_ok(it.get("url", ""), args.platform): continue
+                yrows.append({"title": it.get("title", "")[:220], "url": it.get("url", ""),
+                              "snippet": it.get("snippet", "")[:320], "source": "yahoo_public_index"})
+                if len(yrows) >= max(1, args.limit): break
+            if yrows: rows, fallback = yrows, "yahoo_public_index"
     except Exception as exc:  # noqa: BLE001
         raw = b""; status = None; rows = []; err = f"{type(exc).__name__}: {exc}"[:200]
     result = {
@@ -90,8 +105,8 @@ def main(argv: list[str] | None = None) -> int:
         "query": args.query, "platform": args.platform, "request_url": url,
         "http_status": status, "raw_sha256": hashlib.sha256(raw).hexdigest() if raw else None,
         "status": "ok" if rows else "empty", "stop_reason": None if rows else ("BLOCKED" if err else "EMPTY"),
-        "items": rows, "items_returned": len(rows), "error": err, "complete": False,
-        "authentication": "none: public 360 Search index", "cookies_read": False,
+        "items": rows, "items_returned": len(rows), "error": err, "index_fallback": locals().get("fallback"), "complete": False,
+        "authentication": "none: public 360/Yahoo Search index", "cookies_read": False,
         "limitations": [
             "Third-party public index fallback, not the marketplace's native search API.",
             "JD results may be category/ranking pages; verify item sku/price on the destination page.",

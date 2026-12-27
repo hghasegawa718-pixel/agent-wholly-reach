@@ -1,10 +1,10 @@
-# 验证缺口审计（346 脚本 / 2026-12-27 补充）
+# 验证缺口审计（339 脚本 / 2026-12-27 补充）
 
-> 目的：回答“还有哪些没有实测/审计”。本文件从 8 组报告中筛出清理前首轮没有 LIVE 记录的 94 个脚本，逐项补测或说明为什么不适合 LIVE；按用户要求删除 18 个付费/凭据/需要 API key 的脚本后，当前 DRL=346、AWR=332，下表保留剩余项（分类/补测仍适用）。不是把未 LIVE 的脚本当作坏掉。原始逐脚本回执仍在 `_adapter-audit/receipts/`；本轮补测原始输出在 `_adapter-audit/verification_supplement/`。
+> 目的：回答“还有哪些没有实测/审计”。本文件从 8 组报告中筛出清理前首轮没有 LIVE 记录的 94 个脚本，逐项补测或说明为什么不适合 LIVE；按用户要求删除 18 个付费/凭据/需要 API key 的脚本，并清理 8 个平台实测无用适配器、新增 1 个共享 Yahoo 索引 helper 后，当前 DRL=339、AWR=325；下表保留剩余项（分类/补测仍适用）。不是把未 LIVE 的脚本当作坏掉。原始逐脚本回执仍在 `_adapter-audit/receipts/`；本轮补测原始输出在 `_adapter-audit/verification_supplement/`。
 
 ## 0. 结论
 
-- 清理前首轮全量审计覆盖 364 脚本，其中 270 个含 LIVE 证据、94 个首轮只有 CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST/只做门禁；清理 18 个付费/凭据/需要 API key 的脚本后当前为 346（DRL）/332（AWR），剩余项下表逐项说明。
+- 清理前首轮全量审计覆盖 364 脚本，其中 270 个含 LIVE 证据、94 个首轮只有 CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST/只做门禁；清理 18 个付费/凭据/需要 API key 的脚本并删除 8 个平台无用适配器、新增 1 个 helper 后当前为 339（DRL）/325（AWR），剩余项下表逐项说明。
 - 本轮补测：新增 LIVE 证据 **11** 个（见下表），并额外发现/修复 **12 个平台视频适配器的 `research_media_full_read.py` 路径错误**；修复后 `research_instagram_video_media.py` 实测成功（4,225,980 bytes / 2 frames / 3 visual review paths）。
 - 其余非 LIVE 均有明确原因：纯 helper/合并器/本地解析器/引擎/写操作/付费凭据/用户授权/当前环境未就绪；详见下方逐项表。
 - 当前无法 LIVE 的关键阻塞：Camoufox health ok（AppData 缓存）但 example.com live 曾挂起；`research_logged_browser.py` 需用户授权 profile；写门禁脚本本轮已实际测试（见下）；mdream 已复测 LIVE 成功。
@@ -128,7 +128,7 @@
 - 付费/许可 API 适配器：`research_licensed_social.py`、`research_qwen_openrouter.py`、`research_apify_actor.py`、`research_everyinfra.py`、`research_feedmcp.py`、`research_socialtoai.py`、`research_dataxapi.py`、`research_fetcher_sh.py`、`research_reddit_fetcher.py`。
 - 凭据/匿名不可用：`research_zocialcomment_comments.py`（删除前实测 `--send` 返回 `stage=count error="Sign in (free) to keep exporting."`，已非匿名可用）、`research_session_fetch.py`（依赖用户会话 Cookie/Token，无凭据时 `NEED_AUTHORIZATION`）。
 - 需要 LLM key：`research_browser_use.py`（用户要求删除）；`setup_crawler_runtimes` 由 9 项降为 8 项（8/8 OK），`research_upstream_cli.py` 不再暴露 browser-use。
-- 同步删除对应专用 tests、channel 注册、索引与活跃文档引用；历史 archive 不重写。当前 DRL=346 脚本，AWR=332 子集。
+- 同步删除对应专用 tests、channel 注册、索引与活跃文档引用；历史 archive 不重写。当前 DRL=339 脚本，AWR=325 子集。
 
 ### 4.2 能补环境的已补/复测
 - `research_mdream.py`：小 HTML 离线转换 exit0、`https://example.com` LIVE 成功（chars 16/156，含 BOM 属原文）；此前 30s timeout 不再复现，无需新增依赖。
@@ -147,4 +147,4 @@
 
 - 再删除 6 个：`research_official_api.py`（YouTube/Reddit/X 官方 API key）、`research_reddit_oauth.py`（REDDIT_CLIENT_ID/SECRET）、`research_external_writer.py`、`research_external_writer_configured.py`、`research_groq_sdk_writer.py`、`research_qwen_writer.py`（均需 GEMINI/OPENROUTER/GROQ/DASHSCOPE 等 API key）。
 - 4.3 中这些写入器的实测为其删除前最后一次隔离实测记录；随后按“需要 API key 的都删除”要求全部移除并同步删除 tests/registry/channel/索引引用。
-- 当前脚本总数：DRL **346**、AWR **332**；`research_qwen_web_guest.py`（无 API key 的网页 guest 路线）保留。
+- 当前脚本总数：DRL **339**、AWR **325**；`research_qwen_web_guest.py`（无 API key 的网页 guest 路线）保留。

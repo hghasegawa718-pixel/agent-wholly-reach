@@ -83,6 +83,24 @@ def main(argv: list[str] | None = None) -> int:
             raw = resp.read(3_000_000); status = getattr(resp, "status", None)
         rows = parse_results(raw.decode("utf-8", "replace"), args.limit)
         err = None
+        fallback = None
+        if not rows:
+            import sys as _sys
+            _rt = Path(__file__).resolve().parents[2] / "runtime"
+            if str(_rt) not in _sys.path: _sys.path.insert(0, str(_rt))
+            from research_yahoo_index import search_yahoo
+            y = search_yahoo(f"site:xiaohongshu.com/explore {args.query}", args.timeout, args.limit)
+            yrows = []
+            for it in y.get("rows", []):
+                m = NOTE_RE.search(it.get("url", ""))
+                if not m: continue
+                nid = m.group(1).lower()
+                if any(r.get("id") == nid for r in yrows): continue
+                yrows.append({"id": nid, "title": it.get("title", "")[:220],
+                              "url": f"https://www.xiaohongshu.com/explore/{nid}",
+                              "snippet": it.get("snippet", "")[:320], "source": "yahoo_public_index"})
+                if len(yrows) >= max(1, args.limit): break
+            if yrows: rows, fallback = yrows, "yahoo_public_index"
     except Exception as exc:  # noqa: BLE001
         raw = b""; status = None; rows = []; err = f"{type(exc).__name__}: {exc}"[:200]
     result = {
@@ -90,8 +108,8 @@ def main(argv: list[str] | None = None) -> int:
         "query": args.query, "request_url": url, "http_status": status,
         "raw_sha256": hashlib.sha256(raw).hexdigest() if raw else None,
         "status": "ok" if rows else "empty", "stop_reason": None if rows else ("BLOCKED" if err else "EMPTY"),
-        "items": rows, "items_returned": len(rows), "error": err, "complete": False,
-        "authentication": "none: public 360 Search index", "cookies_read": False,
+        "items": rows, "items_returned": len(rows), "error": err, "index_fallback": locals().get("fallback"), "complete": False,
+        "authentication": "none: public 360/Yahoo Search index", "cookies_read": False,
         "limitations": [
             "Third-party public index, not XHS native keyword search (native requires signed-in web_session).",
             "Discovered /explore/<id> links can be read via research_xhs_ssr_note.py; index ranking is search-engine order.",

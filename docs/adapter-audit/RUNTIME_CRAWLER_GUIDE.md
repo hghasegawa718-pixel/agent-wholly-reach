@@ -1,6 +1,6 @@
 # 爬虫 / 浏览器 / 抓取运行时整合指南（2026-12-27）
 
-> 适用：DRL 与 AWR 共有的 `scripts/runtime/` 41 个脚本、以及 `scripts/adapters/misc/research_firecrawl.py` 本地自托管入口。依据 `docs/adapter-audit/groups/H_runtime.md`（41/41 当前实测）与本轮补充实测；不是历史能力承诺，页面/网络/上游变化需重新跑当次回执。AWR 只含同一批 runtime 平台获取脚本。
+> 适用：DRL 与 AWR 共有的 `scripts/runtime/` 42 个脚本、以及 `scripts/adapters/misc/research_firecrawl.py` 本地自托管入口。依据 `docs/adapter-audit/groups/H_runtime.md`（42/42 当前实测）与本轮补充实测；不是历史能力承诺，页面/网络/上游变化需重新跑当次回执。AWR 只含同一批 runtime 平台获取脚本。
 
 ## 0. 当前健康快照（先看这个再选工具）
 
@@ -59,7 +59,7 @@
 9. **媒体完整性**：`research_media_full_read.py` / `research_video_ytdlp.py` 的下载/抽帧/OCR 只是取证材料，`complete=false`；必须视觉复核/独立音轨核听后再下结论。
 10. **`research_public_index.py` 不是普通 CLI**：模块导出 `search_index(...)` 或内部 worker 三位置参数；不要把它当 `--help` CLI 或搜索引擎全量枚举。
 
-## 4. 全部 runtime 脚本逐项索引（41/41；详见 groups/H_runtime.md）
+## 4. 全部 runtime 脚本逐项索引（42/42；详见 groups/H_runtime.md）
 
 | 脚本 | 类型/能力 | 当前实测状态（摘要） |
 |---|---|---|
@@ -102,6 +102,7 @@
 | `scripts/runtime/research_scrapy.py` | Python Scrapy 隔离子进程抓取适配器 CLI（单 URL + 有界同域跟随） — 在 vendor/runtime/scrapy/Lib/site-packages 的隔离子进程中运行通用 Spider，捕获每页 status/title/text/HTML 长度，支持 --max-pages、--timeout、--output-dir、--json、--health，并可通过 awr.py run scrapy 调用。 | HEALTH ok |
 | `scripts/runtime/research_search_backends.py` | Python 18 后端网页搜索调度器 CLI + 库（纯标准库，失败原因分类） — 维护 ddg_lite/ddg_html/searxng/bing_cn/mojeek/brave/baidu/baidu_news/sogou/so360/yandex/google_news_rss/bing_news_rss/wiki_api/marginalia/hn_algolia/github_api/arxiv_api 共 18 个 provi | COMPILE |
 | `scripts/runtime/research_social_search.py` | Python 社媒搜索规划 + 三个窄公开元数据 API 读取 CLI（SQLite 状态门控） — 提供 plan/filter-results/read-public 子命令：基于 SQLite 研究状态构建每平台搜索计划（--terms/--focus/--stage discovery|expand），按平台索引域过滤候选结果，并对 bilibili view API、youtube oembed、x oembed 做单次匿名元数据读取，输出 soc | COMPILE |
+| `scripts/runtime/research_yahoo_index.py` | Python 共享 Yahoo 公共索引兜底模块 — 为 XHS/Douyin/Zhihu/JD/Taobao 搜索在 360 为空时返回 public title/url/snippet；无 API key | LIVE：四类查询各返回 3 条（实测） |
 | `scripts/runtime/research_upstream_cli.py` | Python 上游原生 CLI 透传桥接 CLI — 不重实现适配逻辑，直接把参数原样传给 vendored 上游控制台入口：scrapy、markitdown、scrapling、crawl4ai（crwl）、crawlee；--list 列出可用工具；stdin/stdout/stderr 继承，退出码即上游进程退出码；别名 crwl/s | COMPILE |
 | `scripts/runtime/research_video_ytdlp.py` | Python yt-dlp 视频搜索/下载与公开帖元数据读取 CLI（有界回退） — 搜索或下载 YouTube/Bilibili 视频，读取 TikTok/Instagram/Douyin 公开帖元数据，并接受 Facebook 公开视频/reel/watch URL 作为有界媒体读取；支持 --mode、--platform、--url、--search-query、--limit、--quality、--max-filesize、--m | COMPILE only（本轮未 LIVE） |
 
