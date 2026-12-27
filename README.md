@@ -20,6 +20,13 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 
 > 这是主入口。逐脚本细节在 `docs/adapter-audit/`，README 只保留执行顺序、分支处置和最容易误判的重点。规模：DRL **347** / AWR **333** 脚本，runtime **42**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
 
+### 第 0 步：每轮开工前先回读 README（硬闸门，R0 / R+N / 红队后 R+1 全部适用）
+
+- **每轮第一次动作不是搜索/抓取/派红队，而是重新读取本仓库 README 顶部「先看：执行步骤与分支处置」+「重点情况：豆瓣 IP 风控」；需要细表时再读 `docs/adapter-audit/ROLES.md` 和 `RUNTIME_CRAWLER_GUIDE.md`。**
+- 不得只凭上一轮记忆、压缩摘要或旧对话继续。轮次记录/ledger/回复开头必须写：`README_reread=true`、`README.md` 当前 git HEAD（或 SHA-256）、`round=R0/R1/R+N`、`tool_plan`（本轮平台适配器/通用梯子/失败分支）。
+- 未完成回读与 `tool_plan`，不得调用 `web_search`、抓取工具、平台适配器、派红队或修改稿件。
+- 红队返回后的 **R+1** 第一步同样是回读 README/ROLES，然后把每条 red-team finding（包括模糊处）映射到具体工具与原始来源重新调查；**只改措辞不算完成 R+1**。
+
 ### 第一步：进入方式
 - **DRL（研究/成稿）**：先加载 DRL skill 并按 DRL 的“开工闸门”问清研究模式；DRL 内置 AWR 获取层，并叠加研究、审计、计算与写作。
 - **AWR**：只做平台获取层；只需取数用 AWR，取数后要研究/核验/成稿转 DRL。

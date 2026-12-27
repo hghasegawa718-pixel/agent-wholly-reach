@@ -1,6 +1,6 @@
 ---
 name: agent-wholly-reach
-description: "全源只读取证 CLI 与路由器（3.1）：覆盖 30+ 社媒 47 条归一化路由（匿名→官方API→本人授权会话→客户端桥）+ 全球一手源（GDELT/arXiv/PubMed/OpenAlex/SEC/WorldBank/GitHub/多语种维基/Sitemap/长文档表格）+ 一键评论定量分析 + Markdown/CSV/JSONL 导出与 OSINT。免 pip 直跑 `python awr.py` 或用 `agent-wholly-reach`。"
+description: "全源只读取证 CLI 与路由器（3.1）：覆盖 30+ 社媒 47 条归一化路由（匿名→官方API→本人授权会话→客户端桥）+ 全球一手源（GDELT/arXiv/PubMed/OpenAlex/SEC/WorldBank/GitHub/多语种维基/Sitemap/长文档表格）+ 一键评论定量分析 + Markdown/CSV/JSONL 导出与 OSINT。免 pip 直跑 `python awr.py` 或用 `agent-wholly-reach`。每轮开工（含红队R+1取证请求）必须先回读README工具优先级与方法。"
 ---
 
 # Agent Wholly Reach 3.1
@@ -16,6 +16,12 @@ python awr.py analyze <URL或comments.jsonl> --out out # 一键抓评 + 定量�
 python awr.py route --platform xiaohongshu --need comments  # 查看四层突破阶梯
 python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 引擎直跑
 ```
+
+## 🚦 每轮开工第 0 步：先回读 README 工具优先级（强制，含红队 R+1 取证请求）
+
+- **每次取数轮次开始（首次、后续轮次、收到 DRL 红队 R+1 的调查请求）先读取本仓库 `README.md` 顶部「先看：执行步骤与分支处置」+「重点情况：豆瓣 IP 风控」，需要时查 `docs/adapter-audit/ROLES.md` 与 `RUNTIME_CRAWLER_GUIDE.md` 后再调用任何搜索/抓取/适配器。**
+- 轮次记录/回复开头写：`README_reread=true`、`README.md` 当前 git HEAD（或 SHA-256）、`round=R0/R+N`、`tool_plan`（平台适配器/HTTP→TLS→无头→隐身梯子/失败分支）。
+- AWR 不做红队与最终结论；收到红队 findings 的取证请求时，必须按更新后的工具优先级重新回源取新证据，不能只改文字或复用旧摘要。
 
 ## B站视频双通道硬规则：逐帧截图细看 + 独立转写音频（必须都做）
 
