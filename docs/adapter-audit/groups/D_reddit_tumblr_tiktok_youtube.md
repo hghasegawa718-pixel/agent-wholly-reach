@@ -98,22 +98,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：标准库 + Arctic Shift、PullPush 公开 API。
 - **建议组合**：在 3/4 遇 Arctic Shift 301/500 时优先用本脚本（有 PullPush 补充）；帖子正文需另配脚本 9。
 
-## scripts/adapters/reddit/research_reddit_oauth.py
-
-- **类型**：adapter / Reddit OAuth 身份阶梯对照与 app-only 评论读取。
-- **能做什么**：`--identity anonymous` 记录匿名 403 边界对照；`--identity app` 通过 `client_credentials` 申请 app-only token 读 `oauth.reddit.com` 公开树并展平 parent 边；`--credential-env` 只指定环境变量名，值不落盘/不打印。
-- **不能/边界**：`app` 需要用户自备 `REDDIT_CLIENT_ID`/`REDDIT_CLIENT_SECRET`（默认变量名）；匿名身份已知 403 边界；`user` 为保留通道且必须标 `authorized=true`，不在匿名声明内；限流保留为失败、不自动重试；私有/隔离版块不可读。
-- **正确用法**（`--post-id`、`--output-dir` 必填）：
-  ```powershell
-  python -B -X utf8 "$S\adapters\reddit\research_reddit_oauth.py" --post-id 17e3dmj --identity anonymous --limit 5 --output-dir "$OUT\08_oauth_anonymous"
-  # app-only（需自备凭据，本次未执行）：
-  # python -B -X utf8 "$S\adapters\reddit\research_reddit_oauth.py" --post-id 17e3dmj --identity app --limit 5 --output-dir "$OUT\08_oauth_app"
-  ```
-- **当前实测**：`LIVE` 两条。① `2026-12-27T17:18:55+08:00`–`17:18:58+08:00`，精确命令 `python -X utf8 -B "$S\adapters\reddit\research_reddit_oauth.py" --post-id 17e3dmj --identity anonymous --limit 5 --timeout 12 --output-dir "$R\live\08_oauth_anonymous\out"`，`status=EXIT_2`：`status=http_403`、`error.code=ANONYMOUS_BLOCKED`、`boundary_confirmed=true`、`complete=false`，并保存 `anonymous-comments.json`（189908B，challenge 页）。② `2026-12-27T17:18:58+08:00`–`17:18:58+08:00`，精确命令 `python -X utf8 -B "$S\adapters\reddit\research_reddit_oauth.py" --post-id 17e3dmj --identity app --limit 5 --timeout 12 --output-dir "$R\live\08_oauth_app_nocreds\out"`，`status=EXIT_2`：`{"ok":false,"error":{"code":"NEED_SETUP","hint":"set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in the environment; values are never persisted"}}`，0 产物。回执：`live/08_oauth_anonymous/receipt.json`、`live/08_oauth_app_nocreds/receipt.json`；CLI_HELP：`help_runs/08.txt`。
-- **常见误判**：把 `--identity app` 当用户登录（它是应用级无用户 token）；把 `anonymous-comments.json` 189908 字节当评论正文（实为 challenge HTML）；以为匿名模式能绕过 403。
-- **依赖**：标准库 + Reddit OAuth `client_credentials`；`app` 需环境变量凭据。
-- **建议组合**：用于记录匿名 403 边界或用户已有自有 Reddit app 时做实时对照；匿名采集首选 6/7/16，不必为此脚本申请凭据。
-
 ## scripts/adapters/reddit/research_reddit_post_body.py
 
 - **类型**：adapter / Reddit 帖子自身标题与 selftext 读取（Arctic Shift posts 端点）。

@@ -1,6 +1,6 @@
-# DRL/AWR 全量脚本审计目录（352/352）
+# DRL/AWR 全量脚本审计目录（346/346）
 审计时间：2026-12-27 16:56–17:55 Asia/Shanghai。依据：本轮逐脚本源码阅读 + 当前实测回执（LIVE/CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST），未使用历史回执替代当前验证。未破解登录/付费/验证码；未修改 DRL/AWR 仓库。
-总览：8 组报告完整覆盖 352/352，逐脚本当前实测证据在 `_adapter-audit/receipts/<组名>/`。
+总览：8 组报告完整覆盖 346/346，逐脚本当前实测证据在 `_adapter-audit/receipts/<组名>/`。
 ## 按平台/场景的正确组合搭配
 | 场景 | 首选脚本与顺序 | 不要误判 |
 |---|---|---|
@@ -171,7 +171,6 @@
 | `scripts/adapters/reddit/research_reddit_arctic_window.py` | D_reddit_tumblr_tiktok_youtube | Read a Reddit post's archived comments through Arctic Shift time windows. |
 | `scripts/adapters/reddit/research_reddit_gql.py` | D_reddit_tumblr_tiktok_youtube | Read public Reddit posts and comments through the Android app's anonymous GraphQL. |
 | `scripts/adapters/reddit/research_reddit_light.py` | D_reddit_tumblr_tiktok_youtube | Lightweight anonymous Reddit comment reader (Arctic Shift + PullPush). |
-| `scripts/adapters/reddit/research_reddit_oauth.py` | D_reddit_tumblr_tiktok_youtube | Reddit real-time comments via OAuth app-only token (the untested gap). |
 | `scripts/adapters/reddit/research_reddit_post_body.py` | D_reddit_tumblr_tiktok_youtube | Read a public Reddit post's own text (title + selftext) anonymously. |
 | `scripts/adapters/reddit/research_reddit_public.py` | D_reddit_tumblr_tiktok_youtube | Bounded, credential-free attempt at Reddit's ordinary public JSON endpoint. |
 | `scripts/adapters/reddit/research_reddit_read.py` | D_reddit_tumblr_tiktok_youtube | Read a public Reddit post with a documented fallback chain. |
@@ -224,14 +223,11 @@
 | `scripts/adapters/misc/research_cooperative_ledger.py` | E_misc_and_domestic_vertical | Task-side canonical write gate using the frozen Skill's existing checker/writer. |
 | `scripts/adapters/misc/research_delivery_coverage.py` | E_misc_and_domestic_vertical | Optional explicit claim disposition checks; never semantic approval. |
 | `scripts/adapters/misc/research_domain_recon.py` | E_misc_and_domestic_vertical | Domain reconnaissance: subdomains, host/IP pairs and mail records, without an API key. |
-| `scripts/adapters/misc/research_external_writer.py` | E_misc_and_domestic_vertical | Freeze a complete UTF-8 prompt; explicitly send at most one external request. |
-| `scripts/adapters/misc/research_external_writer_configured.py` | E_misc_and_domestic_vertical | Launch the unchanged writer with the selected locally configured credential. |
 | `scripts/adapters/misc/research_feedgrab.py` | E_misc_and_domestic_vertical | Read any URL through feedgrab's CLI and normalise it into our receipt format. |
 | `scripts/adapters/misc/research_firecrawl.py` | E_misc_and_domestic_vertical | Firecrawl self-hosted adapter — optional 4th extraction layer via REST. |
 | `scripts/adapters/misc/research_gallery_dl.py` | E_misc_and_domestic_vertical | Read public gallery/post METADATA from 100+ sites via vendored gallery-dl. |
 | `scripts/adapters/misc/research_generic_article.py` | E_misc_and_domestic_vertical | Generic article extraction: any URL -> clean text, via trafilatura. |
 | `scripts/adapters/misc/research_gravatar.py` | E_misc_and_domestic_vertical | Email -> public profile via Gravatar, without disclosing the address. |
-| `scripts/adapters/misc/research_groq_sdk_writer.py` | E_misc_and_domestic_vertical | One deliberate Groq SDK recovery attempt; dry-run unless --send is present. |
 | `scripts/adapters/misc/research_holehe.py` | E_misc_and_domestic_vertical | Email registration OSINT via holehe. |
 | `scripts/adapters/misc/research_maigret.py` | E_misc_and_domestic_vertical | Username OSINT across thousands of sites via maigret. |
 | `scripts/adapters/misc/research_media_discovery_enforce.py` | E_misc_and_domestic_vertical | Enforce mandatory media reading across social-platform receipts. |
@@ -242,7 +238,6 @@
 | `scripts/adapters/misc/research_public_source_reader.py` | E_misc_and_domestic_vertical | Read selected public consumer/community pages through the Jina reader. |
 | `scripts/adapters/misc/research_public_text.py` | E_misc_and_domestic_vertical | Isolated stdlib-only adapters for host web text and public Tumblr RSS. |
 | `scripts/adapters/misc/research_qwen_web_guest.py` | E_misc_and_domestic_vertical | Qwen normal web guest writer with site-local storage recovery. |
-| `scripts/adapters/misc/research_qwen_writer.py` | E_misc_and_domestic_vertical | Plan, then explicitly send one frozen whole-prompt request to official Qwen. |
 | `scripts/adapters/misc/research_receipt_archive.py` | E_misc_and_domestic_vertical | Manage the historical receipt archive for the lean deep-research-loop 2.x install. |
 | `scripts/adapters/misc/research_resume_pack.py` | E_misc_and_domestic_vertical | Optional read-only runtime context plus hash-bound research-ledger retrieval index. |
 | `scripts/adapters/misc/research_rsshub_feed.py` | E_misc_and_domestic_vertical | Read any RSSHub route through the instances that actually answer. |
@@ -306,7 +301,6 @@
 | `scripts/access/research_agent_reach_setup.py` | G_root_access_tools_engine | Validate and install the Agent Reach runtime bundled with this skill. |
 | `scripts/access/research_authorized_browser.py` | G_root_access_tools_engine | Opt-in authorized-session capture (deep-research-loop 2.0). |
 | `scripts/access/research_dataxapi_free_export.py` | G_root_access_tools_engine | DataXAPI free first-page comment export across Douyin / XHS / Instagram / WeChat Channels. |
-| `scripts/access/research_official_api.py` | G_root_access_tools_engine | Official-API comment/post collectors that use the USER'S OWN keys (v2.0.0). |
 | `scripts/access/research_socialfetch.py` | G_root_access_tools_engine | Thin adapter over the MIT-licensed, dependency-free socialfetch CLI. |
 | `scripts/access/research_unrestricted.py` | G_root_access_tools_engine | UNRESTRICTED capability engine for agent-wholly-reach 3.1 (operator build). |
 | `scripts/access/research_wechat_channels_dataxapi_free.py` | G_root_access_tools_engine | DataXAPI free WeChat Channels comment export (first page, up to 30). |

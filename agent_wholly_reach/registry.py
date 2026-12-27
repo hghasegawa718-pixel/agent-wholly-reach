@@ -100,19 +100,6 @@ AUTH_PLATFORMS = ("xiaohongshu", "weibo", "zhihu", "bilibili", "douyin", "kuaish
 
 def _v2_routes() -> list[Route]:
     rows = [
-        Route("official_youtube_comments", "youtube", "official_api", "data", "research_official_api.py",
-              ("youtube-comments",), ("YOUTUBE_API_KEY",),
-              "YouTube Data API v3 commentThreads + comments.list(parentId): every reply expanded"),
-        Route("official_reddit_thread", "reddit", "official_api", "data", "research_official_api.py",
-              ("reddit-thread",), ("REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET", "REDDIT_USER_AGENT"),
-              "Reddit OAuth full tree with /api/morechildren until no stubs"),
-        Route("official_x_conversation", "x", "official_api", "data", "research_official_api.py",
-              ("x-conversation",), ("X_BEARER_TOKEN", "--max-usd"),
-              "X API v2 pay-per-use conversation_id search (7-day recent window) with budget guard"),
-        Route("official_x_search", "x", "official_api", "data", "research_official_api.py",
-              ("x-search",), ("X_BEARER_TOKEN", "--max-usd"), "X API v2 recent search with budget guard"),
-        Route("official_x_user_timeline", "x", "official_api", "data", "research_official_api.py",
-              ("x-user-timeline",), ("X_BEARER_TOKEN", "--max-usd"), "X API v2 user timeline with budget guard"),
         Route("wechat_channels_wxdl", "wechat_channels", "user_client_bridge", "data",
               "research_wechat_channels_wxdl.py", ("comments",),
               ("wx_channels_download running locally (user-installed)",),

@@ -1,6 +1,6 @@
 # scripts 索引（agent-wholly-reach）
-生成时间：2026-12-27 · 文件总数：**334**（.py/.mjs/.js；排除缓存/第三方）
-**AWR = 平台获取层（DRL 的子集）**；当前 334 个脚本，全部包含在 DRL 352 脚本中。
+生成时间：2026-12-27 · 文件总数：**332**（.py/.mjs/.js；排除缓存/第三方）
+**AWR = 平台获取层（DRL 的子集）**；当前 332 个脚本，全部包含在 DRL 346 脚本中。
 ## 目录统计
 | 目录 | 数量 |
 |---|---:|
@@ -10,7 +10,6 @@
 | `access/research_agent_reach_setup.py` | 1 |
 | `access/research_authorized_browser.py` | 1 |
 | `access/research_dataxapi_free_export.py` | 1 |
-| `access/research_official_api.py` | 1 |
 | `access/research_socialfetch.py` | 1 |
 | `access/research_unrestricted.py` | 1 |
 | `access/research_wechat_channels_dataxapi_free.py` | 1 |
@@ -31,7 +30,7 @@
 | `adapters/mafengwo` | 3 |
 | `adapters/misc` | 30 |
 | `adapters/qq` | 3 |
-| `adapters/reddit` | 15 |
+| `adapters/reddit` | 14 |
 | `adapters/smzdm` | 3 |
 | `adapters/sohu` | 1 |
 | `adapters/tiktok` | 8 |
@@ -118,7 +117,6 @@
 - `scripts/access/research_agent_reach_setup.py`
 - `scripts/access/research_authorized_browser.py`
 - `scripts/access/research_dataxapi_free_export.py`
-- `scripts/access/research_official_api.py`
 - `scripts/access/research_socialfetch.py`
 - `scripts/access/research_unrestricted.py`
 - `scripts/access/research_wechat_channels_dataxapi_free.py`
@@ -306,7 +304,6 @@
 - `scripts/adapters/reddit/research_reddit_arctic_window.py`
 - `scripts/adapters/reddit/research_reddit_gql.py`
 - `scripts/adapters/reddit/research_reddit_light.py`
-- `scripts/adapters/reddit/research_reddit_oauth.py`
 - `scripts/adapters/reddit/research_reddit_post_body.py`
 - `scripts/adapters/reddit/research_reddit_public.py`
 - `scripts/adapters/reddit/research_reddit_read.py`

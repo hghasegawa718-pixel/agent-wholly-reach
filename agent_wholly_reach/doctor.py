@@ -14,7 +14,7 @@ def script_roots() -> list[Path]:
     """Ordered candidate roots for research scripts.
 
     The DRL skill directory is preferred, but the packaged ``scripts/`` folder is
-    a real fallback: several adapters (e.g. ``research_reddit_oauth.py``) ship
+    a real fallback: deleted credential-only adapters previously shipped
     only with this package.  Returning a list instead of one path prevents the
     "channel exists but script is unreachable" class of failure.
     """

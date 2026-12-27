@@ -283,40 +283,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：标准库 urllib/concurrent.futures/shutil/json；无第三方依赖，不引入 GPL 的 theHarvester。
 - **建议组合**：与 11 egress_manager 配合稳定出口；与 41 学术检索、50 Wayback 一起构成外部域名/历史证据。
 
-## scripts/adapters/misc/research_external_writer.py
-
-- **类型**：写入器 / 冻结 UTF-8 提示词与单次外部模型请求（默认 dry-run）
-- **能做什么**：冻结完整 UTF-8 prompt、provider/model/output budget 与随机 nonce，先 fsync attempt.json 再（仅 --send）发一次官方端点请求；只保存公开文本，不存推理、原始 HTTP 体或凭据。支持 gemini/openrouter/groq 三组精确模型与环境变量。
-- **不能/边界**：默认不联网；--send 才读所选 API key 并可能产生计费；一个 output-dir 只代表一次尝试，超时不回放，换目录即新尝试；不保证免费额度或可见长度；隐藏推理不等于关闭推理预算。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_external_writer.py" --prompt "$R\fixtures\prompt.txt" --output-dir "$R\runs\17_external_writer\out" --provider openrouter --model baidu/ernie-5.5-flash-preview:free --max-output-tokens 128 --timeout 30
-  ```
-  CLI 参数：--prompt（必填）；--output-dir（必填）；--provider（必填）；--model（必填）；--max-output-tokens（必填）；--timeout [default=900.0]；--prompt-sha256；--attempt-nonce；--send。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:02:57+08:00`；exit=0，compile=true，elapsed=0.48s；审计方法：CLI dry-run 计划；未传 --send；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/17_external_writer/receipt.json`。
-  - stdout 关键输出：{"attempt_nonce": "e45a05ea7c174d0b9228c85b5bd53a5d", "prompt_sha256": "2c915c90bf3d4256a1ab6aafd67872ab5a62578cfa07909af667fe59dc4231fa", "provider": "openrouter", "request_sha256": "79262092fdd2c5d5371797671fcdf9612cdfcd9b00f99efa3f9a283cc4d34033", "status": "dry_run"}
-  - artifacts：`out/plan.json`, `out/prompt.utf8.txt`, `out/request.json`（相对于 `runs/17_external_writer/`）。
-- **常见误判**：把 dry_run 的 plan.json 当已生成正文；把 --max-output-tokens 当输出字数保证；重跑同一目录以为幂等；忽略 reasoning 也会消耗 max_tokens。
-- **依赖**：仅标准库 urllib/ssl/hashlib/uuid/contextlib；无 SDK/浏览器。
-- **建议组合**：与 52 writing_packet 冻结输入、18 配置检查器配套；37/35/24 是其他模型/渠道的同类单次写入器。
-
-## scripts/adapters/misc/research_external_writer_configured.py
-
-- **类型**：配置检查 / 本地凭据可用性启动器
-- **能做什么**：包装 17 的写入器 CLI，仅从进程环境或（Windows 环境下）HKCU\Environment 精确读取所选 provider 的单个变量，直接传给 writer.run；--provider X --check-config 只检查本地可用性与语法，不发请求、不建文件。
-- **不能/边界**：进程环境条目优先（含空/无效值）；不枚举或展开其他环境变量；凭据不出现在 CLI 参数、配置文件或环境修改中；真正发送仍需 --send。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_external_writer_configured.py" --provider openrouter --check-config
-  ```
-  CLI 参数：--provider（必填）；--prompt；--output-dir；--model；--max-output-tokens；--timeout [default=900.0]；--prompt-sha256；--attempt-nonce；--send；--check-config。
-- **当前实测**：`CLI_HELP`；`2026-12-27T17:02:57+08:00`；exit=0，compile=true，elapsed=0.61s；审计方法：CLI --check-config；仅检查所选凭据可用性，不发请求；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/18_external_writer_configured/receipt.json`。
-  - stdout 关键输出：{"provider": "openrouter", "status": "configuration_available"}
-  - artifacts：无（相对于 `runs/18_external_writer_configured/`）。
-- **常见误判**：把 configuration_available 当模型可用/额度充足；以为 --check-config 会验证远端账号；以为它会自动选择 provider。
-- **依赖**：标准库 os/json/winreg + research_external_writer。
-- **建议组合**：17 的凭据前置检查；与 24/35/36/37 的 --send 门禁共同遵守“默认不付费/不登录”边界。
-
 ## scripts/adapters/misc/research_feedgrab.py
 
 - **类型**：Adapter / feedgrab CLI 外部读取与回执归一化
@@ -401,23 +367,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **常见误判**：把 404 当网络故障；把 MD5 查询当“邮箱未泄露”；把 displayName 当身份核验。
 - **依赖**：标准库 hashlib/urllib/shutil/json；无第三方依赖。
 - **建议组合**：与 25 holehe（会向约 123 站发送明文邮箱）形成隐私权衡对照；与 30 openosint、51 wmn 互补做邮箱/用户名 OSINT。
-
-## scripts/adapters/misc/research_groq_sdk_writer.py
-
-- **类型**：写入器 / 一次性 Groq SDK 恢复尝试（默认 dry-run）
-- **能做什么**：冻结输入字节、逻辑参数与源码后生成 plan，仅 --send 才导入 groq/httpx 并执行一次官方 SDK 调用；900s 是 HTTPX 单操作超时而非墙钟上限；只保留 assistant message.content。
-- **不能/边界**：默认不导入/不调用付费 SDK；目录含尝试或中断锁时绝不回放；无重试/重定向/续写；不保存推理、原始响应、头或凭据；模型标签不证明权重，语义验收未评估。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_groq_sdk_writer.py" --prompt "$R\fixtures\prompt.txt" --output-dir "$R\runs\24_groq_sdk_writer\out" --model openai/gpt-oss-120b --max-output-tokens 128 --prompt-sha256 2c915c90bf3d4256a1ab6aafd67872ab5a62578cfa07909af667fe59dc4231fa
-  ```
-  CLI 参数：--prompt（必填）；--output-dir（必填）；--model（必填）；--max-output-tokens（必填）；--prompt-sha256（必填）；--send。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:03:37+08:00`；exit=0，compile=true，elapsed=0.91s；审计方法：CLI dry-run；未传 --send，不导入/调用付费 SDK；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/24_groq_sdk_writer/receipt.json`。
-  - stdout 关键输出：{"complete_response": false, "observed_http_requests": 0, "plan_sha256": "356ff274ddea2b1748a85f27d431cc56002d60419343a7040824f393157a8eda", "prompt_sha256": "2c915c90bf3d4256a1ab6aafd67872ab5a62578cfa07909af667fe59dc4231fa", "provenance": "planned-official-sdk-call", "public_text_valid": false, "requested_model": "openai/gpt-oss-120b", "semantic_acceptance": "not_evaluated", "status": "dry_run", "termination_complete": false}
-  - artifacts：`out/plan.json`, `out/plan.sha256`, `out/prompt.input.utf8.txt`（相对于 `runs/24_groq_sdk_writer/`）。
-- **常见误判**：把 dry_run 的 provenance=planned-official-sdk-call 当真实回复；把 --prompt-sha256 当可跳过；把 900s 当总超时保证。
-- **依赖**：标准库 hashlib/importlib.metadata/importlib.util/json/ssl + 仅 --send 时 groq/httpx。
-- **建议组合**：与 17/37/35 同属单次冻结写入器族；与 52 写作包冻结输入配套。
 
 ## scripts/adapters/misc/research_holehe.py
 
@@ -589,23 +538,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **常见误判**：把 status=planned 当已发送；把最大 2 次发送当无限重试；把清除站点数据当绕过登录鉴权。
 - **依赖**：标准库 json/hashlib/pathlib/time + playwright + 专用浏览器配置。
 - **建议组合**：与 35/37 的 API 路线并列；审计保持默认 plan，不触发登录/付费请求。
-
-## scripts/adapters/misc/research_qwen_writer.py
-
-- **类型**：写入器 / 官方 Qwen 兼容端点单次冻结请求（默认 dry-run）
-- **能做什么**：冻结完整 UTF-8 prompt 与精确 wire request（无 auth 头），--base-url/--model/--max-completion-tokens 必填；仅 --send 从 --api-key-env（默认 DASHSCOPE_API_KEY）读 key，支持 --thinking/--prompt-sha256/--timeout。
-- **不能/边界**：默认 dry-run；无 SDK、重试、续写、浏览器会话或自动模型映射；同目录最多一次传输，超时不自动重试；只保留首个 choice 的公开文本，不存推理与原始 HTTP 体；兄弟 .freeze.json 必须哈希一致。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_qwen_writer.py" --prompt "$R\fixtures\prompt.txt" --output-dir "$R\runs\37_qwen_writer\out" --base-url https://dashscope.aliyuncs.com/compatible-mode/v1 --model qwen-plus --max-completion-tokens 512
-  ```
-  CLI 参数：--prompt（必填）；--output-dir（必填）；--base-url（必填）；--model（必填）；--max-completion-tokens；--max-tokens；--api-key-env [default='DASHSCOPE_API_KEY']；--prompt-sha256；--thinking [default='provider-default']；--timeout [default=300.0]；--send。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:04:42+08:00`；exit=0，compile=true，elapsed=0.5s；审计方法：CLI 默认 dry-run；未传 --send；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/37_qwen_writer/receipt.json`。
-  - stdout 关键输出：{"prompt_sha256": "2c915c90bf3d4256a1ab6aafd67872ab5a62578cfa07909af667fe59dc4231fa", "request_sha256": "77871ea0650676010a82b4ae31732d5af7e460eb9df3a74863df6452a9b931c8", "status": "dry_run"}
-  - artifacts：`out/plan.json`, `out/prompt.utf8.txt`, `out/request.json`（相对于 `runs/37_qwen_writer/`）。
-- **常见误判**：把 dry_run 当已生成正文；以为同目录重跑会重试；把 stop 响应当文章质量/引用充分性证明；把 --thinking 当可忽略的免费选项。
-- **依赖**：标准库 urllib/hashlib/json/os/re；仅 --send 读取 DASHSCOPE_API_KEY 或指定环境变量。
-- **建议组合**：与 52 writing_packet、14 写入门、17 外部写入器组成完整冻结写作链；与 35/36/24 并列。
 
 ## scripts/adapters/misc/research_receipt_archive.py
 

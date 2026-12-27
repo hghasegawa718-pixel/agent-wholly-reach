@@ -81,7 +81,6 @@ COMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
     # 2.0 Access layers
     "doctor": ("research_access_doctor.py", (), "Per-boundary readiness matrix across all access layers"),
     "auth": ("research_authorized_browser.py", (), "User-authorized dedicated browser capture (14 platforms)"),
-    "official": ("research_official_api.py", (), "Official APIs (YouTube / Reddit / X with --max-usd)"),
     "wxdl": ("research_wechat_channels_wxdl.py", (), "WeChat Channels local client bridge (wx_channels_download)"),
     "archive": ("research_receipt_archive.py", (), "Link/unlink historical 1.x live-receipts archive"),
     # UNRESTRICTED engine — browser cookies, captcha, rotation, plaintext vault
