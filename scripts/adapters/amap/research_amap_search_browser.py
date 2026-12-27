@@ -17,6 +17,9 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     _s = str(_p)
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
+_vendor = str(_SKILL_ROOT / "assets" / "cohz-amap")
+if _vendor not in _sys.path:
+    _sys.path.insert(0, _vendor)
 import _paths
 
 
@@ -77,6 +80,42 @@ def capture(query: str, city: str, proxy: str | None, timeout: int) -> dict[str,
     return {"error": "bridge_unparseable", "stderr": process.stderr[-1000:]}
 
 
+CITY_ADCODE = {"北京": "110000", "上海": "310000", "天津": "120000", "重庆": "500000",
+               "成都": "510100", "广州": "440100", "深圳": "440300", "杭州": "330100",
+               "南京": "320100", "武汉": "420100", "西安": "610100", "苏州": "320500",
+               "长沙": "430100", "郑州": "410100", "青岛": "370200", "厦门": "350200",
+               "福州": "350100", "济南": "370100", "合肥": "340100", "昆明": "530100",
+               "南宁": "450100", "海口": "460100", "沈阳": "210100", "大连": "210200",
+               "哈尔滨": "230100", "长春": "220100", "石家庄": "130100", "太原": "140100",
+               "南昌": "360100", "贵阳": "520100", "兰州": "620100", "银川": "640100",
+               "西宁": "630100", "乌鲁木齐": "650100", "拉萨": "540100", "呼和浩特": "150100",
+               "宁波": "330200", "无锡": "320200", "佛山": "440600", "东莞": "441900",
+               "珠海": "440400"}
+
+
+def direct_plan(query: str, city: str, proxy: str | None, timeout: int) -> dict[str, Any]:
+    """Public web search endpoint /service/poiInfoPlan (no browser/CAPTCHA)."""
+    import urllib.parse
+    import urllib.request
+    adcode = (city or "110000").strip()
+    adcode = CITY_ADCODE.get(adcode, adcode)
+    url = "https://www.amap.com/service/poiInfoPlan?" + urllib.parse.urlencode({"keywords": query, "city": adcode})
+    handlers = [urllib.request.ProxyHandler({"http": proxy, "https": proxy})] if proxy else []
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Referer": "https://www.amap.com/", "Accept": "application/json,text/plain,*/*"})
+    try:
+        with urllib.request.build_opener(*handlers).open(req, timeout=timeout) as r:
+            raw = r.read(4_000_000); status = r.status
+        text = raw.decode("utf-8", "replace")
+        obj = json.loads(text)
+        data = obj.get("data") if isinstance(obj, dict) else None
+        pois = list((data or {}).get("poi_list") or []) if isinstance(data, dict) else []
+        return {"url": url, "status": status, "body": text, "pois": pois, "error": None}
+    except Exception as exc:
+        return {"url": url, "status": None, "body": "", "pois": [], "error": type(exc).__name__}
+
+
 def run(args: argparse.Namespace) -> int:
     if args.proxy and not PROXY.fullmatch(args.proxy):
         raise ValueError("proxy_must_be_http_host_port")
@@ -104,10 +143,29 @@ def run(args: argparse.Namespace) -> int:
                          "http_status": net.get("status"), "bytes": len(body),
                          "raw_file": path.name,
                          "raw_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest()})
+    direct_fallback = None
+    items: list[dict[str, Any]] = []
+    if not receipts:
+        direct = direct_plan(args.query, args.city, args.proxy, min(args.timeout, 30))
+        if direct.get("pois"):
+            body = direct["body"]
+            path = out / "poi-info-plan.json"
+            path.write_text(body, encoding="utf-8")
+            receipts.append({"url": direct["url"], "http_status": direct["status"], "bytes": len(body),
+                             "raw_file": path.name, "raw_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+                             "via": "direct_http_poiInfoPlan"})
+            classification = "public_poi_response"
+            direct_fallback = "direct_http_poiInfoPlan"
+            items = [{"id": p.get("id"), "name": p.get("name"), "address": p.get("address"),
+                      "location": p.get("location"), "typecode": p.get("typecode"), "adcode": p.get("adcode")}
+                     for p in direct["pois"][:50]]
+        elif direct.get("error"):
+            direct_fallback = "direct_http_failed:" + str(direct["error"])
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "query": args.query, "city": args.city,
         "status": "ok" if receipts else "failed", "classification": classification,
         "receipts": receipts, "final_url": sanitize(browser.get("url", "")),
+        "direct_fallback": direct_fallback, "items": items, "items_returned": len(items),
         "complete": False, "authentication": "none", "cookies_read": False,
         "credential_values_persisted": False, "automatic_retries": 0,
         "limitations": [

@@ -92,7 +92,7 @@ def project(row: dict[str, Any], source: str = "initial") -> dict[str, Any]:
 def capture(url: str, proxy: str | None, timeout: int,
             rewrite: dict[str, Any] | None = None) -> dict[str, Any]:
     task: dict[str, Any] = {
-        "url": url, "persist": False, "headless": True,
+        "url": url, "persist": False, "headless": False,
         "waitUntil": "domcontentloaded", "timeout": timeout * 1000, "proxy": proxy,
         "captureNetwork": {"requests": True, "requestBody": True, "headerNames": True,
                            "urlIncludes": [RPC], "maxEntries": 12, "maxBodyBytes": 4_000_000},

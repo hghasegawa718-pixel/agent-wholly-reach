@@ -22,7 +22,7 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 > - **CloakBrowser 职务**：只在“平台专用适配器已试且失败 + 普通 HTTP/TLS/无头渲染仍不可读 + 目标为公开页且确实需要 stealth Chromium 指纹/JS + 无登录/CAPTCHA/付费要求 + 有约 16s/页预算”时调用；默认不是首选；不用于静态页/JSON/RSS/文档/批量抓取/登录墙/CAPTCHA/付费墙。调用写 `--output-dir`（无 `--json`）并保留回执；先查 `research_browser_render.py --check`、`research_crawl4ai.py --health`。
 > - **搜索兜底**：`research_xhs_search.py` / `research_douyin_search.py` / `research_zhihu_search.py` / `research_so360_ecommerce.py` 在 360 公共索引为空时自动调用共享 `scripts/runtime/research_yahoo_index.py`，统一标注 `source/index_fallback=yahoo_public_index`，不冒充平台原生搜索。
 > - **文档导航**：[ROLES.md](docs/adapter-audit/ROLES.md) · [RUNTIME_CRAWLER_GUIDE.md](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md) · [PLATFORM_LIVE_MATRIX.md](docs/adapter-audit/PLATFORM_LIVE_MATRIX.md) · [CAPABILITY_MATRIX.md](docs/adapter-audit/CAPABILITY_MATRIX.md) · [ANTI_MISTAKES.md](docs/adapter-audit/ANTI_MISTAKES.md) · [CATALOG.md](docs/adapter-audit/CATALOG.md) · [VERIFICATION_GAPS.md](docs/adapter-audit/VERIFICATION_GAPS.md) · 逐脚本 `docs/adapter-audit/groups/`。
-> - **清理/实测摘要**：已删付费/API-key/凭据 18；此前误删的 8 个平台适配器已全部复核恢复（Facebook permalink 实测 110 评论、TikTok CLI user 模式 ok）；新增 Yahoo helper；平台真实回归见平台矩阵；`mdream` 复测成功；Camoufox health ok 但 live 曾挂起；写门禁/隐私门禁实测见 `VERIFICATION_GAPS.md`。
+> - **清理/实测摘要**：已删付费/API-key/凭据 18；8 个此前误删的平台适配器已恢复。已修复/重测：Facebook permalink 110 评论、TikTok meta（tt raw/TikWM 兜底）、Amap search/review（poiInfoPlan/cohz-amap 兜底，20 条评论）、QQ comments/replies（headed browser，旧帖 13 根/52 回复 complete=true）；Douban group_topic 代码已加 rexxar 回退，当前 egress IP 被豆瓣 403 风控需换 IP/代理复测；平台真实回归见平台矩阵；`mdream` 复测成功；Camoufox health ok 但 live 曾挂起；写门禁/隐私门禁实测见 `VERIFICATION_GAPS.md`。
 
 ## 视频平台取证：候选视频必须尽可能下载 + 逐帧画面 + 独立音轨转写（DRL/AWR 同一硬规则）
 

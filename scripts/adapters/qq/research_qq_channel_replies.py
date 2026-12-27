@@ -64,7 +64,7 @@ def run_bridge(task: dict[str, Any], timeout: int) -> dict[str, Any]:
 
 def capture_initial(url: str, proxy: str | None, timeout: int) -> dict[str, Any]:
     task: dict[str, Any] = {
-        "url": url, "persist": False, "headless": True,
+        "url": url, "persist": False, "headless": False,
         "waitUntil": "domcontentloaded", "timeout": timeout * 1000, "proxy": proxy,
         "captureNetwork": {"requests": True, "requestBody": True, "headerNames": False,
                            "urlIncludes": ["GetFeedComments", "textGetGuildinfo",
@@ -145,7 +145,7 @@ def evaluate_next_pages(payloads: list[dict[str, Any]], max_pages: int,
           "next_attach_info:d.attach_info||null});"
           "if(!data||data.retcode!==0||!d.has_more||!d.attach_info||d.attach_info===attach)break;"
           "attach=d.attach_info;}out.push({comment_id:payload.comment_id,pages});}return out;})()")
-    task = {"url": payloads[0]["page_url"], "persist": False, "headless": True,
+    task = {"url": payloads[0]["page_url"], "persist": False, "headless": False,
             "waitUntil": "domcontentloaded", "timeout": timeout * 1000,
             "actions": [{"type": "wait", "ms": 9000},
                         {"type": "evaluate", "label": "next_page_replies", "js": js}],

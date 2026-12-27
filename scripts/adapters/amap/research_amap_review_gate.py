@@ -17,6 +17,9 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     _s = str(_p)
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
+_vendor = str(_SKILL_ROOT / "assets" / "cohz-amap")
+if _vendor not in _sys.path:
+    _sys.path.insert(0, _vendor)
 import _paths
 
 
@@ -93,6 +96,24 @@ def capture(poi_id: str, proxy: str | None, timeout: int) -> dict[str, Any]:
     return {"error": "bridge_unparseable", "stderr": process.stderr[-1000:]}
 
 
+def app_protocol_reviews(poi_id: str, limit: int = 20) -> dict[str, Any]:
+    """Fallback through the vendored MIT cohz/Amap app-protocol client (no key)."""
+    import amap
+    client = amap.AmapClient()
+    detail = client.detail(poi_id)
+    rows = []
+    for c in client.comments(poi_id, limit=limit):
+        rows.append({"id": str(getattr(c, "id", "") or ""), "author": getattr(c, "author", None),
+                     "score": getattr(c, "score", None), "text": (getattr(c, "text", "") or "")[:4000],
+                     "likes": getattr(c, "likes", None), "views": getattr(c, "views", None),
+                     "created": str(getattr(c, "created", "") or ""), "tags": getattr(c, "tags", None)})
+    return {"detail": {"id": poi_id, "name": getattr(detail, "name", None),
+                       "rating": getattr(detail, "rating", None),
+                       "review_count": getattr(detail, "review_count", None),
+                       "address": getattr(detail, "address", None)},
+            "comments": rows}
+
+
 def run(args: argparse.Namespace) -> int:
     poi_id = (args.poi_id or "").strip()
     if not POI.fullmatch(poi_id):
@@ -123,14 +144,37 @@ def run(args: argparse.Namespace) -> int:
             "raw_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
             "classification": classification,
         })
+    classification = (
+        "anti_automation_challenge" if "anti_automation_challenge" in classifications
+        else "public_review_response" if "public_review_response" in classifications
+        else classifications[0] if classifications else "no_api_response"
+    )
+    method = "browser_network_capture"
+    detail: dict[str, Any] | None = None
+    comments: list[dict[str, Any]] = []
+    fallback_error = None
+    if classification != "public_review_response":
+        try:
+            fb = app_protocol_reviews(poi_id, limit=20)
+            detail, comments = fb["detail"], fb["comments"]
+            body = json.dumps(fb, ensure_ascii=False, indent=2) + "\n"
+            path = out / "amap-app-reviews.json"
+            path.write_text(body, encoding="utf-8")
+            receipts.append({"url": "amap-app-protocol://place/" + poi_id,
+                             "http_status": 200, "bytes": len(body.encode("utf-8")),
+                             "raw_file": path.name,
+                             "raw_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+                             "classification": "public_review_response", "via": "cohz-amap app protocol"})
+            classification = "public_review_response"
+            method = "cohz_amap_app_protocol_fallback"
+        except Exception as exc:
+            fallback_error = f"{type(exc).__name__}: {exc}"[:200]
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "poi_id": poi_id,
         "status": "ok" if receipts else "failed",
-        "classification": (
-            "anti_automation_challenge" if "anti_automation_challenge" in classifications
-            else "public_review_response" if "public_review_response" in classifications
-            else classifications[0] if classifications else "no_api_response"
-        ),
+        "classification": classification, "method": method,
+        "detail": detail, "comments": comments, "comments_returned": len(comments),
+        "fallback_error": fallback_error,
         "receipts": receipts, "final_url": sanitize(browser.get("url", "")),
         "complete": False, "authentication": "none", "cookies_read": False,
         "tokens_read": False, "browser_profile_read": False,

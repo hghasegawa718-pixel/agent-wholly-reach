@@ -114,6 +114,67 @@ def build_command(binary: Path, target: str, data_dir: Path, timeout: int) -> li
     ]
 
 
+def build_raw_command(binary: Path, target: str, timeout: int) -> list[str]:
+    return [str(binary), "raw", target, "--quiet", "--timeout", f"{timeout}s",
+            "--retries", "0", "--no-cache"]
+
+
+def _project_tikwm(data: dict[str, Any], target: str) -> dict[str, Any]:
+    author = data.get("author") or {}
+    stats = {
+        "diggCount": data.get("digg_count"), "commentCount": data.get("comment_count"),
+        "playCount": data.get("play_count"), "shareCount": data.get("share_count"),
+        "collectCount": data.get("collect_count"),
+    }
+    return {
+        "id": data.get("id"), "desc": data.get("title") or data.get("content_desc"),
+        "create_time": data.get("create_time"),
+        "author": {k: author.get(k) for k in ("id", "unique_id", "nickname") if k in author},
+        "stats": stats, "digg_count": stats["diggCount"], "comment_count": stats["commentCount"],
+        "play_count": stats["playCount"], "share_count": stats["shareCount"], "url": target,
+    }
+
+
+def _project_item(item: dict[str, Any], target: str) -> dict[str, Any]:
+    author = item.get("author") or {}
+    stats = item.get("stats") or {}
+    return {
+        "id": item.get("id"),
+        "desc": item.get("desc"),
+        "create_time": item.get("createTime"),
+        "author": {k: author.get(k) for k in ("id", "uniqueId", "nickname", "verified", "secUid") if k in author},
+        "stats": stats,
+        "digg_count": stats.get("diggCount"),
+        "comment_count": stats.get("commentCount"),
+        "play_count": stats.get("playCount"),
+        "share_count": stats.get("shareCount"),
+        "url": target,
+    }
+
+
+def _tikwm_detail(target: str, timeout: int) -> tuple[dict[str, Any] | None, bytes, dict[str, Any]]:
+    """Third-party public TikWM detail API fallback; returns projected record, raw bytes, meta."""
+    try:
+        import urllib.parse
+        import urllib.request
+        tw_url = "https://www.tikwm.com/api/?" + urllib.parse.urlencode({"url": target})
+        req = urllib.request.Request(tw_url, headers={"User-Agent": DEFAULT_USER_AGENT,
+                                                      "Accept": "application/json"})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=timeout) as resp:
+            tw_raw = resp.read(2 * 1024 * 1024)
+        tw = json.loads(tw_raw.decode("utf-8"))
+        data = tw.get("data") if isinstance(tw, dict) else None
+        if isinstance(tw, dict) and tw.get("code") == 0 and isinstance(data, dict) and data.get("id"):
+            return _project_tikwm(data, target), tw_raw, {
+                "provider": "tikwm.com public detail API", "code": tw.get("code"),
+                "bytes": len(tw_raw), "sha256": digest(tw_raw),
+                "note": "third-party public mirror, not TikTok native API"}
+        return None, tw_raw, {"provider": "tikwm.com public detail API", "error": "non_ok_response"}
+    except Exception as exc:
+        return None, b"", {"provider": "tikwm.com public detail API", "error": f"{type(exc).__name__}: {exc}"[:200]}
+
+
 def run(args: argparse.Namespace) -> int:
     target = parse_target(args.url)
     binary = bundled_binary()
@@ -147,12 +208,48 @@ def run(args: argparse.Namespace) -> int:
     (output / "tiktok-cli-stderr.txt").write_bytes(error_raw)
     status, stop_reason = classify(exit_code, raw)
     record: Any = None
+    primary_exit = exit_code
+    method = "tt_video"
+    raw_fallback: dict[str, Any] | None = None
     if status == "ok":
         try:
             parsed = json.loads(raw.decode("utf-8"))
             record = parsed[0] if isinstance(parsed, list) and parsed else parsed
         except (UnicodeDecodeError, json.JSONDecodeError):
             status, stop_reason, record = "failed", "invalid_json", None
+    if status != "ok":
+        # tt video endpoint can be WAF-walled while the same public page's
+        # universal-data blob (tt raw) is readable. Try that bounded fallback.
+        try:
+            raw_cmd = build_raw_command(binary, target, args.timeout)
+            rc_raw = subprocess.run(raw_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    env=env, timeout=args.timeout + 15, check=False)
+            raw_payload = rc_raw.stdout[:4 * 1024 * 1024]
+            (output / "tiktok-cli-raw.json").write_bytes(raw_payload)
+            try:
+                blob = json.loads(raw_payload.decode("utf-8"))
+                item = (((blob.get("__DEFAULT_SCOPE__") or {}).get("webapp.video-detail") or {})
+                        .get("itemInfo") or {}).get("itemStruct")
+            except Exception:
+                item = None
+            if rc_raw.returncode == 0 and isinstance(item, dict):
+                record = _project_item(item, target)
+                status, stop_reason, exit_code = "ok", "raw_universal_data_fallback", 0
+                method = "tt_raw_universal_data_fallback"
+                raw_fallback = {"raw_exit_code": rc_raw.returncode,
+                                "bytes": len(raw_payload),
+                                "sha256": digest(raw_payload)}
+        except Exception:
+            pass
+    if status != "ok":
+        tw_record, tw_raw, tw_meta = _tikwm_detail(target, args.timeout)
+        if tw_raw:
+            (output / "tiktok-tikwm.json").write_bytes(tw_raw)
+        if tw_record is not None:
+            record = tw_record
+            status, stop_reason, exit_code = "ok", "tikwm_detail_mirror_fallback", 0
+            method = "tikwm_detail_fallback"
+            raw_fallback = tw_meta
     result: dict[str, Any] = {
         "schema": SCHEMA,
         "retrieved_at": utc_now(),
@@ -170,6 +267,9 @@ def run(args: argparse.Namespace) -> int:
         "user_cookie_or_profile_used": False,
         "proxy_used": bool(args.proxy),
         "exit_code": exit_code,
+        "primary_exit_code": primary_exit,
+        "method": method,
+        "raw_fallback": raw_fallback,
         "raw_sha256": digest(raw),
         "raw_path": "tiktok-cli-video.json",
         "complete": False,

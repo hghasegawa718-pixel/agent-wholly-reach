@@ -1,0 +1,5 @@
+﻿cohz/Amap vendor snapshot
+repo: https://github.com/cohz/Amap
+commit: 99f9b6cdc0774cc29243744e31b8546b3cb60f5e
+license: MIT (see LICENSE.txt)
+purpose: anonymous Amap app-protocol client for search/detail/comments fallback; pure Python stdlib
