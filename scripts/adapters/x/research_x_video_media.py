@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 HERE=Path(__file__).resolve().parent
 if str(HERE) not in sys.path: sys.path.insert(0,str(HERE))
-READER=HERE/"research_media_full_read.py"
+READER=_ROOT / "runtime" / "research_media_full_read.py"
 SCHEMA="research-x-video-media-v1"
 API="https://api.fxtwitter.com/status/"
 ID_RE=re.compile(r"(?:status/|statuses/)(\d+)")

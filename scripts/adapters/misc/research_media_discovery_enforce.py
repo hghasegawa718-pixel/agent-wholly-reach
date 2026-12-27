@@ -194,7 +194,7 @@ def run(args: argparse.Namespace) -> int:
             json.dumps({"url": row["url"], "kind": row["kind"]}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8")
         command = [
-            sys.executable, str(HERE / "research_media_full_read.py"),
+            sys.executable, str(_ROOT / "runtime" / "research_media_full_read.py"),
             "--url", row["url"], "--output-dir", str(target),
             "--proxy", args.proxy, "--max-filesize-mb", str(args.max_media_mb),
             "--max-duration-seconds", str(args.max_seconds),

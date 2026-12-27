@@ -38,7 +38,7 @@ if str(HERE) not in sys.path:
 import research_tiktok_signed_comments as signed
 
 SCHEMA = "research-tiktok-signed-media-v1"
-FULL_READ = HERE / "research_media_full_read.py"
+FULL_READ = _ROOT / "runtime" / "research_media_full_read.py"
 
 
 def utc_now() -> str:

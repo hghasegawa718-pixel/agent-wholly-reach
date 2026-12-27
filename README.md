@@ -339,6 +339,8 @@ agent-wholly-reach/
 > **📘 现有适配器全量审计（2026-12-27，DRL 364/364；AWR 346/346 子集）**：先读 [`docs/adapter-audit/README.md`](docs/adapter-audit/README.md)、[`CAPABILITY_MATRIX.md`](docs/adapter-audit/CAPABILITY_MATRIX.md) 与 [`ANTI_MISTAKES.md`](docs/adapter-audit/ANTI_MISTAKES.md)（与 DRL 同一套获取层）。逐项审计覆盖 DRL `scripts/` 全部 364 个自有脚本；AWR 内的 346 个平台获取脚本全部是 DRL 子集（18 个 DRL-only 研究/写作/台账工具与 `sync_roots.py` 不在 AWR），全部包含在这 346 份审计中，并用**当前实测**（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST，时间戳均为 2026-12-27 Asia/Shanghai）记录类型/能力/边界/正确命令/常见误判/依赖/组合搭配；回执在 `_adapter-audit/receipts/`。**不要凭记忆或旧 docstring 判死已有脚本**；完整能力以 [`docs/adapter-audit/CATALOG.md`](docs/adapter-audit/CATALOG.md) 与 `docs/adapter-audit/groups/` 为准。
  > **🕷 爬虫/浏览器运行时的当前能力/组合/防呆** 见 [`docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md`](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md)；逐脚本细节在 `docs/adapter-audit/groups/H_runtime.md`。先看健康快照：Camoufox 未装本体会 NEED_SETUP；browser-use 需 LLM key；mdream 离线 timeout；CloakBrowser/Crawl4AI/Scrapling fast/浏览器渲染等按该指南分层调用。
 
+> **🧪 验证缺口审计（2026-12-27 补充）**：首轮 94 个无 LIVE 的脚本已逐项分类；本轮补测新增 LIVE 证据（crawl4ai/scrapy/scraptool/public_reader/markitdown/search_backends/upstream_cli/video_ytdlp/igwatcher/instagram video media 等），并修复 12 个平台视频媒体适配器的 `research_media_full_read.py` 路径。剩余为离线 helper/解析器、付费/授权/写门禁或环境未就绪。详见 [`docs/adapter-audit/VERIFICATION_GAPS.md`](docs/adapter-audit/VERIFICATION_GAPS.md)。
+
 ## 测试与构建
 
 ```bash

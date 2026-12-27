@@ -31,7 +31,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import research_xhs_browser as xb
 import research_xhs_ssr_state as ssr
-READER = HERE / "research_media_full_read.py"
+READER = _ROOT / "runtime" / "research_media_full_read.py"
 SCHEMA = "research-xhs-note-media-v2"
 def _resolve_browser_bridge() -> None:
     # Agent Wholly Reach depends on an installed deep-research-loop but does not

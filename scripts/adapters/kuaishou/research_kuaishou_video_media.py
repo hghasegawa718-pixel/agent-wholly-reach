@@ -19,7 +19,7 @@ HERE=Path(__file__).resolve().parent
 if str(HERE) not in sys.path: sys.path.insert(0,str(HERE))
 import research_kuaishou_h5_photo as h5  # noqa: E402
 SCHEMA='research-kuaishou-video-media-v1'
-READER=HERE/'research_media_full_read.py'
+READER=_ROOT / "runtime" / "research_media_full_read.py"
 
 def sha(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 

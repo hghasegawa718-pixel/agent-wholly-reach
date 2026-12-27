@@ -6,6 +6,8 @@
 
 > **2026-12-27 后续修复记录**：`research_fetch_fallback.py` 已补齐 `import os`，`--no-proxy-retry` 实测通过（example.com 200/171 chars；相关 pytest 19 passed）；`research_browser_render.py` 已补 `--json` 兼容参数（`--check --json` 与 `URL --json` 复测 ok）。下面原审计记录中的 `research_fetch_fallback` os 缺陷与 `research_browser_render` 缺 `--json` 为修复前状态，现已修复。
 
+> **2026-12-27 补充补测/修复（2）**：12 个平台视频媒体适配器的 `research_media_full_read.py` READER 路径由不存在的 `HERE/...` 修正为 `_ROOT / "runtime" / "research_media_full_read.py"`；修复后 `research_instagram_video_media.py` LIVE 成功（bytes=4,225,980，frames=2，visual_review_paths=3，complete=false）；`research_instagram_igwatcher_replies.py --send` LIVE：status=ok，comments_returned=15，replies_returned=4，stop_reason=cursor_exhausted。另补测 `research_crawl4ai/scrapy/scraptool/public_reader/markitdown/search_backends/upstream_cli/video_ytdlp` 均已在 `VERIFICATION_GAPS.md` 记录 LIVE 回执。
+
 ## scripts/runtime/_safe_extract.py
 
 - 类型：Python 共享库模块（无 CLI 入口，ZipSlip 防护解压助手）

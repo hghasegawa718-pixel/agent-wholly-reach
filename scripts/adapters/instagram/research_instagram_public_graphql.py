@@ -37,7 +37,7 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 HERE = Path(__file__).resolve().parent
-MEDIA_READER = HERE / "research_media_full_read.py"
+MEDIA_READER = _ROOT / "runtime" / "research_media_full_read.py"
 VENDOR = _SKILL_ROOT / "vendor"
 if str(VENDOR) not in sys.path:
     sys.path.insert(0, str(VENDOR))

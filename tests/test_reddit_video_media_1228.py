@@ -10,7 +10,7 @@ import research_reddit_video_media as rv  # noqa: E402
 
 RECEIPT = ROOT / "assets/live-receipts-1.6.227/reddit-video-adapter-1228b"
 REFERENCE = ROOT / "references/reddit-video-media-1.6.227.md"
-SCRIPT_SHA256 = "902ee22910b790ab1ebb9c711f805a9712fb9d3fc08e3e7880ffac4f50f8fa83"
+SCRIPT_SHA256 = "08bcac84f8086e50c973b3199b1677030c1852bb19f2e14d0adc98458ff44911"
 
 
 def sha(path):

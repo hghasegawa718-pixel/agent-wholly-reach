@@ -64,6 +64,7 @@ python -X utf8 "$ADAPTER_AUDIT/check_coverage.py"
 | `docs/adapter-audit/ANTI_MISTAKES.md` | 高频误判与开工前检查表（先读） |
 | `docs/adapter-audit/CATALOG.md` | 364 个脚本的完整快速索引 |
 | `docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md` | 爬虫/浏览器/抓取运行时整合与防呆（42 runtime 脚本） |
+| `docs/adapter-audit/VERIFICATION_GAPS.md` | 首轮 94 个非 LIVE 脚本逐项分类、补测与阻塞 |
 | `docs/adapter-audit/groups/` | 8 组逐脚本详细报告（每脚本 8 个字段）；`groups.json` 清单 |
 | `scripts/INDEX.md` | 当前脚本目录清单（按实际文件生成） |
 | `README.md` | 项目入口、安装、运行、平台重点章节 |

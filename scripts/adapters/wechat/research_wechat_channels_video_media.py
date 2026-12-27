@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 SCHEMA = "research-wechat-channels-video-media-v1"
-READER = HERE / "research_media_full_read.py"
+READER = _ROOT / "runtime" / "research_media_full_read.py"
 PARSER_API = "https://api.bugpk.com/api/wxsph"
 
 

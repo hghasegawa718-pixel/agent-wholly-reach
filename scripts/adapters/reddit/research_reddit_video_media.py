@@ -42,7 +42,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-READER = HERE / "research_media_full_read.py"
+READER = _ROOT / "runtime" / "research_media_full_read.py"
 SCHEMA = "research-reddit-video-media-v1"
 ARCTIC_IDS = "https://arctic-shift.photon-reddit.com/api/posts/ids"
 ARCTIC_SEARCH = "https://arctic-shift.photon-reddit.com/api/posts/search"

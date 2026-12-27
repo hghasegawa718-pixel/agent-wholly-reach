@@ -32,3 +32,8 @@ python scripts/research_reddit_video_media.py --url <post-url-or-v.redd.it-url> 
 ```
 
 默认只下载一个公开媒体样本；更大的账号或子版块覆盖仍须由相应 Reddit 回执工具完成，且仍为有界窗口。
+
+
+## 2026-12-27 路径修复
+
+`research_reddit_video_media.py` 的 READER 路径由不存在的 adapter 同目录改为 `_ROOT / "runtime" / "research_media_full_read.py"`（与其余平台媒体适配器统一）；更新后适配器脚本 SHA-256：`08bcac84f8086e50c973b3199b1677030c1852bb19f2e14d0adc98458ff44911`。上文旧 hash 为修复前历史记录。

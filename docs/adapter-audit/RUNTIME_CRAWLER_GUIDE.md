@@ -9,6 +9,14 @@
 - **需条件/当前未就绪**：`research_browser_use.py` health ok 但 `llm_ready=false`（需 OPENAI/ANTHROPIC/GOOGLE key，本审计未付费）；`research_camoufox.py` package 有但 browser=null，抓取 exit 1 `NEED_SETUP`（`--install` 约 2.4GB，未执行）；`research_mdream.py` `--html` 离线 30s timeout（先不要放主链路）；`research_scrapling.py` 的 `--mode js/stealth`、`--solve-cloudflare` 本次只做 fast live，不把它们写成已实测成功。
 - **本轮修复**：`research_fetch_fallback.py` 补齐 `import os`，`--no-proxy-retry` 路径不再 `NameError`（实测 example.com direct 200/171 chars；相关 pytest 19 passed）；`research_browser_render.py` 补 `--json` 兼容参数（输出原本就是 JSON；`--check --json` 与 `URL --json` 均已复测）。这两条已在 DRL 与 AWR 同步。
 
+
+## 0.1 2026-12-27 补充修复：平台视频媒体适配器路径
+
+- 首轮补测 `research_instagram_video_media.py` 发现 `READER = HERE / "research_media_full_read.py"` 指向不存在的 adapter 同目录文件；已将 **12 个平台视频媒体适配器**统一改为 `_ROOT / "runtime" / "research_media_full_read.py"` 并同步 AWR。
+- 修复后复测 `research_instagram_video_media.py --url https://www.instagram.com/p/DeCPVhERA8e/ --output-dir ... --timeout 60 --frame-count 2 --asr-seconds 0`：`status=ok, bytes=4,225,980, frames=2, visual_review_paths=3, complete=false`。
+- `research_instagram_igwatcher_replies.py` 默认只 plan；加 `--send` 实测 `status=ok, comments_returned=15, replies_returned=4, stop_reason=cursor_exhausted`（样本有界、complete=false）。
+- 逐项验证缺口见 [`VERIFICATION_GAPS.md`](VERIFICATION_GAPS.md)。
+
 ## 1. 按需求选层（优先最轻、可复核）
 
 | 需求 | 首选 | 升级/备选 | 不要误用 |

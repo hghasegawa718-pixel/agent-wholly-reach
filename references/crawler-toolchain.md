@@ -134,5 +134,6 @@ python awr.py run upstream_cli crawl4ai --help
 - `research_cloakbrowser.py` **没有 `--json`**，结果写 `--output-dir` 内 JSON；`research_browser_render.py` 已补兼容 `--json`。
 - `research_camoufox.py --health` exit 1 是浏览器本体未安装（browser=null），不是平台封禁；`research_browser_use.py --health ok` 但 `llm_ready=false` 时不能跑任务。
 - `research_markitdown.py` 不是 JS 浏览器；`research_mdream.py` 离线 timeout 前应优先 `research_extract.py`/`research_markitdown.py`。
+- **平台视频媒体适配器路径修复**：12 个 `scripts/adapters/*/research_*media*.py` 的 READER 原指向不存在的同目录 `research_media_full_read.py`；统一改为 `_ROOT / "runtime" / "research_media_full_read.py"` 并同步 AWR；修复后 Instagram video media 实测 `status=ok, bytes=4,225,980, frames=2, visual_review_paths=3`。
 - `research_public_index.py` 无 argparse CLI（模块 `search_index(...)`/内部 worker）；不要当普通命令；`research_public_reader.py` 本轮仅 COMPILE，当次使用需再跑存回执。
 

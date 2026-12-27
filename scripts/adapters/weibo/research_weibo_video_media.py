@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import research_xhs_browser as xb
-READER = HERE / "research_media_full_read.py"
+READER = _ROOT / "runtime" / "research_media_full_read.py"
 SCHEMA = "research-weibo-video-media-v1"
 ID_PATTERNS = [
     re.compile(r"m\.weibo\.cn/(?:detail|status)/(\d+)"),
