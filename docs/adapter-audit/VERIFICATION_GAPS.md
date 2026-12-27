@@ -1,13 +1,13 @@
-# 验证缺口审计（364 脚本 / 2026-12-27 补充）
+# 验证缺口审计（352 脚本 / 2026-12-27 补充）
 
-> 目的：回答“还有哪些没有实测/审计”。本文件从 8 组报告中筛出首轮没有 LIVE 记录的 94 个脚本，逐项补测或说明为什么不适合 LIVE；不是把未 LIVE 的脚本当作坏掉。原始逐脚本回执仍在 `_adapter-audit/receipts/`；本轮补测原始输出在 `_adapter-audit/verification_supplement/`。
+> 目的：回答“还有哪些没有实测/审计”。本文件从 8 组报告中筛出清理前首轮没有 LIVE 记录的 94 个脚本，逐项补测或说明为什么不适合 LIVE；按用户要求删除 12 个付费/凭据/browser-use 脚本后，当前 DRL=352、AWR=334，下表保留剩余 87 项（分类/补测仍适用）。不是把未 LIVE 的脚本当作坏掉。原始逐脚本回执仍在 `_adapter-audit/receipts/`；本轮补测原始输出在 `_adapter-audit/verification_supplement/`。
 
 ## 0. 结论
 
-- 首轮全量审计覆盖 **364/364** 脚本，全部有报告/回执；其中 **270** 个报告含 LIVE 证据，**94** 个首轮只有 CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST/只做门禁。
+- 清理前首轮全量审计覆盖 364 脚本，其中 270 个含 LIVE 证据、94 个首轮只有 CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST/只做门禁；清理 12 个付费/凭据/browser-use 后当前为 352（DRL）/334（AWR），剩余 87 项下表逐项说明。
 - 本轮补测：新增 LIVE 证据 **11** 个（见下表），并额外发现/修复 **12 个平台视频适配器的 `research_media_full_read.py` 路径错误**；修复后 `research_instagram_video_media.py` 实测成功（4,225,980 bytes / 2 frames / 3 visual review paths）。
 - 其余非 LIVE 均有明确原因：纯 helper/合并器/本地解析器/引擎/写操作/付费凭据/用户授权/当前环境未就绪；详见下方逐项表。
-- 当前无法 LIVE 的关键阻塞（保留，不伪造）：Camoufox 本体未装；browser-use 无 LLM key；mdream 离线 timeout；需付费/授权/写操作的脚本只做 plan/dry-run；`research_logged_browser.py` 需用户授权 profile。
+- 当前无法 LIVE 的关键阻塞：Camoufox health ok（AppData 缓存）但 example.com live 曾挂起；`research_logged_browser.py` 需用户授权 profile；写门禁脚本本轮已实际测试（见下）；mdream 已复测 LIVE 成功。
 
 ## 1. 本轮补测（当前实测，Asia/Shanghai）
 
@@ -23,7 +23,7 @@
 | `research_video_ytdlp_live` | 0 / 7.19s /  comment tree.", "Reply limits follow yt-dlp's total,parents,replies,replies_per_thread tuple and optional max_comment_depth; defaults preserve the earlier total-only behavior."]}  |
 | `research_instagram_igwatcher_live` | 0 / 0.45s / {"schema": "research-instagram-igwatcher-replies-v1", "status": "planned", "network_calls": 0, "note": "Add --send to perform one anonymous public read."}  |
 | `research_instagram_video_media_live` | 2 / 12.38s / n file 'C:\\\\Users\\\\hghas\\\\.codex\\\\skills\\\\deep-research-loop\\\\scripts\\\\adapters\\\\instagram\\\\research_media_full_read.py': [Errno 2] No such file or directory\n"}  |
-| `setup_crawler_runtimes_check` | 0 / 4.74s / ntime=True commit_match=True OK  curl-impersonate  upstream=True adapter=True runtime=True commit_match=True summary: 9/9 ok (root=C:\Users\hghas\.codex\skills\deep-research-loop)  |
+| `setup_crawler_runtimes_check` | 0 / 4.74s / ntime=True commit_match=True OK  curl-impersonate  upstream=True adapter=True runtime=True commit_match=True summary: 8/8 OK (root=C:\Users\hghas\.codex\skills\deep-research-loop)  |
 | `sync_roots_check` | 0 / 1.01s / in sync: 356 shared adapters, no drift; AWR subset satisfied  |
 | `drl_detective_version` | 0 / 0.58s / {   "ok": true,   "version": "1.0.0",   "schema": "provenance-trace-v1" }  |
 
@@ -55,16 +55,12 @@
 | `scripts/adapters/misc/research_external_writer_configured.py` | CLI_HELP | **阻塞/仅门禁** — 凭据检查：仅 --check-config，未发外部请求 |
 | `scripts/adapters/misc/research_groq_sdk_writer.py` | OFFLINE_TEST | **阻塞/仅门禁** — 写操作门禁：dry-run，未传 --send、未调用付费 SDK |
 | `scripts/adapters/misc/research_holehe.py` | CLI_HELP | **阻塞/仅门禁** — 隐私/扫描面：仅 --check 外部程序，未发起邮箱站点扫描 |
-| `scripts/adapters/misc/research_licensed_social.py` | OFFLINE_TEST | **阻塞/仅门禁** — 付费/凭据：仅 plan，未传 --send/未用 key |
-| `scripts/adapters/misc/research_qwen_openrouter.py` | OFFLINE_TEST | **阻塞/仅门禁** — 付费/凭据：仅 plan，未传 --send |
 | `scripts/adapters/misc/research_qwen_web_guest.py` | OFFLINE_TEST | **阻塞/仅门禁** — 写/发送门禁：仅 plan，未传 --send |
 | `scripts/adapters/misc/research_qwen_writer.py` | OFFLINE_TEST | **阻塞/仅门禁** — 写操作门禁：dry-run，未传 --send |
 | `scripts/adapters/misc/research_resume_pack.py` | CLI_HELP,COMPILE | **阻塞/仅门禁** — 写操作：生成快照/索引，仅 --help/编译 |
-| `scripts/adapters/misc/research_session_fetch.py` | OFFLINE_TEST | **阻塞/仅门禁** — 需用户授权会话：清空凭据路径实测 NEED_AUTHORIZATION（exit2） |
 | `scripts/adapters/misc/research_social_mcp.py` | COMPILE,IMPORT,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 COMPILE,IMPORT,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/adapters/misc/research_visible_domestic.py` | COMPILE,IMPORT,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 COMPILE,IMPORT,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/adapters/misc/research_visible_social.py` | COMPILE,IMPORT,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 COMPILE,IMPORT,OFFLINE_TEST 回执；非网络采集入口 |
-| `scripts/adapters/misc/research_zocialcomment_comments.py` | OFFLINE_TEST | **阻塞/仅门禁** — 付费/发送门禁：仅 plan，未传 --send |
 | `scripts/_paths.py` | COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 COMPILE 回执；非网络采集入口 |
 | `scripts/access/authorized_recipes.py` | COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 COMPILE 回执；非网络采集入口 |
 | `scripts/access/research_access_doctor.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
@@ -72,9 +68,7 @@
 | `scripts/access/research_agent_reach_setup.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/access/research_authorized_browser.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/access/research_dataxapi_free_export.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
-| `scripts/access/research_feedmcp.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/access/research_official_api.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
-| `scripts/access/research_socialtoai.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/access/research_wechat_channels_dataxapi_free.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/drl.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
 | `scripts/engine/research_calc_sandbox.py` | CLI_HELP,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,OFFLINE_TEST 回执；非网络采集入口 |
@@ -93,7 +87,6 @@
 | `scripts/research_weibo_sdk_replies.mjs` | COMPILE,OFFLINE_TEST | **离线/helper/解析器（无需 LIVE）** — 已有当前 COMPILE,OFFLINE_TEST 回执；非网络采集入口 |
 | `scripts/setup_crawler_runtimes.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
 | `scripts/sync_roots.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
-| `scripts/tools/research_apify_actor.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
 | `scripts/tools/research_audit_regress.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
 | `scripts/tools/research_cooperative.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
 | `scripts/tools/research_crawlfeed.py` | CLI_HELP,COMPILE | **离线/helper/解析器（无需 LIVE）** — 已有当前 CLI_HELP,COMPILE 回执；非网络采集入口 |
@@ -130,9 +123,31 @@
 
 ## 3. 仍待外部条件（要补 LIVE 需用户/环境满足）
 
-- 付费/授权：`research_licensed_social.py`、`research_qwen_openrouter.py`、`research_zocialcomment_comments.py`、`research_session_fetch.py`、`research_logged_browser.py`；
-- 凭据：`research_browser_use.py`（LLM key）、`research_apify_actor.py`（Apify token）等；
 - 环境：`research_camoufox.py --install`（2.4GB 浏览器）、`research_mdream.py`（离线原生绑定超时）；
 - 写操作/隐私面：`research_external_writer*.py`、`research_groq_sdk_writer.py`、`research_qwen_writer.py`、`research_resume_pack.py`、`research_holehe.py` 等按门禁只做 dry-run/check。
 
 > 文档同步后可用 `python scripts/sync_roots.py --check` 与 `_adapter-audit/check_coverage.py` 复核；本文件与 `RUNTIME_CRAWLER_GUIDE.md`、`groups/H_runtime.md` 一起读。
+
+## 4. 2026-12-27 清理付费/凭据脚本 + 补环境 + 写/隐私门禁实测
+
+### 4.1 已删除（DRL 与 AWR 同步）
+- 付费/许可 API 适配器：`research_licensed_social.py`、`research_qwen_openrouter.py`、`research_apify_actor.py`、`research_everyinfra.py`、`research_feedmcp.py`、`research_socialtoai.py`、`research_dataxapi.py`、`research_fetcher_sh.py`、`research_reddit_fetcher.py`。
+- 凭据/匿名不可用：`research_zocialcomment_comments.py`（删除前实测 `--send` 返回 `stage=count error="Sign in (free) to keep exporting."`，已非匿名可用）、`research_session_fetch.py`（依赖用户会话 Cookie/Token，无凭据时 `NEED_AUTHORIZATION`）。
+- 需要 LLM key：`research_browser_use.py`（用户要求删除）；`setup_crawler_runtimes` 由 9 项降为 8 项（8/8 OK），`research_upstream_cli.py` 不再暴露 browser-use。
+- 同步删除对应专用 tests、channel 注册、索引与活跃文档引用；历史 archive 不重写。当前 DRL=352 脚本，AWR=334 子集。
+
+### 4.2 能补环境的已补/复测
+- `research_mdream.py`：小 HTML 离线转换 exit0、`https://example.com` LIVE 成功（chars 16/156，含 BOM 属原文）；此前 30s timeout 不再复现，无需新增依赖。
+- `research_camoufox.py`：适配器已识别本机 `%LOCALAPPDATA%/camoufox/camoufox/Cache` 已安装浏览器；`--health` 返回 `ok=true, browser=...`。但 `example.com` live 运行超过 90s 未返回被终止，暂不能称稳定可用（非“浏览器未安装”）。
+- `research_firecrawl.py`/`firecrawl_local_stack.py`：Docker 本地栈 status HTTP 200；`setup_crawler_runtimes --check` 8/8 OK。
+
+### 4.3 写操作/隐私门禁：本轮实际执行（隔离目录 `_adapter-audit/write_gate_tests/`）
+- `research_holehe.py --email support@github.com`：真实扫描成功，`status=ok, sites_checked=122, sites_registered=5, sites_rate_limited=82, elapsed=14.0s`；生成 `holehe-result.json` 与 CSV。
+- `research_external_writer.py`：真实写出 `plan.json/prompt.utf8.txt/request.json`（dry_run 计划）；`research_external_writer_configured.py --check-config` 返回 `configuration_available`；`--send` 实际调用 OpenRouter（free 模型，32 tokens）返回 `http_status=401, status=http_401_unauthorized`（说明配置存在但凭据无效，未伪造成功）。
+- `research_groq_sdk_writer.py`：真实写出 `plan.json/plan.sha256/prompt.input.utf8.txt`（dry_run，`observed_http_requests=0`）；无 GROQ key 未发外部请求。
+- `research_qwen_writer.py`：真实写出 `plan.json/prompt.utf8.txt/request.json`（dry_run）；无 DASHSCOPE key，未发外部请求。
+- `research_qwen_web_guest.py`：真实写出计划 `qwen-web-guest.json`；`--send` 先返回 `requires_node_browser_bridge`，再用 `research_qwen_web_guest.mjs --send` 实测 `status=failed, error=page_input_hash_mismatch, attempts=0`（不伪造回复）。
+- `research_resume_pack.py`：用隔离复制的小型 runtime DB/ledger 真实写入成功：`saved=true, context bytes=5494, sha256=497aeef6...; ledger_snapshot/index 写出`。
+- `research_cooperative_ledger.py`：用隔离 frozen skill 副本 + 合成 ledger 真实写入成功：`saved=true, before_sha256=4e22acd6..., after_sha256=e298e0e8..., snapshot=...state.json.history/...json`（初始坏 proposal 被拒绝且 target unchanged，随后合法 proposal 写入成功）。
+
+> 结论：写操作/隐私门禁脚本不是“只能 dry-run”；本轮已在隔离目录实际执行并留下回执。真正仍未完成的是需要有效用户凭据/付费额度的外部调用（付费脚本已按用户要求删除）和 Camoufox live 稳定性。

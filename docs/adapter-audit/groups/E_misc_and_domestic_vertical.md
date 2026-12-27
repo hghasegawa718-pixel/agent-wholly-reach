@@ -436,23 +436,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：标准库 csv/subprocess/shutil + vendored/runtime holehe.EXE。
 - **建议组合**：与 23 Gravatar（只发 MD5）对比使用；与 30 openosint email 命令互补。
 
-## scripts/adapters/misc/research_licensed_social.py
-
-- **类型**：Adapter / 付费社交数据 API（Crawlora，默认 plan）
-- **能做什么**：计划一次有边界的授权社交数据 GET 请求（--tool/--args-json/--max-pages/--timeout），保存计划与回执；仅 --send 读取 CRAWLORA_API_KEY 并调用付费服务。
-- **不能/边界**：不内置/打印 key；默认 plan 不联网；付费与配额由用户账号承担；只能调用所选工具白名单。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_licensed_social.py" --tool xiaohongshu_note --args-json '{"note_id":"adapter-audit-fixture"}' --output-dir "$R\runs\26_licensed_social\out"
-  ```
-  CLI 参数：--tool（必填）；--args-json [JSON object of provider tool arguments]（必填）；--output-dir（必填）；--send [Actually call the licensed provider]；--max-pages [default=1]；--timeout [default=30]。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:03:38+08:00`；exit=0，compile=true，elapsed=0.64s；审计方法：CLI 默认 plan；未传 --send/未使用付费 key；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/26_licensed_social/receipt.json`。
-  - stdout 关键输出：{"schema": "research-licensed-social-v1", "status": "planned", "tool": "xiaohongshu_note", "mode": "plan", "requests": 1, "responses": 0, "error": null}
-  - artifacts：`out/licensed-social-result.json`（相对于 `runs/26_licensed_social/`）。
-- **常见误判**：把 status=planned 当已取数；把 --check-config 之类误当本脚本选项；把付费 key 写入 args-json。
-- **依赖**：标准库 urllib/hashlib/json/os；仅 --send 需要 CRAWLORA_API_KEY。
-- **建议组合**：与 42 授权会话抓取并列为“用户自有凭据”路线；未授权/不付费场景保持默认 plan。
-
 ## scripts/adapters/misc/research_maigret.py
 
 - **类型**：OSINT / 用户名跨站精确探测（maigret 子进程）
@@ -590,23 +573,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：仅标准库 html.parser/re/urllib/xml.etree + research_fetch_shim.get_text/fallback_brief/WALL_STATUSES。
 - **建议组合**：与 34 同族轻量文本读取、47 social_mcp 的 Tumblr RSS 解析共用逻辑；需要正文抽取时用 22。
 
-## scripts/adapters/misc/research_qwen_openrouter.py
-
-- **类型**：写入器 / 经 OpenRouter 的一次完整 Qwen 请求（默认 plan）
-- **能做什么**：针对 OpenRouter 上真实的 Qwen 模型生成完整请求计划，支持 --model/--max-tokens/--temperature/--reasoning/--timeout；仅 --send 读取 OPENROUTER_API_KEY。
-- **不能/边界**：默认 plan 不联网；不内置/打印 key；无自动重试或模型替换；--reasoning 会增加 token 消耗；模型可用性取决于账号与厂商。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_qwen_openrouter.py" --prompt "$R\fixtures\prompt.txt" --output-dir "$R\runs\35_qwen_openrouter\out" --max-tokens 256 --timeout 30
-  ```
-  CLI 参数：--prompt [Complete UTF-8 prompt file]（必填）；--output-dir（必填）；--model；--max-tokens [default=24000]；--temperature [default=0.3]；--reasoning [Enable model reasoning]；--send；--timeout [default=600]。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:04:41+08:00`；exit=0，compile=true，elapsed=0.96s；审计方法：CLI 默认 plan；未传 --send；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/35_qwen_openrouter/receipt.json`。
-  - stdout 关键输出：{"schema": "research-qwen-openrouter-v1", "status": "planned", "model": "qwen/qwen3.7-flash", "mode": "plan", "chars": null, "error": null}
-  - artifacts：`out/qwen-openrouter-plan.json`, `out/qwen-openrouter-result.json`（相对于 `runs/35_qwen_openrouter/`）。
-- **常见误判**：把 status=planned 当已生成文章；把 --max-tokens 当输出字数保证；把 --reasoning 当免费或关闭推理。
-- **依赖**：标准库 urllib/hashlib/json/os；仅 --send 需要 OPENROUTER_API_KEY。
-- **建议组合**：与 17/37/24 同属冻结写入器族；与 52 写作包冻结 prompt 配套。
-
 ## scripts/adapters/misc/research_qwen_web_guest.py
 
 - **类型**：写入器 / Qwen 网页访客模式（默认 plan）
@@ -708,23 +674,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **常见误判**：把 4 行结果当该主题全部文献；把 429 当“无文献”；把摘要当已核验全文。
 - **依赖**：标准库 urllib/xml.etree/re/concurrent.futures/json。
 - **建议组合**：与 50 Wayback、16 域名侦察组成公开外部证据；结果可喂 52 写作包与 15 覆盖核对。
-
-## scripts/adapters/misc/research_session_fetch.py
-
-- **类型**：授权会话抓取 / 登录墙后的单次请求构件
-- **能做什么**：从环境读取 AWR_SESSION_COOKIE/TOKEN/HEADERS（由 CLI 的 --authorized 注入），执行一次请求，分别分类登录跳转、401/403 与挑战页，写回执前对 cookie/token 脱敏，不持久化会话。
-- **不能/边界**：没有有效会话时直接 NEED_AUTHORIZATION 且不发请求；只做单次请求，翻页由调用方负责；产物必须标记为“授权完成”而非匿名覆盖。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_session_fetch.py" --platform weibo --url https://m.weibo.cn/ --timeout 10 --output-dir "$R\runs\42_session_fetch\out"
-  ```
-  CLI 参数：--platform（必填）；--url（必填）；--output-dir（必填）；--method [default='']；--header；--body；--body-json；--timeout [default=30]。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:04:50+08:00`；exit=2，compile=true，elapsed=0.56s；审计方法：CLI 无凭据路径；清空 AWR_SESSION_*，确认 NEED_AUTHORIZATION，未发授权请求；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/42_session_fetch/receipt.json`。
-  - stdout 关键输出：{"ok": false, "authorized": false, "error": {"code": "NEED_AUTHORIZATION", "hint": "no session for platform=weibo; run `agent-wholly-reach auth set weibo --cookie ...` first"}}
-  - artifacts：无（相对于 `runs/42_session_fetch/`）。
-- **常见误判**：把 NEED_AUTHORIZATION 当脚本错误；把授权结果当匿名可达；期望它自动翻页或保存会话。
-- **依赖**：标准库 urllib/hashlib/re/os/json + AWR 会话注入（agent-wholly-reach auth set / run --authorized）。
-- **建议组合**：作为登录墙平台（微博深评、小红书全树、Instagram 子回复、Facebook 回复树）的统一授权构件；本审计清空会话变量仅验证无凭据路径。
 
 ## scripts/adapters/misc/research_sherlock.py
 
@@ -896,19 +845,3 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：仅标准库 argparse/hashlib/json/pathlib。
 - **建议组合**：作为 17/24/35/36/37 等写入器的 --prompt 输入，并可由 14/15 做写入与覆盖核对。
 
-## scripts/adapters/misc/research_zocialcomment_comments.py
-
-- **类型**：Adapter / ZocialComment 公开访客导出评论样本（默认 plan）
-- **能做什么**：调用站点公开表单的 /api/guest-export/count、start-free、{token}、{token}/download 四个端点，仅在 --send 时执行一次匿名访客导出；默认只输出计划与 credential_handling 声明。
-- **不能/边界**：免费样本受服务端限制（实测 100 行），从不声称完整线程；平台计数只是 hint；无登录/Cookie/邮箱/支付；poll-attempts/poll-interval 决定等待。
-- **正确用法**（从源码 argparse 得出，以下为实测最小命令；方括号为可选参数）：
-  ```powershell
-  python -X utf8 "$S\adapters\misc\research_zocialcomment_comments.py" --url https://x.com/torvalds/status/1585341984679469056 --platform x --output-dir "$R\runs\53_zocialcomment\out"
-  ```
-  CLI 参数：--url（必填）；--output-dir（必填）；--platform；--proxy；--timeout [default=120]；--poll-attempts [default=12]；--poll-interval [default=5]；--send。
-- **当前实测**：`OFFLINE_TEST`；`2026-12-27T17:05:39+08:00`；exit=0，compile=true，elapsed=0.35s；审计方法：CLI 默认 plan；未传 --send；回执：`_adapter-audit/receipts/E_misc_and_domestic_vertical/runs/53_zocialcomment/receipt.json`。
-  - stdout 关键输出：{"schema": "research-zocialcomment-comments-v1", "status": "planned", "service": "zocialcomment_public_guest_export", "platform": "x", "url": "https://x.com/torvalds/status/1585341984679469056", "network_calls": 0, "endpoints": ["/api/guest-export/count", "/api/guest-export/start-free", "/api/guest-export/{token}", "/api/guest-export/{token}/download"], "credential_handling": {"user_cookie_read": false, "login_state_read": false, "email_sent": false, "payment_used": false}, "note": "Add --send to perform one anonymous guest export; free sample is bounded."}
-  - artifacts：无（相对于 `runs/53_zocialcomment/`）。
-- **常见误判**：把 status=planned 当已拿到评论；把 100 行样本当完整线程；把 --send 与登录/付费混淆。
-- **依赖**：标准库 urllib/re/hashlib/json/time；无需凭据。
-- **建议组合**：与 09 携程、03 百度地图评论同属公开评论样本层；审计保持默认 plan，不触发 --send。

@@ -242,29 +242,6 @@ class InstagramProfileTests(unittest.TestCase):
         self.assertIn("Avant-garde Extreme Metal", p["bio"])
         self.assertFalse(p["joined_available"])
 
-    def test_dataxapi_catalog_exposes_instagram_about_gap(self):
-        import importlib.util
-        p = (HERE.parent / "scripts" / "access" / "research_dataxapi.py")
-        spec = importlib.util.spec_from_file_location("research_dataxapi_t", p)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        self.assertEqual(mod.GAP_ENDPOINTS.get("instagram_about"), ("instagram.users.history.get",))
-
-
-class FeedMcpPlanTests(unittest.TestCase):
-    def test_wechat_channels_comments_plan_no_paid_call(self):
-        import importlib.util
-        p = HERE.parent / "scripts" / "access" / "research_feedmcp.py"
-        spec = importlib.util.spec_from_file_location("research_feedmcp_t", p)
-        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-        out = mod.plan("wechat_channels_comments", {"id": "vid"})
-        self.assertEqual(out["path"], "/v1/wechat_channels/videos/comments/list")
-        self.assertEqual(out["planned_status"], "ready")
-        self.assertEqual(out["paid_calls"], 0)
-        self.assertEqual(out["max_price_usd"], "0.03")
-        self.assertFalse(out["key_present"])
-
-
 class ZhihuSearchIndexTests(unittest.TestCase):
     def setUp(self):
         import importlib.util

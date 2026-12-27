@@ -1,7 +1,6 @@
 # scripts 索引（agent-wholly-reach）
-生成时间：2026-12-27 · 文件总数：**346**（.py/.mjs/.js；排除 `__pycache__`/`node_modules`/`.venv`/`vendor`/`assets`）
-**AWR = 平台获取层（DRL 的子集）**；只放读取、搜索、抓取、解析、访问回退及其运行支撑。研究/写作/证据综合脚本不放 AWR。
-本文件列出的 346 个脚本全部包含在 DRL 的 364 个脚本全量审计中；逐脚本报告见 `docs/adapter-audit/groups/`。
+生成时间：2026-12-27 · 文件总数：**334**（.py/.mjs/.js；排除缓存/第三方）
+**AWR = 平台获取层（DRL 的子集）**；当前 334 个脚本，全部包含在 DRL 352 脚本中。
 ## 目录统计
 | 目录 | 数量 |
 |---|---:|
@@ -10,14 +9,9 @@
 | `access/research_agent_reach.py` | 1 |
 | `access/research_agent_reach_setup.py` | 1 |
 | `access/research_authorized_browser.py` | 1 |
-| `access/research_dataxapi.py` | 1 |
 | `access/research_dataxapi_free_export.py` | 1 |
-| `access/research_everyinfra.py` | 1 |
-| `access/research_feedmcp.py` | 1 |
-| `access/research_fetcher_sh.py` | 1 |
 | `access/research_official_api.py` | 1 |
 | `access/research_socialfetch.py` | 1 |
-| `access/research_socialtoai.py` | 1 |
 | `access/research_unrestricted.py` | 1 |
 | `access/research_wechat_channels_dataxapi_free.py` | 1 |
 | `adapters/amap` | 2 |
@@ -35,9 +29,9 @@
 | `adapters/jd` | 1 |
 | `adapters/kuaishou` | 8 |
 | `adapters/mafengwo` | 3 |
-| `adapters/misc` | 34 |
+| `adapters/misc` | 30 |
 | `adapters/qq` | 3 |
-| `adapters/reddit` | 16 |
+| `adapters/reddit` | 15 |
 | `adapters/smzdm` | 3 |
 | `adapters/sohu` | 1 |
 | `adapters/tiktok` | 8 |
@@ -72,7 +66,6 @@
 | `runtime/research_autoscraper.py` | 1 |
 | `runtime/research_boundary_refresh_1197.py` | 1 |
 | `runtime/research_browser_render.py` | 1 |
-| `runtime/research_browser_use.py` | 1 |
 | `runtime/research_camoufox.py` | 1 |
 | `runtime/research_cloakbrowser.py` | 1 |
 | `runtime/research_crawl4ai.py` | 1 |
@@ -110,13 +103,8 @@
 | `runtime/research_upstream_cli.py` | 1 |
 | `runtime/research_video_ytdlp.py` | 1 |
 | `tools/research_acquisition_gap.py` | 1 |
-| `tools/research_apify_actor.py` | 1 |
 | `tools/research_crawlfeed.py` | 1 |
 | `tools/research_frontier.py` | 1 |
-
-## 平台/任务入口速查
-- 平台获取主入口：`awr.py` / `awr.ps1` / `scripts/drl.py`（DRL） / `agent_wholly_reach/`；配置、凭据与边界见 `README.md`、`SKILL.md`、`docs/adapter-audit/README.md`。
-- 具体任务的**正确组合**见 `docs/adapter-audit/README.md` 的“按平台/场景的正确组合搭配”表与 `docs/adapter-audit/CAPABILITY_MATRIX.md`。
 
 ## 全量脚本列表
 
@@ -129,14 +117,9 @@
 - `scripts/access/research_agent_reach.py`
 - `scripts/access/research_agent_reach_setup.py`
 - `scripts/access/research_authorized_browser.py`
-- `scripts/access/research_dataxapi.py`
 - `scripts/access/research_dataxapi_free_export.py`
-- `scripts/access/research_everyinfra.py`
-- `scripts/access/research_feedmcp.py`
-- `scripts/access/research_fetcher_sh.py`
 - `scripts/access/research_official_api.py`
 - `scripts/access/research_socialfetch.py`
-- `scripts/access/research_socialtoai.py`
 - `scripts/access/research_unrestricted.py`
 - `scripts/access/research_wechat_channels_dataxapi_free.py`
 
@@ -290,7 +273,6 @@
 - `scripts/adapters/misc/research_generic_article.py`
 - `scripts/adapters/misc/research_gravatar.py`
 - `scripts/adapters/misc/research_holehe.py`
-- `scripts/adapters/misc/research_licensed_social.py`
 - `scripts/adapters/misc/research_maigret.py`
 - `scripts/adapters/misc/research_media_discovery_enforce.py`
 - `scripts/adapters/misc/research_nodriver.py`
@@ -299,12 +281,10 @@
 - `scripts/adapters/misc/research_public_metadata.py`
 - `scripts/adapters/misc/research_public_source_reader.py`
 - `scripts/adapters/misc/research_public_text.py`
-- `scripts/adapters/misc/research_qwen_openrouter.py`
 - `scripts/adapters/misc/research_qwen_web_guest.py`
 - `scripts/adapters/misc/research_receipt_archive.py`
 - `scripts/adapters/misc/research_rsshub_feed.py`
 - `scripts/adapters/misc/research_scholar_search.py`
-- `scripts/adapters/misc/research_session_fetch.py`
 - `scripts/adapters/misc/research_sherlock.py`
 - `scripts/adapters/misc/research_shortlink_forensics.py`
 - `scripts/adapters/misc/research_so360_ecommerce.py`
@@ -313,7 +293,6 @@
 - `scripts/adapters/misc/research_visible_social.py`
 - `scripts/adapters/misc/research_wayback.py`
 - `scripts/adapters/misc/research_wmn.py`
-- `scripts/adapters/misc/research_zocialcomment_comments.py`
 
 ### adapters/qq
 - `scripts/adapters/qq/research_qq_channel.py`
@@ -325,7 +304,6 @@
 - `scripts/adapters/reddit/research_reddit_adlicio.py`
 - `scripts/adapters/reddit/research_reddit_archive.py`
 - `scripts/adapters/reddit/research_reddit_arctic_window.py`
-- `scripts/adapters/reddit/research_reddit_fetcher.py`
 - `scripts/adapters/reddit/research_reddit_gql.py`
 - `scripts/adapters/reddit/research_reddit_light.py`
 - `scripts/adapters/reddit/research_reddit_oauth.py`
@@ -497,7 +475,6 @@
 - `scripts/runtime/research_autoscraper.py`
 - `scripts/runtime/research_boundary_refresh_1197.py`
 - `scripts/runtime/research_browser_render.py`
-- `scripts/runtime/research_browser_use.py`
 - `scripts/runtime/research_camoufox.py`
 - `scripts/runtime/research_cloakbrowser.py`
 - `scripts/runtime/research_crawl4ai.py`
@@ -540,6 +517,5 @@
 
 ### tools
 - `scripts/tools/research_acquisition_gap.py`
-- `scripts/tools/research_apify_actor.py`
 - `scripts/tools/research_crawlfeed.py`
 - `scripts/tools/research_frontier.py`

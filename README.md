@@ -16,7 +16,7 @@ agent-wholly-reach get "https://en.wikipedia.org/wiki/Machine_learning"
 
 > **架构定位（2026-12-21）**：AWR 只负责**平台获取层**（读取/搜索/抓取，`awr.py` + `agent_wholly_reach/` + 平台适配器），是 `deep-research-loop`（DRL）的轻量独立前层。DRL 已内置 AWR 全套获取工具，并额外提供 ACH、审计、计算、证据图谱、侦探与写作等研究能力。只取数可用 AWR；取数后要研究/核验/出稿用 DRL。
 
-> **🧰 通用爬虫栈（2026-12-26）**：9 个网页爬取 GitHub 项目已拉取整合——新增 Scrapy 2.20.0 / Crawlee 4.0.2（CheerioCrawler）/ MarkItDown 0.1.10 / AutoScraper 1.1.14 / curl-impersonate 2.5.0 适配器；crawl4ai 0.9.6、browser-use 1.0.12、Scrapling 0.5.1、Firecrawl REST 客户端+本地 Docker 自托管栈复用。用法：`python awr.py run scrapy <url> --json`、`python awr.py run crawlee <url> --json`、`python awr.py run markitdown --file <doc> --json`、`python awr.py run autoscraper --url <url> --wanted <sample> --json`、`python awr.py run curl_impersonate <url> --json`、`python awr.py run firecrawl --health`。完整矩阵/commit/license/边界见 [references/crawler-toolchain.md](references/crawler-toolchain.md)，自检 `python scripts/setup_crawler_runtimes.py --check`。
+> **🧰 通用爬虫栈（2026-12-26）**：8 个网页爬取 GitHub 项目已拉取整合——新增 Scrapy 2.20.0 / Crawlee 4.0.2（CheerioCrawler）/ MarkItDown 0.1.10 / AutoScraper 1.1.14 / curl-impersonate 2.5.0 适配器；crawl4ai 0.9.6、Scrapling 0.5.1、Firecrawl REST 客户端+本地 Docker 自托管栈复用。用法：`python awr.py run scrapy <url> --json`、`python awr.py run crawlee <url> --json`、`python awr.py run markitdown --file <doc> --json`、`python awr.py run autoscraper --url <url> --wanted <sample> --json`、`python awr.py run curl_impersonate <url> --json`、`python awr.py run firecrawl --health`。完整矩阵/commit/license/边界见 [references/crawler-toolchain.md](references/crawler-toolchain.md)，自检 `python scripts/setup_crawler_runtimes.py --check`。
 ## B站视频取证：逐帧细看画面 + 独立转写音频（DRL/AWR 同一硬规则）
 
 > 只要任务涉及B站视频（BV/av/短链/下载文件/录屏/转载/合集），**必须同时做两路取证**：①下载可读视频后**逐帧/高频抽帧截图并逐张看图**；②从同一文件提取音轨做带时间码的转写。只拿到标题、简介、字幕、评论、ASR文本或几张代表帧，都不算读完视频。音乐/无旁白/纯字幕视频也要抽帧细看，并对音轨做静音/环境声/音乐检查。
@@ -228,7 +228,7 @@ python awr.py run detective <同上子命令>
 - **状态码不是事实**：HTTP200/exit0/`status=ok`只说明调用成功，读字段/正文/总数/缺口再下结论；`10501`、空`videos=[]`、404、WALL_SLIDER各代表不同边界。
 - **标题不是证据**：标题写“已找回/原版”先读简介/致谢/评论；“Nintendo World Special Show”这类SM64素材拼接是粉丝重建（`reconstruction/simulation`），不能记`original`。
 - **翻译/转写会改主键**：Owain≠Owen；年份、曲名、机构名要保留原拼写并回原片/评论；tiny只做初稿。
-- **发布后仍要更新**：评论区/私信/Wiki可能补上视频没解出的答案（Heart-Man后续确认Annie Hickman、初音翻唱评论区称优酷链接恢复）；案卷要写“截至日期”。工具索引见[`scripts/INDEX.md`](scripts/INDEX.md)（2026-12-27 按实际文件重新生成：DRL 364 / AWR 346；完整能力见 `docs/adapter-audit/`）。
+- **发布后仍要更新**：评论区/私信/Wiki可能补上视频没解出的答案（Heart-Man后续确认Annie Hickman、初音翻唱评论区称优酷链接恢复）；案卷要写“截至日期”。工具索引见[`scripts/INDEX.md`](scripts/INDEX.md)（2026-12-27 按实际文件重新生成：DRL 352 / AWR 334；完整能力见 `docs/adapter-audit/`）。
 
 ### 7. 停手/结案条件
 
@@ -287,11 +287,11 @@ agent-wholly-reach/
 ├── SKILL.md                  # 技能正文/执行闸门
 ├── docs/
 │   ├── README.md             # 文档总入口
-│   └── adapter-audit/        # 与 DRL 同源的 364 脚本全量审计
-│       ├── README.md         # 审计总则、组合、判读纪律（含 AWR 346 子集说明）
+│   └── adapter-audit/        # 与 DRL 同源的 352 脚本全量审计
+│       ├── README.md         # 审计总则、组合、判读纪律（含 AWR 334 子集说明）
 │       ├── CAPABILITY_MATRIX.md / ANTI_MISTAKES.md / CATALOG.md
-│       └── groups/           # 8 组逐脚本报告（AWR 346 个全部在 DRL 364 审计内）
-├── scripts/                  # 346 个平台获取脚本（见 scripts/INDEX.md）
+│       └── groups/           # 8 组逐脚本报告（AWR 334 个全部在 DRL 352 审计内）
+├── scripts/                  # 334 个平台获取脚本（见 scripts/INDEX.md）
 ├── agent_wholly_reach/       # AWR CLI 引擎
 ├── assets/ / references/ / vendor/ / tests/
 ├── awr.py / awr.ps1          # 主入口
@@ -303,7 +303,7 @@ agent-wholly-reach/
 2. `CLI_HELP/COMPILE` 只证明能加载，不等于 LIVE 成功；引用能力注明证据层级。
 3. 0 评论视频不能判死评论适配器：抖音先换有公开评论的视频（如 `7694940173372575014`）；用 `--cursor/--count` 看下一页。
 4. 推荐流/公开索引/免费导出只是 fallback，不能冒充原生搜索；保留 `via=` 与 `limitations`。
-5. AWR 只有 346 个平台获取脚本；18 个 DRL-only 研究/写作/台账工具（含 `sync_roots.py`）不在 AWR，别拿“AWR 没有”判死整套实现。
+5. AWR 只有 334 个平台获取脚本；18 个 DRL-only 研究/写作/台账工具（含 `sync_roots.py`）不在 AWR，别拿“AWR 没有”判死整套实现。
 
 ## 命令面（20 个原生命令 + detective 侦探模式）
 
@@ -336,8 +336,10 @@ agent-wholly-reach/
 
 逐条证据见 `缝合记录.md`；运行边界见 `walls` 命令。
 
-> **📘 现有适配器全量审计（2026-12-27，DRL 364/364；AWR 346/346 子集）**：先读 [`docs/adapter-audit/README.md`](docs/adapter-audit/README.md)、[`CAPABILITY_MATRIX.md`](docs/adapter-audit/CAPABILITY_MATRIX.md) 与 [`ANTI_MISTAKES.md`](docs/adapter-audit/ANTI_MISTAKES.md)（与 DRL 同一套获取层）。逐项审计覆盖 DRL `scripts/` 全部 364 个自有脚本；AWR 内的 346 个平台获取脚本全部是 DRL 子集（18 个 DRL-only 研究/写作/台账工具与 `sync_roots.py` 不在 AWR），全部包含在这 346 份审计中，并用**当前实测**（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST，时间戳均为 2026-12-27 Asia/Shanghai）记录类型/能力/边界/正确命令/常见误判/依赖/组合搭配；回执在 `_adapter-audit/receipts/`。**不要凭记忆或旧 docstring 判死已有脚本**；完整能力以 [`docs/adapter-audit/CATALOG.md`](docs/adapter-audit/CATALOG.md) 与 `docs/adapter-audit/groups/` 为准。
- > **🕷 爬虫/浏览器运行时的当前能力/组合/防呆** 见 [`docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md`](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md)；逐脚本细节在 `docs/adapter-audit/groups/H_runtime.md`。先看健康快照：Camoufox 未装本体会 NEED_SETUP；browser-use 需 LLM key；mdream 离线 timeout；CloakBrowser/Crawl4AI/Scrapling fast/浏览器渲染等按该指南分层调用。
+> **📘 现有适配器全量审计（2026-12-27，DRL 352/352；AWR 334/334 子集）**：先读 [`docs/adapter-audit/README.md`](docs/adapter-audit/README.md)、[`CAPABILITY_MATRIX.md`](docs/adapter-audit/CAPABILITY_MATRIX.md) 与 [`ANTI_MISTAKES.md`](docs/adapter-audit/ANTI_MISTAKES.md)（与 DRL 同一套获取层）。逐项审计覆盖 DRL `scripts/` 全部 352 个自有脚本；AWR 内的 334 个平台获取脚本全部是 DRL 子集（18 个 DRL-only 研究/写作/台账工具与 `sync_roots.py` 不在 AWR），全部包含在这 346 份审计中，并用**当前实测**（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST，时间戳均为 2026-12-27 Asia/Shanghai）记录类型/能力/边界/正确命令/常见误判/依赖/组合搭配；回执在 `_adapter-audit/receipts/`。**不要凭记忆或旧 docstring 判死已有脚本**；完整能力以 [`docs/adapter-audit/CATALOG.md`](docs/adapter-audit/CATALOG.md) 与 `docs/adapter-audit/groups/` 为准。
+ > **🧹 2026-12-27 清理/补测**：已删除付费/许可/凭据-only 与 browser-use 脚本 12 个（DRL 352 / AWR 334）；`mdream` 已复测 LIVE 成功；`holehe` 实际扫描 122 站点；`external_writer` 写出计划并实测 `--send` 返回 401；`resume_pack`/`cooperative_ledger` 隔离写入成功；详表见 [`docs/adapter-audit/VERIFICATION_GAPS.md`](docs/adapter-audit/VERIFICATION_GAPS.md)。
+
+> **🕷 爬虫/浏览器运行时的当前能力/组合/防呆** 见 [`docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md`](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md)；逐脚本细节在 `docs/adapter-audit/groups/H_runtime.md`。先看健康快照：`mdream` 已复测 HTML/URL LIVE 成功；Camoufox 已检测到本机 AppData 浏览器缓存（health ok，示例页 live 曾挂起）；CloakBrowser/Crawl4AI/Scrapling fast/浏览器渲染等按该指南分层调用。已删除付费/凭据类脚本与需要 LLM key 的 。
 
 > **🧪 验证缺口审计（2026-12-27 补充）**：首轮 94 个无 LIVE 的脚本已逐项分类；本轮补测新增 LIVE 证据（crawl4ai/scrapy/scraptool/public_reader/markitdown/search_backends/upstream_cli/video_ytdlp/igwatcher/instagram video media 等），并修复 12 个平台视频媒体适配器的 `research_media_full_read.py` 路径。剩余为离线 helper/解析器、付费/授权/写门禁或环境未就绪。详见 [`docs/adapter-audit/VERIFICATION_GAPS.md`](docs/adapter-audit/VERIFICATION_GAPS.md)。
 

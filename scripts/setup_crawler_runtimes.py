@@ -31,7 +31,6 @@ _REPO = Path(__file__).resolve().parent.parent  # same as _SKILL_ROOT
 TOOLS: list[dict[str, Any]] = [
     {"key": "firecrawl", "repo": "https://github.com/firecrawl/firecrawl.git", "commit": "f9f78beab42ab2d645514b072b978137822a5146", "license": "AGPL-3.0", "adapter": "scripts/adapters/misc/research_firecrawl.py", "runtime": "service (Docker self-host); source-only in vendor/upstream"},
     {"key": "crawl4ai", "repo": "https://github.com/unclecode/crawl4ai.git", "commit": "ae5bf8403c68688cd2893b5890d32d4dda7cfb19", "license": "Apache-2.0", "adapter": "scripts/runtime/research_crawl4ai.py", "runtime": "existing vendor/runtime/crawl4ai (0.9.6)"},
-    {"key": "browser-use", "repo": "https://github.com/browser-use/browser-use.git", "commit": "9eee74e3a830a59669f2e5a0cb1212a02389196d", "license": "MIT", "adapter": "scripts/runtime/research_browser_use.py", "runtime": "existing vendor/runtime/crawl4ai (browser_use 1.0.12; LLM key for tasks)"},
     {"key": "crawlee", "repo": "https://github.com/apify/crawlee.git", "commit": "81539a7ade3174a7101273198fc6b5ebf79b92e4", "license": "Apache-2.0", "adapter": "scripts/runtime/research_crawlee.py", "runtime": "vendor/node/crawlee (npm crawlee 4.0.2; Node >=22.15)"},
     {"key": "scrapy", "repo": "https://github.com/scrapy/scrapy.git", "commit": "5a327c210739f002b1ab422f1d1a4b332df826a3", "license": "BSD-3-Clause", "adapter": "scripts/runtime/research_scrapy.py", "runtime": "vendor/runtime/scrapy/Lib/site-packages (2.20.0)"},
     {"key": "markitdown", "repo": "https://github.com/microsoft/markitdown.git", "commit": "3ad018d01cdd2227f8e0942c18b199df547503b5", "license": "MIT", "adapter": "scripts/runtime/research_markitdown.py", "runtime": "vendor/runtime/markitdown/Lib/site-packages (0.1.10)"},
@@ -71,7 +70,6 @@ def _runtime_ok(root: Path) -> dict[str, Any]:
     checks["autoscraper"] = (v / "runtime/autoscraper/Lib/site-packages/autoscraper").is_dir()
     checks["curl-impersonate"] = (v / "tools/curl-impersonate/curl-impersonate.exe").is_file() and (v / "tools/curl-impersonate/curl_chrome136.bat").is_file()
     checks["crawl4ai"] = any((v / "runtime").glob("**/crawl4ai/__init__.py")) if (v / "runtime").is_dir() else False
-    checks["browser-use"] = any((v / "runtime").glob("**/browser_use/__init__.py")) if (v / "runtime").is_dir() else False
     checks["Scrapling"] = (v / "runtime/scrapling/scrapling").is_dir()
     return checks
 

@@ -1,7 +1,7 @@
 {
  "schema": "drl-awr-crawler-toolchain-v1",
  "updated": "2026-12-26",
- "scope": "9 web-crawling projects from user screenshots (scrcpy excluded: Android screen mirroring, not web crawling)",
+ "scope": "8 web-crawling projects (browser-use removed: requires LLM key; scrcpy excluded: Android screen mirroring, not web crawling)",
  "notes": "upstream/ holds full source snapshots; runtimes under vendor/runtime,node,tools are executable layers; adapters under scripts are wrapped once and synced to DRL/AWR. Internal SDKs/service entrypoints are not re-wrapped to avoid duplicates. Upstream-native CLIs for scrapy/markitdown/Scrapling/browser-use/crawl4ai/crawlee are exposed verbatim through scripts/runtime/research_upstream_cli.py (no duplicated crawl logic).",
  "tools": [
   {
@@ -71,27 +71,6 @@
     }
    ],
    "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py crawl4ai --help"
-  },
-  {
-   "key": "browser-use",
-   "repo": "browser-use/browser-use",
-   "commit": "9eee74e3a830a59669f2e5a0cb1212a02389196d",
-   "license": "MIT",
-   "status": "existing_reused",
-   "runtime_paths": [
-    "vendor/runtime/crawl4ai/Lib/site-packages"
-   ],
-   "installed_version": "1.0.12",
-   "adapter": "scripts/runtime/research_browser_use.py",
-   "awr_alias": "browser_use",
-   "requirements": "LLM API key for task execution",
-   "upstream_entrypoints": [
-    {
-     "name": "browser_use.cli:main / browser-use-tui",
-     "handling": "library Agent/Browser path covered by adapter; interactive CLI/TUI not duplicated"
-    }
-   ],
-   "upstream_cli_command": "python scripts/runtime/research_upstream_cli.py browser-use --help"
   },
   {
    "key": "crawlee",
@@ -240,6 +219,7 @@
   "guide": "docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md",
   "health_checker": "scripts/setup_crawler_runtimes.py --check",
   "health": "9/9 OK",
-  "current_notes": "CloakBrowser live example.com ok; crawl4ai health ok; Scrapling fast live ok via vendor runtime; browser-use needs LLM key; Camoufox browser not installed; mdream offline timeout; fetch_fallback os import + browser_render --json compatibility fixed and synced."
+  "current_notes": "CloakBrowser live example.com ok; crawl4ai health ok; Scrapling fast live ok via vendor runtime; browser-use needs LLM key; Camoufox browser not installed; mdream offline timeout; fetch_fallback os import + browser_render --json compatibility fixed and synced.",
+  "browser_use": "removed per user request: requires LLM API key"
  }
 }

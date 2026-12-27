@@ -1,12 +1,12 @@
 # 爬虫 / 浏览器 / 抓取运行时整合指南（2026-12-27）
 
-> 适用：DRL 与 AWR 共有的 `scripts/runtime/` 42 个脚本、以及 `scripts/adapters/misc/research_firecrawl.py` 本地自托管入口。依据 `docs/adapter-audit/groups/H_runtime.md`（42/42 当前实测）与本轮补充实测；不是历史能力承诺，页面/网络/上游变化需重新跑当次回执。AWR 只含同一批 runtime 平台获取脚本。
+> 适用：DRL 与 AWR 共有的 `scripts/runtime/` 41 个脚本、以及 `scripts/adapters/misc/research_firecrawl.py` 本地自托管入口。依据 `docs/adapter-audit/groups/H_runtime.md`（41/41 当前实测）与本轮补充实测；不是历史能力承诺，页面/网络/上游变化需重新跑当次回执。AWR 只含同一批 runtime 平台获取脚本。
 
 ## 0. 当前健康快照（先看这个再选工具）
 
-- `python -X utf8 scripts/setup_crawler_runtimes.py --check` → **9/9 OK**：firecrawl、crawl4ai、browser-use、crawlee、scrapy、markitdown、Scrapling、autoscraper、curl-impersonate 的 upstream/adapter/runtime/commit 全部 matched。
+- `python -X utf8 scripts/setup_crawler_runtimes.py --check` → **8/8 OK**：firecrawl、crawl4ai、crawlee、scrapy、markitdown、Scrapling、autoscraper、curl-impersonate 的 upstream/adapter/runtime/commit 全部 matched。
 - **已验证可用**：`research_cloakbrowser.py` LIVE example.com（text_chars=917，约 16s）；`research_crawl4ai.py --health` ok（约 9.3s）；`research_scrapling.py --mode fast` LIVE example.com（status=ok，text_chars=172，自动使用 vendor/runtime/scrapling）；`research_browser_render.py --check` ok、LIVE example.com ok；`research_crawlee.py` health + example.com live ok；`research_scrapy.py --health` ok；`research_curl_impersonate.py` health + live ok；`research_scraptool.py --health` ok；`research_autoscraper.py` health + example.com 1 row；`research_markitdown.py` health + 离线 txt ok；`research_lightpanda.py` health ok + live content ok；`research_autoscraper`；`research_fetch_shim.py` example.com live ok；Firecrawl 本地栈 `/status` HTTP 200 @127.0.0.1:3002。
-- **需条件/当前未就绪**：`research_browser_use.py` health ok 但 `llm_ready=false`（需 OPENAI/ANTHROPIC/GOOGLE key，本审计未付费）；`research_camoufox.py` package 有但 browser=null，抓取 exit 1 `NEED_SETUP`（`--install` 约 2.4GB，未执行）；`research_mdream.py` `--html` 离线 30s timeout（先不要放主链路）；`research_scrapling.py` 的 `--mode js/stealth`、`--solve-cloudflare` 本次只做 fast live，不把它们写成已实测成功。
+- **2026-12-27 追加复测**：`research_mdream.py` 小 HTML 离线转换与 `https://example.com` URL 均 LIVE 成功（16/156 chars，含 BOM 属原文）；早前 30s timeout 不再复现。`research_camoufox.py` 现在检测到 `%LOCALAPPDATA%/camoufox/camoufox/Cache` 已安装浏览器，`--health` 返回 `ok=true`；但 `example.com` live 90s 未返回被终止，暂不能宣称稳定可用。
 - **本轮修复**：`research_fetch_fallback.py` 补齐 `import os`，`--no-proxy-retry` 路径不再 `NameError`（实测 example.com direct 200/171 chars；相关 pytest 19 passed）；`research_browser_render.py` 补 `--json` 兼容参数（输出原本就是 JSON；`--check --json` 与 `URL --json` 均已复测）。这两条已在 DRL 与 AWR 同步。
 
 
@@ -21,12 +21,11 @@
 
 | 需求 | 首选 | 升级/备选 | 不要误用 |
 |---|---|---|---|
-| 静态 HTML 正文/可读 Markdown | `research_extract.py`（health ok；trafilatura/readability） | `research_mdream.py`（当前 timeout 暂缓）；`research_markitdown.py`（文档/URL 转换） | 不要为静态页直接启动 CloakBrowser/Crawl4AI |
+| 静态 HTML 正文/可读 Markdown | `research_extract.py`（health ok；trafilatura/readability） | `research_mdream.py`（已复测 small HTML/URL example.com ok）；`research_markitdown.py`（文档/URL 转换） | 不要为静态页直接启动 CloakBrowser/Crawl4AI |
 | 同一个 URL 需要自动换路 | `research_fetch_shim.py`（保留原请求，墙/5xx 才转 `research_fetch_fallback.fetch`） | `research_fetch_fallback.py`（direct→json_state→jina→wayback→cors→browser） | 必须看 `via/attempts/fallback`，不能用 fallback 冒充原生 |
 | TLS/HTTP2 指纹（无 JS） | `research_scraptool.py`（curl-cffi IMPERSONATE_LADDER） | `research_curl_impersonate.py`（真实 curl 多 profile）→ `research_scrapling.py --mode fast` | 三者都不执行 JS；HTTP 200 薄正文不等于成功 |
 | JS 渲染/浏览器正文 | `research_browser_render.py`（Playwright/Patchright，先 `--check`） | `research_crawl4ai.py`（Markdown 抽取）→ `research_scrapling.py --mode js/stealth` → `research_cloakbrowser.py` | CloakBrowser 耗时约 16s；不能把 example.com 成功说成突破所有反爬 |
-| 强隐身/CF 挑战 | `research_cloakbrowser.py`（独立 venv，匿名） | `research_scrapling.py --solve-cloudflare`（可达百秒）→ `research_camoufox.py`（未装本体，需先 --install） | 不要在没有凭据/桥时声称已过登录墙；CF 挑战非必然成功 |
-| 交互式/需要点击表单 | `research_browser_use.py`（需 LLM key；health 的 llm_ready 为准） | `research_upstream_cli.py browser-use ...`（原样透传，无统一回执） | 没有 key 返回 NEED_SETUP，不是站点故障；LLM 结果需复核 |
+| 强隐身/CF 挑战 | `research_cloakbrowser.py`（独立 venv，匿名） | `research_scrapling.py --solve-cloudflare`（可达百秒）→ `research_camoufox.py`（health ok：本机 AppData 已有缓存；live 示例页曾挂起，需复核） | 不要在没有凭据/桥时声称已过登录墙；CF 挑战非必然成功 |
 | 结构化批量/同域有限跟随 | `research_scrapy.py` 或 `research_crawlee.py`（CheerioCrawler，静态 HTML） | 需要 JS 时改用 crawl4ai/browser_render/cloak | 两者都不执行 JS；`--max-pages` 默认 1；不是全站抓取 |
 | 样本学习字段规则 | `research_autoscraper.py --wanted "样本"` | 产物模型 `--save-model` / `--model-in` | 必须有样本/模型；不执行 JS；rules=1 ≠ 整页覆盖 |
 | 本地文档→Markdown | `research_markitdown.py --file ...`（health 0.1.10） | `research_extract.py`（网页正文）；`research_pdf_text.py`/`research_pdf_layout.py`（CID PDF，仅文本型/行式） | MarkItDown 不是 JS 浏览器；PDF 夹具无文本会 exit 1 不代表脚本坏 |
@@ -50,17 +49,17 @@
 ## 3. 常见误判（防呆）
 
 1. **`--health`/`--check`/`--list` 不是通用 flag**：`research_scrapling.py` 没有 `--health`，`research_upstream_cli.py` 只有 `--list`，`research_fetch_fallback.py` 没有 `--health`；先 `--help`，按脚本原生入口调用。
-2. **`--health` ok ≠ 目标页可读**：它只说明 runtime/浏览器/包就绪。Camoufox health 失败是 `browser=null` 未安装；browser-use health ok 但 `llm_ready=false` 仍不能跑任务；CloakBrowser example.com 成功不代表任意平台可过。
+2. **`--health` ok ≠ 目标页可读**：它只说明 runtime/浏览器/包就绪。Camoufox 现在 health ok 但 live 示例页曾挂起；CloakBrowser example.com 成功不代表任意平台可过。
 3. **`--json` 不是所有脚本都有**：`research_browser_render.py` 本轮已补兼容 `--json`；`research_cloakbrowser.py` 没有 `--json`，结果落在 `--output-dir` 的 JSON 文件里；以 `--help` 为准。
 4. **`status=ok`/exit 0 只看信封不够**：看正文 `text_chars/chars`、`items/rows_returned`、`complete`、`blocked_assets`、`attempts/via`、`stop_reason`。0 字不代表页面无内容（可能 `--precision`、资源阻断、墙页或渲染失败）。
 5. **不要重复叠浏览器**：先静态→TLS→普通无头→Crawl4AI/Cloak→Scrapling stealth→Camoufox（若安装）；每次升级记录前一层失败原因/回执，不要一上来 4 个浏览器并发。
 6. **第三方/镜像/索引是 fallback**：Jina/Reader、Wayback、CORS、公开搜索索引、Firecrawl 都保留 `via`/`limitations`，不能冒充平台原生或完整评论树。
-7. **凭据/付费**：browser-use 需 `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`GOOGLE_API_KEY` 或 `--api-key`；MarkItDown 无需 key；Firecrawl 本地栈需 Docker；没有 key/服务时只做 health/plan，不发付费请求。
+7. **付费/凭据脚本已删除**：paid/licensed/LLM-key 适配器不再随插件分发；MarkItDown 无需 key；Firecrawl 本地栈需 Docker；没有服务时只做 health/plan，不伪造成功。
 8. **登录态隔离**：`research_logged_browser.py` 只在用户明确授权下使用，结果标授权/非匿名；不要把它的成功计入匿名覆盖。
 9. **媒体完整性**：`research_media_full_read.py` / `research_video_ytdlp.py` 的下载/抽帧/OCR 只是取证材料，`complete=false`；必须视觉复核/独立音轨核听后再下结论。
 10. **`research_public_index.py` 不是普通 CLI**：模块导出 `search_index(...)` 或内部 worker 三位置参数；不要把它当 `--help` CLI 或搜索引擎全量枚举。
 
-## 4. 全部 runtime 脚本逐项索引（42/42；详见 groups/H_runtime.md）
+## 4. 全部 runtime 脚本逐项索引（41/41；详见 groups/H_runtime.md）
 
 | 脚本 | 类型/能力 | 当前实测状态（摘要） |
 |---|---|---|
@@ -69,7 +68,6 @@
 | `scripts/runtime/research_autoscraper.py` | Python AutoScraper 规则学习适配器 CLI（静态 HTML） — 用 --wanted 提供的字面样本值在静态 HTML 上学习选择器规则，输出匹配值、规则数与可复用模型 JSON（--save-model/--output-dir）；--model-in 可在相似页面复用已学规则；含 --health 检查 vendored autoscraper 1.1.14。 | HEALTH ok; LIVE example.com 1 row |
 | `scripts/runtime/research_boundary_refresh_1197.py` | Python 一次性边界复测脚本 CLI（固定用例集） — 复现 turn 1197 的接口级边界：4 个 X handle 的匿名 GET、1 个 Bilibili 动态反向 WBI 签名请求、1 个随包 yt-dlp 的 TikTok 元数据读取；保留原始响应体与 SHA-256，输出分类与 all_expected/complete 判定。 | LIVE |
 | `scripts/runtime/research_browser_render.py` | Python 无头浏览器渲染 CLI — Playwright/Patchright Chromium 执行 JS、提取正文/标题/价格样式/cookie_count；支持 --check/--wait-ms/--wait-selector/--patchright/--save/--preview/--json | LIVE（修复后 --json 兼容 flag 生效） |
-| `scripts/runtime/research_browser_use.py` | Python browser-use LLM 驱动浏览器代理桥接 CLI（可选付费/密钥档） — 以自然语言 task 驱动 vendored browser-use 1.0（CDP 连接随包 Chromium），完成交互式抓取；--health 报告运行时、Chromium、llm_ready 与版本；无 LLM key 时返回 NEED_SETUP；--api-key 可临时覆盖且不落盘。 | HEALTH ok/llm_ready=false（需 LLM key） |
 | `scripts/runtime/research_camoufox.py` | Python Camoufox/camoucat Firefox 反检测浏览器桥接 CLI（可选档） — 检查 vendored camoucore/camoucat 包与浏览器本体是否就绪（--health），提供 --install 调用 camoucat fetch 按需下载约 2.4GB 的 Firefox 反检测浏览器，并对 URL 执行 --json 抓取；定位为 Chromium 系隐身档（cloakbrowser/crawl4ai）受阻后的 Fi | HEALTH fail（浏览器未安装 NEED_SETUP） |
 | `scripts/runtime/research_cloakbrowser.py` | Python CloakBrowser 隐身 Chromium 适配器 CLI（子进程隔离） — 在独立 venv 中调用 CloakBrowser v0.6.3（源码级指纹补丁 + 可选 HumanConfig 行为层），抓取 URL 并写 schema=research-cloakbrowser-v1 的结果 JSON（title/text/html_len/items/auth=cookies_read:false）；可选 --wait-ms、-- | LIVE example.com ok（text_chars=917, ~16s） |
 | `scripts/runtime/research_crawl4ai.py` | Python Crawl4AI vendored 浏览器 Markdown 抽取 CLI — 用 vendor/runtime/crawl4ai（crawl4ai 0.9 + patchright）与 vendor/browser/chromium/chrome.exe 渲染 JS 页面并输出 LLM 友好的 Markdown/JSON 信封；--health 校验运行时与 Chromium；支持 --wait-for CSS 选择器、--timeo | HEALTH ok（抽取不需 LLM key） |
@@ -104,7 +102,7 @@
 | `scripts/runtime/research_scrapy.py` | Python Scrapy 隔离子进程抓取适配器 CLI（单 URL + 有界同域跟随） — 在 vendor/runtime/scrapy/Lib/site-packages 的隔离子进程中运行通用 Spider，捕获每页 status/title/text/HTML 长度，支持 --max-pages、--timeout、--output-dir、--json、--health，并可通过 awr.py run scrapy 调用。 | HEALTH ok |
 | `scripts/runtime/research_search_backends.py` | Python 18 后端网页搜索调度器 CLI + 库（纯标准库，失败原因分类） — 维护 ddg_lite/ddg_html/searxng/bing_cn/mojeek/brave/baidu/baidu_news/sogou/so360/yandex/google_news_rss/bing_news_rss/wiki_api/marginalia/hn_algolia/github_api/arxiv_api 共 18 个 provi | COMPILE |
 | `scripts/runtime/research_social_search.py` | Python 社媒搜索规划 + 三个窄公开元数据 API 读取 CLI（SQLite 状态门控） — 提供 plan/filter-results/read-public 子命令：基于 SQLite 研究状态构建每平台搜索计划（--terms/--focus/--stage discovery|expand），按平台索引域过滤候选结果，并对 bilibili view API、youtube oembed、x oembed 做单次匿名元数据读取，输出 soc | COMPILE |
-| `scripts/runtime/research_upstream_cli.py` | Python 上游原生 CLI 透传桥接 CLI — 不重实现适配逻辑，直接把参数原样传给 vendored 上游控制台入口：scrapy、markitdown、scrapling、browser-use、crawl4ai（crwl）、crawlee；--list 列出可用工具；stdin/stdout/stderr 继承，退出码即上游进程退出码；别名 browser_use/browseruse/crwl/s | COMPILE |
+| `scripts/runtime/research_upstream_cli.py` | Python 上游原生 CLI 透传桥接 CLI — 不重实现适配逻辑，直接把参数原样传给 vendored 上游控制台入口：scrapy、markitdown、scrapling、crawl4ai（crwl）、crawlee；--list 列出可用工具；stdin/stdout/stderr 继承，退出码即上游进程退出码；别名 crwl/s | COMPILE |
 | `scripts/runtime/research_video_ytdlp.py` | Python yt-dlp 视频搜索/下载与公开帖元数据读取 CLI（有界回退） — 搜索或下载 YouTube/Bilibili 视频，读取 TikTok/Instagram/Douyin 公开帖元数据，并接受 Facebook 公开视频/reel/watch URL 作为有界媒体读取；支持 --mode、--platform、--url、--search-query、--limit、--quality、--max-filesize、--m | COMPILE only（本轮未 LIVE） |
 
 > 完整每脚本字段（正确用法、边界、依赖、建议组合、原始回执路径）见 [`groups/H_runtime.md`](groups/H_runtime.md)。

@@ -1,6 +1,6 @@
-# DRL/AWR 全量脚本审计目录（364/364）
+# DRL/AWR 全量脚本审计目录（352/352）
 审计时间：2026-12-27 16:56–17:55 Asia/Shanghai。依据：本轮逐脚本源码阅读 + 当前实测回执（LIVE/CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST），未使用历史回执替代当前验证。未破解登录/付费/验证码；未修改 DRL/AWR 仓库。
-总览：8 组报告完整覆盖 364/364，逐脚本当前实测证据在 `_adapter-audit/receipts/<组名>/`。
+总览：8 组报告完整覆盖 352/352，逐脚本当前实测证据在 `_adapter-audit/receipts/<组名>/`。
 ## 按平台/场景的正确组合搭配
 | 场景 | 首选脚本与顺序 | 不要误判 |
 |---|---|---|
@@ -169,7 +169,6 @@
 | `scripts/adapters/reddit/research_reddit_adlicio.py` | D_reddit_tumblr_tiktok_youtube | Read a bounded public Reddit post comment sample through a public viewer. |
 | `scripts/adapters/reddit/research_reddit_archive.py` | D_reddit_tumblr_tiktok_youtube | Read a Reddit post's public comment tree from Arctic Shift. |
 | `scripts/adapters/reddit/research_reddit_arctic_window.py` | D_reddit_tumblr_tiktok_youtube | Read a Reddit post's archived comments through Arctic Shift time windows. |
-| `scripts/adapters/reddit/research_reddit_fetcher.py` | D_reddit_tumblr_tiktok_youtube | Plan one audited reddit.fetcher.sh licensed call; no automatic payment. |
 | `scripts/adapters/reddit/research_reddit_gql.py` | D_reddit_tumblr_tiktok_youtube | Read public Reddit posts and comments through the Android app's anonymous GraphQL. |
 | `scripts/adapters/reddit/research_reddit_light.py` | D_reddit_tumblr_tiktok_youtube | Lightweight anonymous Reddit comment reader (Arctic Shift + PullPush). |
 | `scripts/adapters/reddit/research_reddit_oauth.py` | D_reddit_tumblr_tiktok_youtube | Reddit real-time comments via OAuth app-only token (the untested gap). |
@@ -234,7 +233,6 @@
 | `scripts/adapters/misc/research_gravatar.py` | E_misc_and_domestic_vertical | Email -> public profile via Gravatar, without disclosing the address. |
 | `scripts/adapters/misc/research_groq_sdk_writer.py` | E_misc_and_domestic_vertical | One deliberate Groq SDK recovery attempt; dry-run unless --send is present. |
 | `scripts/adapters/misc/research_holehe.py` | E_misc_and_domestic_vertical | Email registration OSINT via holehe. |
-| `scripts/adapters/misc/research_licensed_social.py` | E_misc_and_domestic_vertical | Plan and optionally run one licensed social-data API request (Crawlora). |
 | `scripts/adapters/misc/research_maigret.py` | E_misc_and_domestic_vertical | Username OSINT across thousands of sites via maigret. |
 | `scripts/adapters/misc/research_media_discovery_enforce.py` | E_misc_and_domestic_vertical | Enforce mandatory media reading across social-platform receipts. |
 | `scripts/adapters/misc/research_nodriver.py` | E_misc_and_domestic_vertical | Optional browser fallback via nodriver (AGPL-3.0, subprocess-isolated). |
@@ -243,14 +241,12 @@
 | `scripts/adapters/misc/research_public_metadata.py` | E_misc_and_domestic_vertical | Read bounded public metadata for one known social post or video URL. |
 | `scripts/adapters/misc/research_public_source_reader.py` | E_misc_and_domestic_vertical | Read selected public consumer/community pages through the Jina reader. |
 | `scripts/adapters/misc/research_public_text.py` | E_misc_and_domestic_vertical | Isolated stdlib-only adapters for host web text and public Tumblr RSS. |
-| `scripts/adapters/misc/research_qwen_openrouter.py` | E_misc_and_domestic_vertical | One complete Qwen article request through OpenRouter. |
 | `scripts/adapters/misc/research_qwen_web_guest.py` | E_misc_and_domestic_vertical | Qwen normal web guest writer with site-local storage recovery. |
 | `scripts/adapters/misc/research_qwen_writer.py` | E_misc_and_domestic_vertical | Plan, then explicitly send one frozen whole-prompt request to official Qwen. |
 | `scripts/adapters/misc/research_receipt_archive.py` | E_misc_and_domestic_vertical | Manage the historical receipt archive for the lean deep-research-loop 2.x install. |
 | `scripts/adapters/misc/research_resume_pack.py` | E_misc_and_domestic_vertical | Optional read-only runtime context plus hash-bound research-ledger retrieval index. |
 | `scripts/adapters/misc/research_rsshub_feed.py` | E_misc_and_domestic_vertical | Read any RSSHub route through the instances that actually answer. |
 | `scripts/adapters/misc/research_scholar_search.py` | E_misc_and_domestic_vertical | Search scholarly sources anonymously: arXiv, Crossref, PubMed. |
-| `scripts/adapters/misc/research_session_fetch.py` | E_misc_and_domestic_vertical | Authorized session fetch: the shared building block for login-gated routes. |
 | `scripts/adapters/misc/research_sherlock.py` | E_misc_and_domestic_vertical | Username OSINT across ~400 sites via sherlock, as the wide-net counterpart to maigret. |
 | `scripts/adapters/misc/research_shortlink_forensics.py` | E_misc_and_domestic_vertical | Resolve or rigorously classify Taobao/Xianyu m.tb.cn share short links. |
 | `scripts/adapters/misc/research_so360_ecommerce.py` | E_misc_and_domestic_vertical | Public 360 Search index fallback for JD/Taobao/Tmall product pages. |
@@ -261,7 +257,6 @@
 | `scripts/adapters/misc/research_wayback.py` | E_misc_and_domestic_vertical | Wayback Machine snapshots: what a page looked like, and whether it still exists. |
 | `scripts/adapters/misc/research_wmn.py` | E_misc_and_domestic_vertical | Username OSINT over the What's My Name dataset — 691 sites, string-based checks. |
 | `scripts/adapters/misc/research_writing_packet.py` | E_misc_and_domestic_vertical | Freeze explicitly selected writing inputs; never sends them to a service. |
-| `scripts/adapters/misc/research_zocialcomment_comments.py` | E_misc_and_domestic_vertical | Bounded anonymous comment samples from ZocialComment's public guest export BFF. |
 | `scripts/adapters/bluesky/research_bluesky_public.py` | F_other_platforms | Read Bluesky anonymously through the public AT Protocol AppView. |
 | `scripts/adapters/douban/research_douban_comment_replies.py` | F_other_platforms | Read Douban group topic replies through the public mobile rexxar endpoints. |
 | `scripts/adapters/douban/research_douban_group_topic.py` | F_other_platforms | Read public Douban group topics and visible replies anonymously. |
@@ -310,14 +305,9 @@
 | `scripts/access/research_agent_reach.py` | G_root_access_tools_engine | Run one bounded read-only Agent Reach action and preserve its receipt. |
 | `scripts/access/research_agent_reach_setup.py` | G_root_access_tools_engine | Validate and install the Agent Reach runtime bundled with this skill. |
 | `scripts/access/research_authorized_browser.py` | G_root_access_tools_engine | Opt-in authorized-session capture (deep-research-loop 2.0). |
-| `scripts/access/research_dataxapi.py` | G_root_access_tools_engine | Plan (and optionally make) one audited DataXAPI call for a research gap. |
 | `scripts/access/research_dataxapi_free_export.py` | G_root_access_tools_engine | DataXAPI free first-page comment export across Douyin / XHS / Instagram / WeChat Channels. |
-| `scripts/access/research_everyinfra.py` | G_root_access_tools_engine | Plan and optionally make one audited EveryInfra licensed social-data call. |
-| `scripts/access/research_feedmcp.py` | G_root_access_tools_engine | Audited FeedMCP hosted-API plan/call for WeChat Channels comments. |
-| `scripts/access/research_fetcher_sh.py` | G_root_access_tools_engine | Plan one fetcher.sh licensed social-data request; send only with a user key. |
 | `scripts/access/research_official_api.py` | G_root_access_tools_engine | Official-API comment/post collectors that use the USER'S OWN keys (v2.0.0). |
 | `scripts/access/research_socialfetch.py` | G_root_access_tools_engine | Thin adapter over the MIT-licensed, dependency-free socialfetch CLI. |
-| `scripts/access/research_socialtoai.py` | G_root_access_tools_engine | Plan (and optionally make) one audited SocialToAI call for a research gap. |
 | `scripts/access/research_unrestricted.py` | G_root_access_tools_engine | UNRESTRICTED capability engine for agent-wholly-reach 3.1 (operator build). |
 | `scripts/access/research_wechat_channels_dataxapi_free.py` | G_root_access_tools_engine | DataXAPI free WeChat Channels comment export (first page, up to 30). |
 | `scripts/capture_fliggy_reviews_1774.mjs` | G_root_access_tools_engine |  |
@@ -343,7 +333,6 @@
 | `scripts/setup_crawler_runtimes.py` | G_root_access_tools_engine | Provision/verify the 9-tool web-crawler stack (DRL canonical vendor; AWR shares via sync/junctions). |
 | `scripts/sync_roots.py` | G_root_access_tools_engine | Keep the two `scripts/` roots in lockstep (the deep-research-loop copy is authoritative). |
 | `scripts/tools/research_acquisition_gap.py` | G_root_access_tools_engine | Targeted acquisition-gap adapters for info the ten-question audit could not fetch. |
-| `scripts/tools/research_apify_actor.py` | G_root_access_tools_engine | Plan and optionally run one licensed Apify actor request. |
 | `scripts/tools/research_audit_regress.py` | G_root_access_tools_engine | Re-audit every finished research run in a workspace (stdlib only). |
 | `scripts/tools/research_cooperative.py` | G_root_access_tools_engine | Optional cooperating-role host setup and idle phase changes; no model/network tools. |
 | `scripts/tools/research_crawlfeed.py` | G_root_access_tools_engine | Plan and optionally run one licensed Crawlfeed public-data request. |
@@ -359,7 +348,6 @@
 | `scripts/runtime/research_autoscraper.py` | H_runtime | AutoScraper adapter - learn lightweight HTML extraction rules from a few wanted samples. |
 | `scripts/runtime/research_boundary_refresh_1197.py` | H_runtime | One-shot interface-level boundaries observed in turn 1197. |
 | `scripts/runtime/research_browser_render.py` | H_runtime | Headless-browser renderer: the last rung for pages that ship no data in the HTML. |
-| `scripts/runtime/research_browser_use.py` | H_runtime | browser-use bridge: LLM-driven browser agent for interactive scraping tasks. |
 | `scripts/runtime/research_camoufox.py` | H_runtime | Camoufox/camoucat bridge: the Firefox-based anti-detect browser, optional tier. |
 | `scripts/runtime/research_cloakbrowser.py` | H_runtime | CloakBrowser adapter — stealth Chromium that passes bot detection. |
 | `scripts/runtime/research_crawl4ai.py` | H_runtime | Crawl4AI vendor tier: LLM-optimized Markdown extraction with a real browser. |

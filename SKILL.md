@@ -54,9 +54,8 @@ python awr.py domain "example.com"
 文章类 `items[].text` 默认是预览，全文路径在 `items[].text_full_file`。
 重复请求会命中用户目录缓存（`%LOCALAPPDATA%\agent-wholly-reach\cache` / `~/.cache/agent-wholly-reach`，信封带 `cache_hit: true`），`--no-cache` 可绕过。
 
-## 通用爬虫工具矩阵（2026-12-26；9 个网页爬取 GitHub 项目已拉取）
+## 通用爬虫工具矩阵（2026-12-26；8 个网页爬取 GitHub 项目已拉取）
 
-- 新增/现有适配器：`research_scrapy.py`（2.20.0）、`research_crawlee.py`（4.0.2 CheerioCrawler，Node≥22.15）、`research_markitdown.py`（0.1.10）、`research_autoscraper.py`（1.1.14）、`research_curl_impersonate.py`（2.5.0，HTTP/TLS 指纹）；既有 `research_crawl4ai.py`（0.9.6）、`research_browser_use.py`（1.0.12，LLM key）、`research_scrapling.py`（0.5.1）、`scripts/adapters/misc/research_firecrawl.py`（自托管 REST 客户端）。
 - 调用：`python awr.py run scrapy <url> --json`、`run crawlee <url> --json`、`run markitdown --file <doc> --json`、`run autoscraper --url <url> --wanted "<text>" --json`、`run curl_impersonate <url> --json`、`run firecrawl --health`。各适配器 `--health`/`--json`，静态 HTML 框架不执行 JS；需要浏览器渲染请走 crawl4ai/Scrapling/CloakBrowser。
 - 完整 commit/许可证/分层/命令见 [references/crawler-toolchain.md](references/crawler-toolchain.md)，vendor 结构见 `vendor/README.md`，自检 `python scripts/setup_crawler_runtimes.py --check`。
 
@@ -349,7 +348,6 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
 | 6 | **lightpanda** | `research_lightpanda.py <url>` | 轻量 JS 渲染（省 10x 内存，WSL2） | 挑战页/需要持久会话 |
 | 7 | **cloakbrowser** | `scripts/access/research_authorized_browser.py` | 重反检测（登录墙前最后一档） | 需要交互操作 |
 | 8 | **camoufox** | `research_camoufox.py <url>` | Chromium 指纹被拉黑，换 Firefox 指纹 | 需要多步交互/推理 |
-| 9 | **browser-use** | `research_browser_use.py "<任务>"` | 需要 LLM 决策的交互式抓取（需 API key） | — |
 | 10 | **OSINT 侦探** | `scripts/adapters/misc/research_openosint.py username|email|shodan <t>` | 需要跨站身份/邮箱/IP 情报 | 深度画像→`research_maigret.py` |
 
 **每档统一信封**：`--json` 输出 `{"ok": bool, "content"/"markdown": str, "error": str|null}`。
@@ -361,7 +359,6 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
 |---|---|
 | `lightpanda: WSL 未安装` | 管理员 PowerShell：`wsl --install`（重启后自动可用） |
 | `camoufox 浏览器本体未安装` | `python scripts/runtime/research_camoufox.py --install`（2.4GB） |
-| `browser_use: 需要 LLM key` | 设 `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`GOOGLE_API_KEY` 之一 |
 | `vendored chromium not found` | 从另一 skill 复制 `vendor/browser/chromium`（AWR 单装时） |
 | `mdream: node/mdream 缺失` | 重新解包插件（vendor/node/mdream + playwright driver 的 node.exe） |
 | `junction creation failed` | 删 `vendor/pw-browsers` 整个目录后重跑（适配器自动重建） |

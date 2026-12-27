@@ -36,11 +36,22 @@ SCHEMA = "research-camoufox-v1"
 
 
 def browser_dir() -> Path:
-    """Where camoucat stores its Firefox build (vendored preference)."""
+    """Where camoucat stores its Firefox build (vendored preference, then user cache)."""
     env = os.environ.get("CAMOUCAT_PATH")
     if env:
         return Path(env)
-    return _SKILL_ROOT / "vendor" / "browser" / "camoucat"
+    vendored = _SKILL_ROOT / "vendor" / "browser" / "camoucat"
+    if vendored.is_dir() and list(vendored.rglob("firefox*")):
+        return vendored
+    # camoucat's normal install cache (observed on Windows; camoucat path).
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        for cand in (Path(local) / "camoufox" / "camoufox" / "Cache",
+                     Path(local) / "camoucat" / "camoucat" / "Cache",
+                     Path(local) / "camoucat" / "Cache"):
+            if cand.is_dir() and list(cand.rglob("firefox*")):
+                return cand
+    return vendored
 
 
 def health() -> dict:

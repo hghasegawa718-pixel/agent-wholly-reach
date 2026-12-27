@@ -87,23 +87,6 @@
 - 依赖：Playwright/Chromium 或 --channel 指定浏览器、access/authorized_recipes.py、UNRESTRICTED 模式下 research_unrestricted.py；默认 profile %USERPROFILE%\.deep-research-loop\authorized-profile。
 - 建议组合：与 research_access_doctor.py 的授权路径矩阵、access/authorized_recipes.py 的配方、engine/research_comment_analytics.py 的语料分析串联。
 
-## scripts/access/research_dataxapi.py
-
-- 类型：Python 许可 API 规划/可选付费调用 CLI
-- 能做什么：针对研究缺口按 --query/--gap/--endpoint 在随包无密钥目录快照中检索 DataXAPI 能力，生成含路径、参数、价格上限与来源归属的请求计划；--send 时仅凭环境变量 DATAXAPI_API_KEY 发起一次付费调用，密钥不打印/落盘/进 URL。
-- 不能/边界：默认离线规划、paid_calls=0；免费目录快照缺少参数契约（plan.status=needs_contract，需 --query online-free 获取一次后再 --send）；本轮当前回执中 --gap 规划路径在 main 末尾抛出 KeyError: x_max_price_usd（status=1），说明该路径存在实现缺陷；付费调用需要用户自己的 key 与额度。
-- 正确用法：python scripts/access/research_dataxapi.py --query "video comments" --limit 3 --output-dir DIR；或 --gap GAP --param KEY=VALUE --max-price USD --output-dir DIR；--catalog/--catalog-dir/--online-free/--send/--proxy/--timeout/--limit 为可选。
-- 当前实测：
-- 方式 OFFLINE_TEST｜时间 2026-12-27T16:59:53+08:00 → 2026-12-27T16:59:54+08:00（Asia/Shanghai）｜case `offline_search`｜命令 `python <SCRIPTS>\access\research_dataxapi.py --query video comments --limit 3 --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_dataxapi\offline_search`｜status=0（timed_out=false）｜关键输出/错误：schema=research-dataxapi-licensed-v1, query=video comments, matches=3｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\offline_search.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\offline_search.stderr.txt`
-- 方式 OFFLINE_TEST｜时间 2026-12-27T16:59:54+08:00 → 2026-12-27T16:59:55+08:00（Asia/Shanghai）｜case `offline_plan_no_params`｜命令 `python <SCRIPTS>\access\research_dataxapi.py --gap reddit_comments --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params`｜status=1（timed_out=false）｜关键输出/错误：ERR: Traceback (most recent call last): |   File "C:\Users\hghas\.codex\skills\deep-research-loop\scripts\access\research_dataxapi.py", line 307, in <module> |     raise SystemExit(main()) |                      ~~~~^^ |   File "C:\Users\hghas\.codex\skills\deep-re｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params.stderr.txt`
-- 方式 LIVE｜时间 2026-12-27T16:59:55+08:00 → 2026-12-27T16:59:56+08:00（Asia/Shanghai）｜case `plan_reddit_gap`｜命令 `python <SCRIPTS>\access\research_dataxapi.py --gap reddit_comments --param id=t3_1nnrvkr --max-price 0.01 --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_dataxapi\plan_reddit_gap`｜status=1（timed_out=false）｜关键输出/错误：ERR: Traceback (most recent call last): |   File "C:\Users\hghas\.codex\skills\deep-research-loop\scripts\access\research_dataxapi.py", line 307, in <module> |     raise SystemExit(main()) |                      ~~~~^^ |   File "C:\Users\hghas\.codex\skills\deep-re｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\plan_reddit_gap.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\plan_reddit_gap.stderr.txt`
-- 方式 CLI_HELP（辅助基线）｜时间 2026-12-27T16:57:47+08:00｜命令 `python -X utf8 <script> --help`｜status=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi\help.json`
-- 产物目录回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_dataxapi`（12 个文件：`receipts\G_root_access_tools_engine\access__research_dataxapi\help.json`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params\dataxapi-plan.json`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params\dataxapi-result.json`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_plan_no_params.stdout.txt`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_search\dataxapi-search-result.json`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_search.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_dataxapi\offline_search.stdout.txt` 等）
-- 静态依赖信号（当前回执目录 `_static_signals.txt`）：环境变量 DATAXAPI_API_KEY；URL https://api.dataxapi.com；产物字面量 capabilities.json | contracts.json | dataxapi-response.json | /v1/ | / | Charged status unknown; check /v1/calls/ | dataxapi-plan.json | dataxapi-result.json | search-catalog.json | free-catalog-report.json | dataxapi-search-result.json | free-search-response.json
-- 常见误判：把 --gap 规划 status=1 误判为网络或参数缺失（实际为脚本 KeyError 缺陷）；把 --query 命中数当成可免费抓取条数；把计划当成功回执。
-- 依赖：随包 capabilities.json/contracts.json 快照；环境变量 DATAXAPI_API_KEY（仅 --send）；外部端点 https://api.dataxapi.com/v1/。
-- 建议组合：免费优先用 research_dataxapi_free_export.py 或 research_wechat_channels_dataxapi_free.py；付费规划可与其他 licensed plan-only 适配器（socialtoai/everyinfra/feedmcp）横向比价。
-
 ## scripts/access/research_dataxapi_free_export.py
 
 - 类型：Python DataXAPI 免费首页导出适配器 CLI（含离线重解析）
@@ -118,53 +101,6 @@
 - 常见误判：把离线 --from-text 成功当成 live 导出能力已验证；把首页条数当成完整评论；把 3 次/天/IP 当成账号配额。
 - 依赖：AWR vendored Scrapling real-Chrome 会话、StealthySession._cloudflare_solver、dataxapi.com 免费工具页；输出 dataxapi-free-export-result.json。
 - 建议组合：与 research_wechat_channels_dataxapi_free.py（专门的视频号免费导出）互补；导出 JSONL 交 engine/research_comment_analytics.py。
-
-## scripts/access/research_everyinfra.py
-
-- 类型：Python 许可 API 规划/可选付费调用 CLI
-- 能做什么：读取随包官方 social-catalog.json（1.6.124），将 31 类缺口映射到 POST /api/v1/social 的精确请求体，默认离线生成 plan.json/result.json；--send 才使用 EVERYINFRA_API_KEY 发起一次请求，并支持 --max-price-usd。
-- 不能/边界：默认免费离线规划、不读登录态或浏览器 profile；密钥不打印/持久化/进 URL；真实调用依赖用户自有 key 与预算上限；目录快照可能落后于线上价格与参数。
-- 正确用法：python scripts/access/research_everyinfra.py --gap GAP [--param PARAM] [--platform PLATFORM] [--action ACTION] --output-dir DIR [--catalog PATH] [--proxy URL] [--timeout S] [--max-price-usd USD] [--send]
-- 当前实测：
-- 方式 LIVE｜时间 2026-12-27T16:59:57+08:00 → 2026-12-27T16:59:58+08:00（Asia/Shanghai）｜case `offline_plan_reddit`｜命令 `python <SCRIPTS>\access\research_everyinfra.py --gap reddit_comments --param url=https://www.reddit.com/r/test/comments/abc/example/ --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit`｜status=0（timed_out=false）｜关键输出/错误：schema=research-everyinfra-licensed-v1, mode=plan, plan_status=planned, send_status=None, gap=reddit_comments, platform=reddit, action=comments｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit.stderr.txt`
-- 方式 CLI_HELP（辅助基线）｜时间 2026-12-27T16:57:48+08:00｜命令 `python -X utf8 <script> --help`｜status=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_everyinfra\help.json`
-- 产物目录回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_everyinfra`（5 个文件：`receipts\G_root_access_tools_engine\access__research_everyinfra\help.json`、`receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit\plan.json`、`receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit\result.json`、`receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_everyinfra\offline_plan_reddit.stdout.txt`）
-- 静态依赖信号（当前回执目录 `_static_signals.txt`）：URL https://api.everyinfra.com；产物字面量 social-catalog.json | everyinfra-response.json | plan.json | result.json
-- 常见误判：把 --gap 成功规划误认为已发出请求或已拿到评论；把 31 个目录项当成全平台全覆盖；把 --param 当成自由 JSON 而忽略目录契约。
-- 依赖：assets/everyinfra-contract-1.6.124/social-catalog.json；环境变量 EVERYINFRA_API_KEY（仅 --send）；https://api.everyinfra.com/api/v1/social。
-- 建议组合：与 research_socialtoai.py、research_dataxapi.py 同属 licensed plan-only 层，可在同一缺口上比较计划与价格后再决定是否 --send。
-
-## scripts/access/research_feedmcp.py
-
-- 类型：Python 托管 API 规划/可选付费调用 CLI
-- 能做什么：针对微信视频号评论的单一缺口 wechat_channels_comments，规划 GET https://api.feedmcp.com/v1/wechat_channels/videos/comments/list（$0.03/page，Authorization: Bearer FEEDMCP_API_KEY）；--send 时以用户密钥发起一次调用，密钥不落盘/不打印。
-- 不能/边界：仅支持视频号评论一个缺口；缺必填 id 时计划状态 missing_params 且退出码 2；本轮仅运行 plan，未发送付费请求；作为本地微信 PC 客户端桥不可用时的许可回退。
-- 正确用法：python scripts/access/research_feedmcp.py --gap wechat_channels_comments --param id=VIDEO_ID --output-dir DIR [--param cursor=...] [--send] [--timeout S]
-- 当前实测：
-- 方式 OFFLINE_TEST｜时间 2026-12-27T16:59:58+08:00 → 2026-12-27T16:59:58+08:00（Asia/Shanghai）｜case `plan_missing`｜命令 `python <SCRIPTS>\access\research_feedmcp.py --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_feedmcp\plan_missing`｜status=2（timed_out=false）｜关键输出/错误：schema=research-feedmcp-licensed-v1, mode=plan, status=missing_params, gap=wechat_channels_comments, missing_required=['id'], max_price_usd=0.03, paid_calls=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_feedmcp\plan_missing.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_feedmcp\plan_missing.stderr.txt`
-- 方式 OFFLINE_TEST｜时间 2026-12-27T16:59:58+08:00 → 2026-12-27T16:59:58+08:00（Asia/Shanghai）｜case `plan_ready`｜命令 `python <SCRIPTS>\access\research_feedmcp.py --param id=demo-video-id --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_feedmcp\plan_ready`｜status=0（timed_out=false）｜关键输出/错误：schema=research-feedmcp-licensed-v1, mode=plan, status=ready, gap=wechat_channels_comments, missing_required=[], max_price_usd=0.03, paid_calls=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_feedmcp\plan_ready.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_feedmcp\plan_ready.stderr.txt`
-- 方式 CLI_HELP（辅助基线）｜时间 2026-12-27T16:57:49+08:00｜命令 `python -X utf8 <script> --help`｜status=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_feedmcp\help.json`
-- 产物目录回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_feedmcp`（7 个文件：`receipts\G_root_access_tools_engine\access__research_feedmcp\help.json`、`receipts\G_root_access_tools_engine\access__research_feedmcp\plan_missing\feedmcp-result.json`、`receipts\G_root_access_tools_engine\access__research_feedmcp\plan_missing.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_feedmcp\plan_missing.stdout.txt`、`receipts\G_root_access_tools_engine\access__research_feedmcp\plan_ready\feedmcp-result.json`、`receipts\G_root_access_tools_engine\access__research_feedmcp\plan_ready.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_feedmcp\plan_ready.stdout.txt`）
-- 静态依赖信号（当前回执目录 `_static_signals.txt`）：环境变量 FEEDMCP_API_KEY；URL https://api.feedmcp.com | https://feedmcp.com/apis/wechat_channels/ | https://github.com/FeedMCP/feedmcp/blob/main/docs/guides/wechat-channels-api-python.md；产物字面量 feedmcp-result.json | feedmcp-response.json
-- 常见误判：把退出码 2 的 missing_params 当成鉴权失败；以为有 key 就会自动分页抓全量；把 $0.03/page 当成整帖固定费用。
-- 依赖：环境变量 FEEDMCP_API_KEY（仅 --send）；公开文档 feedmcp.com/apis/wechat_channels/ 与 GitHub 指南；写 feedmcp-result.json/feedmcp-response.json。
-- 建议组合：与 research_wechat_channels_dataxapi_free.py（免费首页）和本地 wx_channels_download 桥形成阶梯；结果可交 engine/research_comment_analytics.py。
-
-## scripts/access/research_fetcher_sh.py
-
-- 类型：Python 许可 API 规划/402 匿名探测 CLI
-- 能做什么：基于匿名抓取的 https://fetcher.sh/llms.txt 与 prices.md 构建 9 个社交端点的请求计划；--refresh-catalog 匿名刷新目录，--probe 抓取一次匿名 402 挑战（不支付），--send 使用 FETCHER_SH_API_KEY 做一次用户出资调用。
-- 不能/边界：成功调用需要用户自己的 x402 支付或 bby_live_ key；默认不发送鉴权请求；本轮 --probe 回执 probe_status=null、key_present=false、send=false，即未观察到 402 响应正文；代理 URL 不得含凭据。
-- 正确用法：python scripts/access/research_fetcher_sh.py --output-dir DIR [--endpoint ENDPOINT --params-json '{}'] [--proxy URL] [--timeout S] [--refresh-catalog] [--probe] [--send]
-- 当前实测：
-- 方式 OFFLINE_TEST｜时间 2026-12-27T16:59:58+08:00 → 2026-12-27T16:59:59+08:00（Asia/Shanghai）｜case `plan_only`｜命令 `python <SCRIPTS>\access\research_fetcher_sh.py --endpoint reddit_search_post --params-json {"q":"deep research","limit":1} --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_fetcher_sh\plan_only`｜status=0（timed_out=false）｜关键输出/错误：plan=C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root..., sha256=7814bb859c34a2d8b81d252b8216c39df7c8c9e4b733c142489709bdc2b4b08a, key_present=False, send=False, probe_status=None｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_fetcher_sh\plan_only.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_fetcher_sh\plan_only.stderr.txt`
-- 方式 LIVE｜时间 2026-12-27T16:59:59+08:00 → 2026-12-27T17:00:05+08:00（Asia/Shanghai）｜case `probe_402`｜命令 `python <SCRIPTS>\access\research_fetcher_sh.py --endpoint reddit_search_post --params-json {"q":"deep research","limit":1} --probe --timeout 20 --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_fetcher_sh\probe_402`｜status=0（timed_out=false）｜关键输出/错误：plan=C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root..., sha256=bd153dfae6df0c58ab67497c37d591b87232350018f8c66b4c46e07b7a867451, key_present=False, send=False, probe_status=None｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_fetcher_sh\probe_402.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_fetcher_sh\probe_402.stderr.txt`
-- 方式 CLI_HELP（辅助基线）｜时间 2026-12-27T16:57:50+08:00｜命令 `python -X utf8 <script> --help`｜status=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_fetcher_sh\help.json`
-- 产物目录回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_fetcher_sh`（7 个文件：`receipts\G_root_access_tools_engine\access__research_fetcher_sh\help.json`、`receipts\G_root_access_tools_engine\access__research_fetcher_sh\plan_only\fetcher-sh-plan.json`、`receipts\G_root_access_tools_engine\access__research_fetcher_sh\plan_only.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_fetcher_sh\plan_only.stdout.txt`、`receipts\G_root_access_tools_engine\access__research_fetcher_sh\probe_402\fetcher-sh-plan.json`、`receipts\G_root_access_tools_engine\access__research_fetcher_sh\probe_402.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_fetcher_sh\probe_402.stdout.txt`）
-- 静态依赖信号（当前回执目录 `_static_signals.txt`）：URL https://fetcher.sh/llms.txt | https://fetcher.sh/prices.md | https://reddit.fetcher.sh/api/search/post；产物字面量 fetcher-sh-plan.json | fetcher-sh-response.json
-- 常见误判：把 probe_status=null 当成“服务返回 200/可免费抓”；把公开目录/402 观察当成实际数据覆盖；把 --send 理解为自动支付无需额度。
-- 依赖：匿名 GET https://fetcher.sh/llms.txt、prices.md；环境变量 FETCHER_SH_API_KEY（仅 --send）；写 fetcher-sh-plan.json/fetcher-sh-response.json。
-- 建议组合：与 research_access_doctor.py --probe-egress 一起分离网络不可达与平台封锁；作为 Reddit/X/IG 等缺口的付费备选计划。
 
 ## scripts/access/research_official_api.py
 
@@ -196,22 +132,6 @@
 - 常见误判：把 status=failed、exit_code=0 误读为上游崩溃或鉴权失败；把 --help 当成数据能力测试；把 bounded sample 当成完整评论树。
 - 依赖：assets/socialfetch-upstream 单文件 CLI、Python 解释器；输出 socialfetch-result.json 含 cli_sha256/stdout_sha256/complete=false。
 - 建议组合：作为匿名层优先尝试，失败后再按 research_access_doctor.py 矩阵升级到官方 API/授权会话/许可付费适配器。
-
-## scripts/access/research_socialtoai.py
-
-- 类型：Python 许可 API 规划/可选付费调用 CLI
-- 能做什么：读取随包无密钥 capabilities 快照，支持 --find（免费无密钥 POST /v1/find）、--query 本地检索、--gap（35 个缺口）、--platform/--action/--call/--replies 生成精确路径、请求体、credits 上限与来源的 plan；--send 时才用 SOCIALTOAI_API_KEY 发起一次付费调用。
-- 不能/边界：默认免费离线规划、paid_calls=0；密钥不打印/落盘/进 URL；credits 上限可通过 --max-credits 控制；线上价格与能力可能随快照时间变化。
-- 正确用法：python scripts/access/research_socialtoai.py --query reddit --limit 3 --output-dir DIR；规划：--gap x_comments --param KEY=VALUE --max-credits 2 --output-dir DIR；或 --find QUERY / --platform P --action A --call KEY；加 --send 才发付费请求。
-- 当前实测：
-- 方式 OFFLINE_TEST｜时间 2026-12-27T17:00:06+08:00 → 2026-12-27T17:00:07+08:00（Asia/Shanghai）｜case `offline_search`｜命令 `python <SCRIPTS>\access\research_socialtoai.py --query reddit --limit 3 --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_socialtoai\offline_search`｜status=0（timed_out=false）｜关键输出/错误：schema=research-socialtoai-licensed-v1, matches=11｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_socialtoai\offline_search.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_socialtoai\offline_search.stderr.txt`
-- 方式 OFFLINE_TEST｜时间 2026-12-27T17:00:07+08:00 → 2026-12-27T17:00:08+08:00（Asia/Shanghai）｜case `offline_plan_x`｜命令 `python <SCRIPTS>\access\research_socialtoai.py --gap x_comments --param id=2108198226532708497 --max-credits 2 --output-dir <AUDIT>\receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x`｜status=0（timed_out=false）｜关键输出/错误：schema=research-socialtoai-licensed-v1, platform=x, action=comments, status=planned, credits=2, paid_calls=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x.stdout.txt`、`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x.stderr.txt`
-- 方式 CLI_HELP（辅助基线）｜时间 2026-12-27T16:57:51+08:00｜命令 `python -X utf8 <script> --help`｜status=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_socialtoai\help.json`
-- 产物目录回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\access__research_socialtoai`（8 个文件：`receipts\G_root_access_tools_engine\access__research_socialtoai\help.json`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x\socialtoai-plan.json`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x\socialtoai-result.json`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_plan_x.stdout.txt`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_search\socialtoai-search-result.json`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_search.stderr.txt`、`receipts\G_root_access_tools_engine\access__research_socialtoai\offline_search.stdout.txt`）
-- 静态依赖信号（当前回执目录 `_static_signals.txt`）：环境变量 SOCIALTOAI_API_KEY；URL https://api.socialtoai.com/v1；产物字面量 capabilities.json | socialtoai-response.json | / | socialtoai-plan.json | socialtoai-result.json | socialtoai-find-response.json | socialtoai-find-result.json | socialtoai-search-result.json
-- 常见误判：把 --find 的免费探测与 --send 的付费调用混为一谈；把 credits=2 当成实际花费完毕；把本地快照命中当成接口参数已线上验证。
-- 依赖：随包 capabilities.json/contracts 快照；环境变量 SOCIALTOAI_API_KEY（仅 --send）；https://api.socialtoai.com/v1/。
-- 建议组合：与 research_dataxapi.py、research_everyinfra.py、research_crawlfeed.py 同属许可回退层，先规划比价再决定是否 send。
 
 ## scripts/access/research_unrestricted.py
 
@@ -609,20 +529,6 @@
 - 常见误判：把 wayback-cdx 单例成功外推到全部四子命令；把 CDX 条目存在当成快照正文可取；把 oa-pdf 命中当成全文许可已确认。
 - 依赖：web.archive.org/cdx/search/cdx、api.crossref.org、api.openalex.org、api.unpaywall.org、ranks.amap.com；仅标准库；输出 cdx.json、snapshots.json、oa-pdf.json、rank.txt、link-entity.json。
 - 建议组合：与 engine/research_provenance_trace.py wayback、engine/research_deep_doc.py、research_record.py 配合补齐十问审计中未能获取的页面与 PDF。
-
-## scripts/tools/research_apify_actor.py
-
-- 类型：Python Apify Actor 规划/可选付费调用 CLI
-- 能做什么：以 --actor owner/name 与 --payload-json 生成一次许可 Actor 调用计划（apify-plan.json）；默认无网络，--send 才用 --token-env 指定的环境变量（默认 APIFY_TOKEN）发起调用，写 apify-response.json/apify-actor-result.json；不打印/落盘 token，无自动重试。
-- 不能/边界：计划不等于执行；实际运行产生 Apify 平台计费与配额消耗；token 必须由用户提供，脚本不内置；本轮仅 --help 回执，未实测 plan 或 send。
-- 正确用法：python scripts/tools/research_apify_actor.py --actor owner/name --payload-json '{}' --output-dir DIR [--token-env APIFY_TOKEN] [--timeout S] [--send]
-- 当前实测：
-- 方式 COMPILE｜时间 2026-12-27T16:58:00+08:00｜命令 `py_compile.compile(source, cfile=receipts/_pycompile/tools__research_apify_actor.pyc)`｜status=0，compiled｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\_pycompile\tools__research_apify_actor.pyc`
-- 方式 CLI_HELP（辅助基线）｜时间 2026-12-27T16:58:00+08:00｜命令 `python -X utf8 <script> --help`｜status=0｜回执：`C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\receipts\G_root_access_tools_engine\tools__research_apify_actor\help.json`
-- 静态依赖信号（当前回执目录 `_static_signals.txt`）：URL https://api.apify.com/v2/acts；产物字面量 / | apify-plan.json | apify-response.json | apify-actor-result.json
-- 常见误判：把 --help 当成 plan 已验证；把 --payload-json 当成任意绕过平台限制的参数；把无自动重试当成失败后会自动换 token。
-- 依赖：环境变量 APIFY_TOKEN（或 --token-env 指定名，仅 --send）；https://api.apify.com/v2/acts；仅标准库。
-- 建议组合：与 research_crawlfeed.py、research_everyinfra.py、research_socialtoai.py 同属许可付费回退层；结果交 comment_analytics / deep_doc 分析。
 
 ## scripts/tools/research_audit_regress.py
 

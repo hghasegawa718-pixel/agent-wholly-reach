@@ -1,9 +1,9 @@
 # 现有适配器正确用法与组合指南（2026-12-27 全量审计版）
 
-> 依据：本轮对 DRL `scripts/` 下 **364/364** 个自有脚本（`.py/.mjs`，排除 `vendor/node_modules/__pycache__/assets`）逐个读源码、CLI 参数、输出契约，并在当时做了当前实测（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST；未引用历史回执替代当前验证）。完整逐脚本细节见 [`CATALOG.md`](CATALOG.md)、[`CAPABILITY_MATRIX.md`](CAPABILITY_MATRIX.md)、[`ANTI_MISTAKES.md`](ANTI_MISTAKES.md) 与 `groups/*.md`（本目录）（8 组，364/364）；当前记录见 `_adapter-audit/receipts/`（审计工作区）。本轮未改 DRL/AWR 仓库源码，未 commit/push。
+> 依据：本轮对 DRL `scripts/` 下 **352/352** 个自有脚本（`.py/.mjs`，排除 `vendor/node_modules/__pycache__/assets`）逐个读源码、CLI 参数、输出契约，并在当时做了当前实测（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST；未引用历史回执替代当前验证）。完整逐脚本细节见 [`CATALOG.md`](CATALOG.md)、[`CAPABILITY_MATRIX.md`](CAPABILITY_MATRIX.md)、[`ANTI_MISTAKES.md`](ANTI_MISTAKES.md) 与 `groups/*.md`（本目录）（8 组，352/352）；当前记录见 `_adapter-audit/receipts/`（审计工作区）。本轮未改 DRL/AWR 仓库源码，未 commit/push。
 
 
-> **AWR 范围说明**：本审计覆盖 DRL `scripts/` 全部 364 个自有脚本；AWR 只有其中 346 个平台获取子集，且 346 个全部被该审计覆盖。18 个 DRL-only 脚本（研究/写作/台账工具与 `sync_roots.py`）不在 AWR 中。AWR 的 `scripts/INDEX.md` 列出实际 346 个文件。
+> **AWR 范围说明**：本审计覆盖 DRL `scripts/` 全部 352 个自有脚本；AWR 只有其中 334 个平台获取子集，且 334 个全部被该审计覆盖。18 个 DRL-only 脚本（研究/写作/台账工具与 `sync_roots.py`）不在 AWR 中。AWR 的 `scripts/INDEX.md` 列出实际 334 个文件。
 
 ## 读文档前先记住五条判读纪律
 
@@ -34,15 +34,15 @@
 
 ## 逐脚本审计文档
 
-- [`CATALOG.md`](CATALOG.md)：364 个脚本快速索引 + 正确组合表。
+- [`CATALOG.md`](CATALOG.md)：352 个脚本快速索引 + 正确组合表。
 - `groups/A_bilibili_weibo.md`：44/44
 - `groups/B_douyin_instagram_x.md`：48/48
 - `groups/C_wechat_xhs_dianping_xianyu_ecom.md`：41/41
-- `groups/D_reddit_tumblr_tiktok_youtube.md`：44/44
-- `groups/E_misc_and_domestic_vertical.md`：53/53
-- `groups/F_other_platforms.md`：42/42
-- `groups/G_root_access_tools_engine.md`：50/50
-- `groups/H_runtime.md`：42/42
+- `groups/D_reddit_tumblr_tiktok_youtube.md`：43/43
+- `groups/E_misc_and_domestic_vertical.md`：49/49
+- `groups/F_other_platforms.md`：41/41
+- `groups/G_root_access_tools_engine.md`：44/44
+- `groups/H_runtime.md`：41/41
 
 每组报告每脚本固定字段：类型、能做什么、不能/边界、正确用法、当前实测（时间/方式/命令/status/关键输出/回执）、常见误判、依赖、建议组合。
 
@@ -50,7 +50,7 @@
 
 ```bash
 python -X utf8 "$ADAPTER_AUDIT/check_coverage.py"
-# 预期：8/8 reports, 364/364 covered_unique, 0 missing, 0 duplicate headings
+# 预期：8/8 reports, 352/352 covered_unique, 0 missing, 0 duplicate headings
 ```
 
 
@@ -62,8 +62,8 @@ python -X utf8 "$ADAPTER_AUDIT/check_coverage.py"
 | `docs/adapter-audit/README.md` | 本文件：总则、组合指南、平台矩阵入口、审计范围 |
 | `docs/adapter-audit/CAPABILITY_MATRIX.md` | 按平台/层的当前能力、已验证路径、硬边界 |
 | `docs/adapter-audit/ANTI_MISTAKES.md` | 高频误判与开工前检查表（先读） |
-| `docs/adapter-audit/CATALOG.md` | 364 个脚本的完整快速索引 |
-| `docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md` | 爬虫/浏览器/抓取运行时整合与防呆（42 runtime 脚本） |
+| `docs/adapter-audit/CATALOG.md` | 352 个脚本的完整快速索引 |
+| `docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md` | 爬虫/浏览器/抓取运行时整合与防呆（41 runtime 脚本） |
 | `docs/adapter-audit/VERIFICATION_GAPS.md` | 首轮 94 个非 LIVE 脚本逐项分类、补测与阻塞 |
 | `docs/adapter-audit/groups/` | 8 组逐脚本详细报告（每脚本 8 个字段）；`groups.json` 清单 |
 | `scripts/INDEX.md` | 当前脚本目录清单（按实际文件生成） |
@@ -71,4 +71,4 @@ python -X utf8 "$ADAPTER_AUDIT/check_coverage.py"
 | `SKILL.md` | Agent 技能正文与执行闸门 |
 | `AGENT_CONTRACT.md` | AWR 对照契约 |
 
-> 本目录的 `docs/adapter-audit/` 是 DRL 与 AWR 各自保留的同一份可移植副本；完整当前实测原始回执与 `check_coverage.py` 在审计工作区 `C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\`。文档更新后运行 coverage 检查，预期 `364/364 covered_unique, missing=0, duplicate_headings=0`。
+> 本目录的 `docs/adapter-audit/` 是 DRL 与 AWR 各自保留的同一份可移植副本；完整当前实测原始回执与 `check_coverage.py` 在审计工作区 `C:\Users\hghas\Documents\deepseek-harness\default-workspace\_adapter-audit\`。文档更新后运行 coverage 检查，预期 `352/352 covered_unique, missing=0, duplicate_headings=0`。

@@ -3,7 +3,7 @@
 
 The focused `research_<tool>.py` adapters cover the common web-crawl path with JSON receipts.
 This bridge exposes the remaining upstream console entrypoints/scripts without re-implementing them:
-Scrapy commands, MarkItDown CLI, Scrapling CLI, browser-use CLI, Crawl4AI `crwl`, and Crawlee CLI.
+Scrapy commands, MarkItDown CLI, Scrapling CLI, Crawl4AI `crwl`, and Crawlee CLI.
 Stdout/stderr/stdin are inherited; exit code is the upstream process exit code.
 
 Usage:
@@ -29,7 +29,7 @@ _ROOT = _THIS.parent
 while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
     _ROOT = _ROOT.parent
 _SKILL_ROOT = _ROOT.parent
-_ALIASES = {"browser_use": "browser-use", "browseruse": "browser-use", "crwl": "crawl4ai", "scrapling": "scrapling"}
+_ALIASES = {"crwl": "crawl4ai", "scrapling": "scrapling"}
 
 
 def _roots() -> list[Path]:
@@ -93,13 +93,6 @@ def resolve(tool: str) -> tuple[list[str], dict[str, str], str] | None:
         if not sp:
             return None
         return [sys.executable, "-c", "import sys; sys.argv=['scrapling']+sys.argv[1:]; from scrapling.cli import main; main()"], _py_env([sp]), "Scrapling CLI"
-    if key == "browser-use":
-        cp = _vendor("runtime/crawl4ai/Lib/site-packages")
-        ex = _vendor("runtime/extract/Lib/site-packages")
-        sc = _vendor("runtime/scrapling")
-        if not cp:
-            return None
-        return [sys.executable, "-c", "import sys; sys.argv=['browser-use']+sys.argv[1:]; from browser_use.cli import main; main()"], _py_env([p for p in (cp, ex, sc) if p]), "browser-use CLI"
     if key == "crawl4ai":
         cp = _vendor("runtime/crawl4ai/Lib/site-packages")
         ex = _vendor("runtime/extract/Lib/site-packages")
@@ -122,13 +115,13 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("tool", nargs="?", help="scrapy | markitdown | scrapling | browser-use | crawl4ai | crawlee")
+    ap.add_argument("tool", nargs="?", help="scrapy | markitdown | scrapling | crawl4ai | crawlee")
     ap.add_argument("args", nargs=argparse.REMAINDER, help="arguments passed verbatim to the upstream CLI")
     ap.add_argument("--list", action="store_true", dest="list_tools")
     ns = ap.parse_args(argv)
     if ns.list_tools or not ns.tool:
         out: dict[str, Any] = {"schema": "research-upstream-cli-v1", "tools": {}}
-        for name in ("scrapy", "markitdown", "scrapling", "browser-use", "crawl4ai", "crawlee"):
+        for name in ("scrapy", "markitdown", "scrapling", "crawl4ai", "crawlee"):
             r = resolve(name)
             out["tools"][name] = {"available": bool(r), "description": r[2] if r else None}
         print(json.dumps(out, ensure_ascii=False, indent=2))

@@ -102,26 +102,6 @@
 - 依赖：vendored playwright/patchright 与 ms-playwright Chromium 缓存、_paths.py、research_egress_probe.py；标准库 argparse/json/re/pathlib。
 - 建议组合：作为 research_fetch_fallback.py 与 research_fetch_shim.py 的浏览器级 rung；与 research_crawl4ai.py / research_cloakbrowser.py 比较渲染与指纹强度；先 --check 再做抓取。
 
-## scripts/runtime/research_browser_use.py
-
-- 类型：Python browser-use LLM 驱动浏览器代理桥接 CLI（可选付费/密钥档）
-- 能做什么：以自然语言 task 驱动 vendored browser-use 1.0（CDP 连接随包 Chromium），完成交互式抓取；--health 报告运行时、Chromium、llm_ready 与版本；无 LLM key 时返回 NEED_SETUP；--api-key 可临时覆盖且不落盘。
-- 不能/边界：必须提供 OPENAI_API_KEY / ANTHROPIC_API_KEY / GOOGLE_API_KEY 之一或 --api-key 才会执行任务；本轮审计未执行任何付费/登录请求；--max-steps 有界；结果受 LLM 判断影响，需复核；不保存密钥。
-- 正确用法（argparse/入口）：python scripts/runtime/research_browser_use.py '任务描述' --url URL [--json] [--max-steps N] [--api-key KEY]；python ... --health。
-- 当前实测：
-  - 方式 CLI_HELP｜时间 2026-12-27T17:00:52+08:00 → 2026-12-27T17:00:53+08:00（Asia/Shanghai）｜命令 `python -X utf8 scripts/runtime/research_browser_use.py --help`｜status=exit 0（timed_out=false）
-    关键输出/错误：usage: research_browser_use.py [-h] [--url URL] [--health] [--json] |                                [--api-key API_KEY] [--max-steps MAX_STEPS] |                                [task] | browser-use bridge: LLM-driven browser agent for interactive scraping tasks.
-    回执路径：receipts/H_runtime/research_browser_use.py.json；receipts/H_runtime/runs/research_browser_use.py/help/stdout.log；receipts/H_runtime/runs/research_browser_use.py/help/stderr.log
-  - 方式 OFFLINE_TEST｜时间 2026-12-27T17:00:53+08:00（Asia/Shanghai）｜命令 `python -X utf8 scripts/runtime/research_browser_use.py --health`｜status=exit 0（timed_out=false）
-    关键输出/错误：{"ok": true, "runtime": ".../vendor/runtime/crawl4ai", "chromium": ".../vendor/browser/chromium/chrome.exe", "llm_ready": false, "browser_use_version": "1.0.12"}
-    回执路径：receipts/H_runtime/research_browser_use.py.json；receipts/H_runtime/runs/research_browser_use.py/health/stdout.log；receipts/H_runtime/runs/research_browser_use.py/health/stderr.log
-  - 方式 LIVE｜时间 2026-12-27T17:01:54+08:00（Asia/Shanghai）｜命令 `python -X utf8 scripts/runtime/research_browser_use.py "Return the page title" --url https://example.com/ --json --max-steps 1`｜status=exit 1（timed_out=false）
-    关键输出/错误：{"ok": false, "error": "NEED_SETUP", "hint": "需要 LLM key：设置 OPENAI_API_KEY / ANTHROPIC_API_KEY / GOOGLE_API_KEY 之一（--api-key 也可）"}
-    回执路径：receipts/H_runtime/research_browser_use.py.json；receipts/H_runtime/runs/research_browser_use.py/no_key_task/stdout.log；receipts/H_runtime/runs/research_browser_use.py/no_key_task/stderr.log
-- 常见误判：把 --health ok=true（llm_ready=false）当成可直接跑任务；把 NEED_SETUP 误判为浏览器或平台故障；以为不配 key 也能驱动 LLM；把 --api-key 推测为会写入配置。
-- 依赖：vendor/runtime/crawl4ai（browser-use 1.0.12）、vendor/browser/chromium/chrome.exe、环境变量 OPENAI_API_KEY/ANTHROPIC_API_KEY/GOOGLE_API_KEY、BROWSER_USE_MODEL；标准库 argparse/json/os/pathlib。
-- 建议组合：放在 research_browser_render.py / research_crawl4ai.py 之后处理必须交互的页面；与 research_upstream_cli.py browser-use 入口共享同一 vendored 运行时；有密钥时先 --health 再运行。
-
 ## scripts/runtime/research_camoufox.py
 
 - 类型：Python Camoufox/camoucat Firefox 反检测浏览器桥接 CLI（可选档）

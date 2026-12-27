@@ -1,6 +1,6 @@
 # 平台能力矩阵（2026-12-27 全量审计摘要）
 
-> 爬虫/浏览器/抓取的专项整合（CloakBrowser、Crawl4AI、Scrapling、Scrapy、Crawlee、browser-use、Camoufox、curl-impersonate、Firecrawl、MarkItDown 等 42 runtime 脚本）见 [`RUNTIME_CRAWLER_GUIDE.md`](RUNTIME_CRAWLER_GUIDE.md)。
+> 爬虫/浏览器/抓取的专项整合（CloakBrowser、Crawl4AI、Scrapling、Scrapy、Crawlee、Camoufox、curl-impersonate、Firecrawl、MarkItDown 等 41 runtime 脚本）见 [`RUNTIME_CRAWLER_GUIDE.md`](RUNTIME_CRAWLER_GUIDE.md)。
 
 > 只列本轮审计实际看到的验证路径/边界；完整每脚本字段与回执见 `groups/*.md`。`LIVE` 表示公开只读调用成功/有业务响应；`CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST` 只证明可加载或离线可跑，不代表上游业务成功。
 
@@ -22,5 +22,5 @@
 | YouTube | Innertube 20/2464279；Invidious 直连 20 根；Piped 3 根；`youtube_transcript_api` 字幕成功 | Jina 可能 invalid_json；不同实例数量不同，不是全量 |
 | Facebook/Douban/Kuaishou/Zhihu/Bluesky/GitHub/V2EX/雪球/携程/地图等 | 见组 F / E；组 F 有 31 条 live、13 个仅 CLI_HELP；组 E 有 37 LIVE、4 CLI_HELP、4 IMPORT/OFFLINE、8 OFFLINE_TEST | 仅 CLI_HELP/COMPILE 的脚本不能称业务成功；按报告逐项看 |
 | 通用 runtime/浏览器/抓取 | CloakBrowser、Scrapling、公共浏览器/索引/批量抓取、PDF/视频等；组 H 30 个脚本有逐脚本 JSON 当前运行回执，12 个仅编译 | 运行时依赖缺失/超时是当前错误，不是“没有内容”；不要无预算大下载 |
-| access/许可服务 | DataXAPI/EveryInfra/FeedMCP/SocialFetch/SocialToAI/官方 API 等；组 G 75 条运行回执 | 缺凭据时 plan/dry-run 不等于已调用；不要发付费调用 |
+| access/许可服务 | DataXAPI 免费导出/公开索引/官方 API 计划等；付费/凭据适配器已删除 | 缺凭据时 plan/dry-run 不等于已调用；不要发付费调用 |
 | engine/tools/root | 研究引擎、台账、写稿、审计工具；组 G 全部 75 条当前回执覆盖 | 研究工具成功不等于平台取数成功；输出目录/状态文件按脚本契约使用 |

@@ -70,23 +70,6 @@ $env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'
 - **依赖**：标准库 + Arctic Shift `/api/comments/search`。
 - **建议组合**：与 3/7/9 同属 Arctic Shift 家族，上游故障时一起受影响；可用 `--union-receipt` 并入 6 的 GQL 回执做差集补充，但需确认 id 规范一致。
 
-## scripts/adapters/reddit/research_reddit_fetcher.py
-
-- **类型**：adapter / `reddit.fetcher.sh` 授权付费接口计划器（离线优先）。
-- **能做什么**：读取内置官方 AI 目录、文档与匿名 402 回执，按 6 种 `--gap` 与 `--param` 生成一次可审计 GET 计划（`plan.json`）；仅显式 `--send` 且提供 `FETCHER_REDDIT_API_KEY` 时才发单次 GET。
-- **不能/边界**：**不实现自动 x402 链上支付**；无 key 时 `--send` 直接失败且不发请求；不读 Cookie/登录/浏览器资料、不做身份轮换；按文档每次调用约 $0.002。
-- **正确用法**（`--gap`、`--output-dir` 必填；`--param` 可重复）：
-  ```powershell
-  # 离线计划（不花钱、不发请求）
-  python -B -X utf8 "$S\adapters\reddit\research_reddit_fetcher.py" --gap reddit_post --param id=17e3dmj --output-dir "$OUT\05_fetcher_plan"
-  # 仅在用户自备 key 并授权付费时：
-  # $env:FETCHER_REDDIT_API_KEY='...'; python ... --gap reddit_post --param id=17e3dmj --send --output-dir "$OUT\05_send"
-  ```
-- **当前实测**：`LIVE`（离线计划与无 key 门禁两条）。① `2026-12-27T17:18:21+08:00`–`17:18:23+08:00`，精确命令 `python -X utf8 -B "$S\adapters\reddit\research_reddit_fetcher.py" --gap reddit_post --param id=17e3dmj --timeout 10 --output-dir "$R\live\05_fetcher_plan\out"`，`status=OK`：`{"schema":"research-reddit-fetcher-licensed-v1","mode":"plan","plan_status":"planned","send_status":null,"gap":"reddit_post"}`；`plan.json` 给出 `GET https://reddit.fetcher.sh/api/post/17e3dmj`、`documented_price_usd_per_call=0.002`、`automatic_x402_payment=false`。② `2026-12-27T17:18:23+08:00`–`17:18:25+08:00`，精确命令同上加 `--send`，`status=EXIT_2`：`send_status=failed`，`result.json` 为 `FETCHER_REDDIT_API_KEY_not_configured`、`attempted=false`、`No request was sent and no payment was made.`。回执：`live/05_fetcher_plan/receipt.json`、`live/05_fetcher_send_nokey/receipt.json`；CLI_HELP：`help_runs/05.txt`。
-- **常见误判**：把 `--send` 当自动付费/自动补洞；以为运行脚本就会扣费（实际无 key 时未发请求）；把 `plan_status=planned` 当已取到数据。
-- **依赖**：标准库 + 内置目录/402 回执；发送需用户环境变量 `FETCHER_REDDIT_API_KEY`。
-- **建议组合**：仅在免费匿名路径（6/7/16 等）全部失败且用户明确授权付费时作为最后手段；与其他脚本无数据管线耦合。
-
 ## scripts/adapters/reddit/research_reddit_gql.py
 
 - **类型**：adapter / Reddit 官方 Android 客户端匿名 GraphQL（PostComments / SearchPosts）。

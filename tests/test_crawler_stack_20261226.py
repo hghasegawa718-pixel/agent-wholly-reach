@@ -43,7 +43,6 @@ class CrawlerStack20261226(unittest.TestCase):
             "curl_impersonate": "research_curl_impersonate.py",
             "firecrawl": "research_firecrawl.py",
             "crawl4ai": "research_crawl4ai.py",
-            "browser_use": "research_browser_use.py",
             "firecrawl_stack": "firecrawl_local_stack.py",
             "upstream_cli": "research_upstream_cli.py",
         }
@@ -56,16 +55,16 @@ class CrawlerStack20261226(unittest.TestCase):
         r = subprocess.run([sys.executable, str(ROOT / "scripts/setup_crawler_runtimes.py"), "--check", "--json"],
                            capture_output=True, text=True, encoding="utf-8", timeout=60)
         data = json.loads(r.stdout)
-        self.assertEqual(data["count"], 9)
+        self.assertEqual(data["count"], 8)
         self.assertTrue(data["ok"], [t for t in data["tools"] if not t["ok"]])
         self.assertTrue(all(t["adapter_ok"] for t in data["tools"]))
 
-    def test_toolchain_manifest_covers_nine_tools(self):
+    def test_toolchain_manifest_covers_eight_tools(self):
         data = json.loads((ROOT / "references/crawler-toolchain.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(data["tools"]), 9)
+        self.assertEqual(len(data["tools"]), 8)
         keys = [t["key"] for t in data["tools"]]
         self.assertEqual(len(keys), len(set(keys)))
-        self.assertEqual(set(keys), {"firecrawl", "crawl4ai", "browser-use", "crawlee", "scrapy", "markitdown", "Scrapling", "autoscraper", "curl-impersonate"})
+        self.assertEqual(set(keys), {"firecrawl", "crawl4ai", "crawlee", "scrapy", "markitdown", "Scrapling", "autoscraper", "curl-impersonate"})
         for t in data["tools"]:
             self.assertTrue((ROOT / t["adapter"]).is_file(), t["key"])
             if t.get("runner"):

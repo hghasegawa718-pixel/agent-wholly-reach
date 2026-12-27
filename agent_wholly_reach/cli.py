@@ -459,7 +459,6 @@ _RUN_ALIASES: dict[str, str] = {
     # Generic crawler/extraction tiers (scripts/runtime/research_*.py)
     "firecrawl": "research_firecrawl.py",
     "crawl4ai": "research_crawl4ai.py",
-    "browser_use": "research_browser_use.py",
     "scrapling": "research_scrapling.py",
     "cloakbrowser": "research_cloakbrowser.py",
     "scraptool": "research_scraptool.py",
