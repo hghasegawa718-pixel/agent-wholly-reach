@@ -157,7 +157,27 @@
     "accepted_evidence_gaps": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "summary"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "evidence_limitation",
+              "scope_limitation",
+              "sampling_limitation"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
       }
     },
     "missing_crucial_tests": {
