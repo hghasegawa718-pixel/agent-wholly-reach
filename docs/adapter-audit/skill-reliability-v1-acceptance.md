@@ -26,3 +26,11 @@ Closeout report: [drl-skill-rfc-20261228-closeout.json](<C:/Users/hghas/Document
 2. Both DRL and AWR full offline suites green; sync no drift; commits pushed.
 3. User explicitly waived DSH runtime hard enforcement; helper-level role-check, agent-state.json and error-classify retained.
 4. Pilot evidence packs/ledgers/findings closure are in `C:/Users/hghas/Documents/deepseek-harness/default-workspace/drl-skill-pilot-20261228`; legacy nine-case `drl-research-fresh` remains read-only legacy.
+
+
+## RFC-0002 final replay (2026-12-28)
+
+RFC-0002 closure integrity is implemented and both fresh pilots were replayed as bounded closures:
+- Q07 v0005: 30 findings ingested R1–R5; 29 resolved via v2 closure audit; R4-E01 editorial open; closure attestation ok; joint bounded delivery ok; grounding strict_pass=true.
+- Q09 v0003: 19 findings ingested R1–R4; 18 resolved via v2 closure audit; RT2-10 editorial open; closure attestation ok; joint bounded delivery ok; grounding strict_pass=false (S016 snippet-level), full still rejected.
+- Gate tests: 21 passed. Prior RFC-0001 accepted_with_bounded_pilot state is superseded by this bounded replay.
