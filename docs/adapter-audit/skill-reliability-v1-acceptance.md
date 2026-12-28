@@ -4,7 +4,7 @@ Date: 2026-12-28
 RFC: [drl-skill-rfc-20261228.md](<C:/Users/hghas/Documents/deepseek-harness/default-workspace/drl-skill-rfc-20261228.md>)
 Closeout report: [drl-skill-rfc-20261228-closeout.json](<C:/Users/hghas/Documents/deepseek-harness/default-workspace/drl-skill-rfc-20261228-closeout.json>)
 
-**Overall: partial.** The gate/tool layer and its contracts are implemented and tested. The RFC is not yet fully accepted because no fresh two-case pilot was run and DSH runtime enforcement of subagent duties/environment is outside this skill patch.
+**Overall: accepted_with_bounded_pilot (2026-12-28).** Gate/tool layer, full offline suites, fresh Q07/Q09 pilots with independent red-team passes and findings closure are complete. Both pilot deliverables are explicitly bounded (Q07 conditional Amap review_count candidate top3 + 7-platform boundary; Q09 snippet-level S016 limitation). DSH runtime hard enforcement was explicitly waived by user; helper-level gates retained.
 
 ## Verified
 
@@ -22,12 +22,7 @@ Closeout report: [drl-skill-rfc-20261228-closeout.json](<C:/Users/hghas/Document
 
 ## Still open before full RFC acceptance
 
-1. Fresh two-case pilot (Q07 + Q09): directories initialized (`drl-skill-pilot-20261228`), real AWR all-platform receipts and reread receipts saved; full manuscript/redteam/findings/revise closure not yet run.
-2. Full DRL and AWR offline suites are now green; keep regression runs in CI.
-3. DSH runtime enforcement for:
-   - research worker cannot spawn red-team agents;
-   - child agents inherit `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8`;
-   - agent start/finish state and wait/list reconciliation.
-4. New-run ledger writer must use real `as_of`/`retrieved_at` and append-only action history; old `tools/publish.py` still exists only as legacy workspace script and must not be used for new runs.
-5. Full semantic claim-quote entailment beyond archived-quote substring check (`quote-check`) remains red-team/human work.
-6. Git commit/push has not been done (requires explicit user request).
+1. Fresh two-case pilot completed: Q07 v0005 final R4 pass (0 blocking; bounded conditional Amap review_count candidate top3 + seven-platform evidence boundary); Q09 v0003 final R3 pass (0 blocking; bounded due S016 snippet-level source).
+2. Both DRL and AWR full offline suites green; sync no drift; commits pushed.
+3. User explicitly waived DSH runtime hard enforcement; helper-level role-check, agent-state.json and error-classify retained.
+4. Pilot evidence packs/ledgers/findings closure are in `C:/Users/hghas/Documents/deepseek-harness/default-workspace/drl-skill-pilot-20261228`; legacy nine-case `drl-research-fresh` remains read-only legacy.
