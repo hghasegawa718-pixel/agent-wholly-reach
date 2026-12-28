@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "drl:redteam-audit-v1",
+  "title": "deep-research-loop canonical red-team audit v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "round",
+    "auditor",
+    "audited_manuscript",
+    "verdict",
+    "overall_assessment",
+    "argument_map",
+    "findings",
+    "open_logical_gaps",
+    "accepted_evidence_gaps",
+    "missing_crucial_tests",
+    "review_context"
+  ],
+  "properties": {
+    "schema": {
+      "const": "redteam-audit-v1"
+    },
+    "round": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "auditor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audited_manuscript": {
+      "type": "object",
+      "required": [
+        "path",
+        "revision",
+        "manuscript_sha256",
+        "ledger_sha256",
+        "evidence_pack_sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "manuscript_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "ledger_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "evidence_pack_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "composite_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "revise_required",
+        "major_rework",
+        "not_ready_for_redteam"
+      ]
+    },
+    "overall_assessment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "argument_map": {
+      "type": [
+        "object",
+        "array",
+        "string"
+      ],
+      "minItems": 1
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "where",
+          "problem",
+          "evidence",
+          "fix_needed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "severity": {
+            "enum": [
+              "BLOCKER",
+              "MODERATE",
+              "MINOR_EVIDENCE",
+              "EDITORIAL",
+              "VERIFIED"
+            ]
+          },
+          "where": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "array",
+              "object",
+              "null"
+            ]
+          },
+          "fix_needed": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed",
+              "verified"
+            ]
+          }
+        }
+      }
+    },
+    "open_logical_gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "accepted_evidence_gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missing_crucial_tests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "review_context": {
+      "type": "object",
+      "required": [
+        "fresh_native_refetch_performed",
+        "live_recheck_limited",
+        "skill_sha256"
+      ],
+      "properties": {
+        "fresh_native_refetch_performed": {
+          "type": "boolean"
+        },
+        "live_recheck_limited": {
+          "type": "boolean"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "skill_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "roles_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        }
+      }
+    }
+  }
+}

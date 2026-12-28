@@ -9,7 +9,7 @@ ROOTDIR = P.parent
 def test_default_budget_is_twenty_four():
     source = SCRIPT.read_text(encoding="utf-8")
     assert 'default=24' in source
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "cd18962300baef5ec1c92dec50d10312b68dc1e3247a76cd56debcc61ae3fff6"
 
 
 def test_twenty_four_direct_media_items_acquired():

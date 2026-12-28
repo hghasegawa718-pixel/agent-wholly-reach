@@ -27,7 +27,7 @@ def test_adapter_is_bundled():
     s=ADAPTER.read_text(encoding="utf-8")
     assert "research_media_full_read" in s and "video_url" in s
     assert "cookies_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER)=="ab7175ef33901e3b0e1d94564f2a875b3ac0d61c854c22e328896d16ea380c33"
+    assert sha(ADAPTER)=="700b57a0002c749a6c9cb4b2d9583c6a20c93b80bf494b9eecd8182d9bb85a17"
 
 def test_live_instagram_video_receipt():
     d=json.loads(P.read_text(encoding="utf-8"))

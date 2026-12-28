@@ -1,0 +1,965 @@
+"""Research reliability gates for deep-research-loop (RFC-0001).
+
+This module deliberately keeps every gate *inspectable and offline*: it never
+calls the network, never rewrites an existing audit, and never marks a finding
+closed on its own.  All mutating subcommands are explicit and write JSON
+receipts.  New canonical gates are namespaced by schema versions so legacy
+v1 case files remain readable as legacy artifacts.
+
+Commands (also available through ``drl.py gate ...`` / ``drl.py redteam ...``):
+
+    reread --skill ... --round R1 --out receipts/reread-r1.json
+    redteam prompt --round R1 --question ... --article ... --receipts ... --output ...
+    redteam check audit.json [--task-dir TASK --manuscript ... --ledger ... --evidence-pack ...]
+    findings init --task-dir TASK --audit audit.json
+    findings apply-audit --task-dir TASK --audit audit.json
+    findings close --task-dir TASK --id RT1-01 --round R2 --receipt FILE --changed FILE --auditor-confirmed
+    findings check --task-dir TASK
+    agent start --ledger FILE --task-id ID --round R1
+    agent finish --ledger FILE --task-id ID --status completed|failed|quota_blocked|aborted
+    agent status --ledger FILE
+    ledger-check --task-dir TASK
+    grounding-delivery --grounding FILE --grade full|bounded|partial
+    exemptions-check --task-dir TASK
+    negative-check --state research-state.json
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any
+
+SCHEMA_READ = "drl-reread-receipt-v1"
+SCHEMA_AUDIT = "redteam-audit-v1"
+SCHEMA_FINDINGS = "drl-findings-ledger-v1"
+SCHEMA_AGENT = "drl-agent-state-v1"
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SKILL = ROOT / "SKILL.md"
+DEFAULT_ROLES = ROOT / "docs" / "adapter-audit" / "ROLES.md"
+
+VERDICTS = ("pass", "revise_required", "major_rework", "not_ready_for_redteam")
+SEVERITIES = ("BLOCKER", "MODERATE", "MINOR_EVIDENCE", "EDITORIAL", "VERIFIED")
+BLOCKING = frozenset({"BLOCKER", "MODERATE", "MINOR_EVIDENCE"})
+_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    return sha256_bytes(path.read_bytes())
+
+
+def _now() -> str:
+    return _dt.datetime.now(_dt.timezone.utc).isoformat()
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    # Atomic write without ever touching a symlink target.
+    if path.is_symlink():
+        raise ValueError(f"Refusing to write through symlink: {path}")
+    fd, tmp = tempfile.mkstemp(prefix=".gate-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _load_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def _parse_date(value: Any) -> _dt.date | None:
+    if value is None or value == "":
+        return None
+    text = str(value).strip()
+    try:
+        return _dt.datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+    except ValueError:
+        try:
+            return _dt.date.fromisoformat(text[:10])
+        except ValueError:
+            return None
+
+
+def _section(text: str, start: str, *, level: int = 2) -> str:
+    lines = text.splitlines()
+    prefix = "#" * level + " "
+    start_idx = next((i for i, line in enumerate(lines) if line.startswith(start)), None)
+    if start_idx is None:
+        raise ValueError(f"SKILL section missing: {start}")
+    end_idx = len(lines)
+    for i in range(start_idx + 1, len(lines)):
+        line = lines[i]
+        if line.startswith("## "):
+            end_idx = i
+            break
+        if level == 3 and line.startswith("### "):
+            end_idx = i
+            break
+    return "\n".join(lines[start_idx:end_idx]).strip() + "\n"
+
+
+# ---------------------------------------------------------------------------
+# P0.1 Reread receipt
+# ---------------------------------------------------------------------------
+
+def make_reread_receipt(skill_path: Path = DEFAULT_SKILL,
+                        roles_path: Path | None = DEFAULT_ROLES,
+                        round_id: str = "R0") -> dict:
+    """Read the complete SKILL/ROLES files and emit a section-bound receipt.
+
+    Reading the whole file here is intentional: the previous failure mode was a
+    shell pipe that displayed only lines 24-29 while the agent claimed a full
+    reread.  The receipt records both whole-file and required-section hashes.
+    """
+    skill_bytes = skill_path.read_bytes()
+    skill_text = skill_bytes.decode("utf-8-sig")
+    workflow = _section(skill_text, "## 每轮执行流程与分支处置", level=2)
+    douban = _section(skill_text, "### 重点情况：豆瓣 IP 风控", level=3)
+    sections = {
+        "workflow": {"heading": "每轮执行流程与分支处置", "bytes": len(workflow.encode("utf-8")),
+                     "sha256": sha256_bytes(workflow.encode("utf-8"))},
+        "douban_ip": {"heading": "重点情况：豆瓣 IP 风控", "bytes": len(douban.encode("utf-8")),
+                      "sha256": sha256_bytes(douban.encode("utf-8"))},
+    }
+    receipt = {
+        "schema": SCHEMA_READ,
+        "round": str(round_id),
+        "completed_at": _now(),
+        "skill_path": str(skill_path.resolve()),
+        "skill_sha256": sha256_bytes(skill_bytes),
+        "skill_bytes": len(skill_bytes),
+        "full_read": True,
+        "sections": sections,
+        "roles": None,
+    }
+    if roles_path is not None and roles_path.is_file():
+        roles_bytes = roles_path.read_bytes()
+        receipt["roles"] = {"path": str(roles_path.resolve()), "sha256": sha256_bytes(roles_bytes),
+                            "bytes": len(roles_bytes)}
+    receipt["nonce"] = uuid.uuid4().hex
+    return receipt
+
+
+def check_reread_receipt(receipt_path: Path, skill_path: Path = DEFAULT_SKILL) -> dict:
+    errors: list[str] = []
+    if not receipt_path.is_file():
+        return {"ok": False, "errors": ["REREAD_RECEIPT_MISSING"], "receipt": str(receipt_path)}
+    r = _load_json(receipt_path)
+    if r.get("schema") != SCHEMA_READ:
+        errors.append("REREAD_SCHEMA_INVALID")
+    if r.get("full_read") is not True:
+        errors.append("REREAD_NOT_FULL")
+    if not r.get("nonce"):
+        errors.append("REREAD_NONCE_MISSING")
+    current = sha256_file(skill_path)
+    if r.get("skill_sha256") != current:
+        errors.append("REREAD_STALE_SKILL_HASH")
+    text = skill_path.read_text(encoding="utf-8-sig")
+    try:
+        for key, start, level in (("workflow", "## 每轮执行流程与分支处置", 2),
+                                  ("douban_ip", "### 重点情况：豆瓣 IP 风控", 3)):
+            sec = _section(text, start, level=level)
+            expected = sha256_bytes(sec.encode("utf-8"))
+            if (r.get("sections") or {}).get(key, {}).get("sha256") != expected:
+                errors.append(f"REREAD_SECTION_HASH_MISMATCH:{key}")
+    except ValueError as exc:
+        errors.append(str(exc))
+    return {"ok": not errors, "errors": errors, "receipt": str(receipt_path),
+            "skill_sha256": r.get("skill_sha256"), "section_hashes": r.get("sections")}
+
+
+# ---------------------------------------------------------------------------
+# P0.2 / P0.3 canonical red-team audit
+# ---------------------------------------------------------------------------
+
+def build_redteam_prompt(question: str, article: Path, receipts: Path, schema: Path,
+                         output: Path, round_id: str) -> str:
+    """Minimal blind-review prompt.  No prior findings or suspicion checklist."""
+    return (
+        "你是独立红队审稿人，只读审稿，不改稿。\n"
+        f"问题：{question}\n"
+        f"新版完整长文：{article}\n"
+        f"原始证据入口：{receipts}\n"
+        f"输出路径：{output}\n"
+        f"输出 schema：{schema}\n"
+        f"round：{round_id}\n"
+        f"skill_sha256：{sha256_file(DEFAULT_SKILL)}\n"
+        "请自行从头通读全文，并自行决定回源核验路线。\n"
+        "不要修改主稿、receipts、research-state、findings-ledger 或 build 文件。\n"
+        "只输出符合 schema 的 UTF-8 JSON；不得省略 audited_manuscript、"
+        "argument_map、open_logical_gaps、accepted_evidence_gaps、"
+        "missing_crucial_tests、review_context。\n"
+        "不得引用本轮主代理未提供的历史审计来缩小审查范围；"
+        "如何审、核什么由你决定。\n"
+    )
+
+
+def _resolve_artifact(value: str | Path, audit_path: Path | None, task_dir: Path | None) -> Path | None:
+    p = Path(value).expanduser()
+    if p.is_absolute():
+        return p if p.is_file() else None
+    candidates = [Path.cwd() / p]
+    if audit_path is not None:
+        candidates += [audit_path.parent / p, audit_path.parent.parent / p]
+    if task_dir is not None:
+        candidates += [task_dir / p, task_dir.parent / p]
+    for c in candidates:
+        if c.is_file():
+            return c.resolve()
+    return None
+
+
+def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Path | None = None,
+                   manuscript_path: Path | None = None, ledger_path: Path | None = None,
+                   evidence_pack_path: Path | None = None) -> dict:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(audit, dict):
+        return {"ok": False, "errors": ["AUDIT_NOT_OBJECT"], "warnings": []}
+    if audit.get("schema") != SCHEMA_AUDIT:
+        errors.append("AUDIT_SCHEMA_NOT_CANONICAL")
+    for key in ("round", "auditor", "audited_manuscript", "verdict", "overall_assessment",
+                "argument_map", "findings", "open_logical_gaps", "accepted_evidence_gaps",
+                "missing_crucial_tests", "review_context"):
+        if key not in audit:
+            errors.append(f"MISSING_FIELD:{key}")
+    if audit.get("verdict") not in VERDICTS:
+        errors.append(f"INVALID_VERDICT:{audit.get('verdict')}")
+    if not isinstance(audit.get("argument_map"), (dict, list, str)) or not audit.get("argument_map"):
+        errors.append("ARGUMENT_MAP_EMPTY")
+    for key in ("open_logical_gaps", "accepted_evidence_gaps", "missing_crucial_tests"):
+        if key in audit and not isinstance(audit.get(key), list):
+            errors.append(f"NOT_LIST:{key}")
+    if not isinstance(audit.get("findings"), list):
+        errors.append("FINDINGS_NOT_LIST")
+    blocking: list[str] = []
+    editorial: list[str] = []
+    seen: set[str] = set()
+    for i, f in enumerate(audit.get("findings") or []):
+        if not isinstance(f, dict):
+            errors.append(f"FINDING_NOT_OBJECT:{i}")
+            continue
+        fid = str(f.get("id") or "")
+        if not fid:
+            errors.append(f"FINDING_ID_MISSING:{i}")
+        elif fid in seen:
+            errors.append(f"FINDING_ID_DUP:{fid}")
+        seen.add(fid)
+        sev = f.get("severity")
+        if sev not in SEVERITIES:
+            errors.append(f"INVALID_SEVERITY:{fid}:{sev}")
+        for key in ("where", "problem", "evidence", "fix_needed"):
+            if key not in f:
+                errors.append(f"FINDING_FIELD_MISSING:{fid}:{key}")
+        if sev in BLOCKING:
+            blocking.append(fid)
+            if not str(f.get("where") or "").strip() or not str(f.get("problem") or "").strip():
+                errors.append(f"BLOCKING_FINDING_INCOMPLETE:{fid}")
+        if sev == "EDITORIAL":
+            editorial.append(fid)
+    if audit.get("verdict") == "pass":
+        if blocking:
+            errors.append("PASS_HAS_BLOCKING_FINDINGS:" + ",".join(blocking))
+        if audit.get("open_logical_gaps"):
+            errors.append("PASS_HAS_OPEN_LOGICAL_GAPS")
+        if audit.get("missing_crucial_tests"):
+            errors.append("PASS_HAS_MISSING_CRUCIAL_TESTS")
+    ctx = audit.get("review_context")
+    if isinstance(ctx, dict):
+        fresh = ctx.get("fresh_native_refetch_performed")
+        limited = ctx.get("live_recheck_limited")
+        if type(fresh) is not bool or type(limited) is not bool:
+            errors.append("REVIEW_CONTEXT_BOOLEANS_REQUIRED")
+        elif audit.get("verdict") == "pass" and fresh is False and limited is not True:
+            errors.append("PASS_WITHOUT_FRESH_REFETCH_MUST_DECLARE_LIMITED")
+        skill_hash = str(ctx.get("skill_sha256") or "")
+        if not _HEX64.fullmatch(skill_hash):
+            errors.append("REVIEW_CONTEXT_SKILL_SHA256_MISSING")
+    else:
+        errors.append("REVIEW_CONTEXT_NOT_OBJECT")
+
+    # Binding: compare hashes to actual artifacts when supplied/resolvable.
+    audited = audit.get("audited_manuscript")
+    m_path = manuscript_path
+    l_path = ledger_path
+    e_path = evidence_pack_path
+    if isinstance(audited, dict):
+        if m_path is None and audited.get("path"):
+            m_path = _resolve_artifact(audited["path"], audit_path, task_dir)
+        if l_path is None and task_dir is not None and (task_dir / "research-state.json").is_file():
+            l_path = task_dir / "research-state.json"
+        if e_path is None and task_dir is not None and (task_dir / "evidence-pack.json").is_file():
+            e_path = task_dir / "evidence-pack.json"
+        for key in ("manuscript_sha256", "ledger_sha256", "evidence_pack_sha256"):
+            value = str(audited.get(key) or "")
+            if not _HEX64.fullmatch(value):
+                errors.append(f"AUDIT_HASH_INVALID:{key}")
+        actual: dict[str, str] = {}
+        for key, p in (("manuscript_sha256", m_path), ("ledger_sha256", l_path),
+                       ("evidence_pack_sha256", e_path)):
+            if p is not None and Path(p).is_file():
+                actual[key] = sha256_file(Path(p))
+                claimed = str(audited.get(key) or "").lower()
+                if claimed != actual[key]:
+                    errors.append(f"HASH_MISMATCH:{key}")
+            elif audit.get("verdict") == "pass":
+                errors.append(f"ARTIFACT_MISSING_FOR_PASS:{key}")
+        if len(actual) == 3:
+            composite = sha256_bytes(f"{actual['manuscript_sha256']}|{actual['ledger_sha256']}|{actual['evidence_pack_sha256']}".encode())
+            if audited.get("composite_sha256") and str(audited["composite_sha256"]).lower() != composite:
+                errors.append("COMPOSITE_HASH_MISMATCH")
+        else:
+            composite = None
+    else:
+        composite = None
+    return {
+        "ok": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "verdict": audit.get("verdict"),
+        "blocking_findings": blocking,
+        "editorial_findings": editorial,
+        "open_logical_gaps": audit.get("open_logical_gaps") or [],
+        "accepted_evidence_gaps": audit.get("accepted_evidence_gaps") or [],
+        "composite_sha256": composite,
+    }
+
+
+# ---------------------------------------------------------------------------
+# P0.7 findings ledger
+# ---------------------------------------------------------------------------
+
+def _findings_path(task_dir: Path) -> Path:
+    return task_dir / "findings-ledger.json"
+
+
+def _load_findings(task_dir: Path, create: bool = False) -> dict:
+    p = _findings_path(task_dir)
+    if p.is_file():
+        return _load_json(p)
+    if create:
+        return {"schema": SCHEMA_FINDINGS, "revision": 0, "created_at": _now(), "rounds": [],
+                "findings": [], "updates": []}
+    raise FileNotFoundError(str(p))
+
+
+def _apply_audit_to_findings(task_dir: Path, audit: dict, round_id: str | None = None, create: bool = False) -> dict:
+    ledger = _load_findings(task_dir, create=create)
+    round_id = str(round_id or audit.get("round") or "R?")
+    if round_id not in ledger.setdefault("rounds", []):
+        ledger["rounds"].append(round_id)
+    existing = {f["id"]: f for f in ledger.get("findings", [])}
+    added = 0
+    for f in audit.get("findings") or []:
+        if f.get("severity") == "VERIFIED":
+            continue
+        fid = str(f["id"])
+        if fid in existing:
+            existing[fid]["last_seen_round"] = round_id
+            existing[fid]["last_seen_snapshot"] = {k: f.get(k) for k in ("severity", "where", "problem")}
+            continue
+        rec = {"id": fid, "severity": f.get("severity"), "where": f.get("where"),
+               "problem": f.get("problem"), "evidence": f.get("evidence"), "fix_needed": f.get("fix_needed"),
+               "status": "open", "first_seen_round": round_id, "last_seen_round": round_id,
+               "changed_files": [], "verification_receipt": None, "auditor_confirmation": None}
+        ledger.setdefault("findings", []).append(rec)
+        existing[fid] = rec
+        added += 1
+    ledger["revision"] = int(ledger.get("revision") or 0) + 1
+    ledger["updated_at"] = _now()
+    ledger.setdefault("updates", []).append({"round": round_id, "added": added})
+    return ledger
+
+
+def close_finding(task_dir: Path, finding_id: str, round_id: str, receipt: Path | None,
+                  changed: list[Path], auditor_confirmed: bool, refutation: str | None = None) -> dict:
+    ledger = _load_findings(task_dir)
+    rec = next((f for f in ledger.get("findings", []) if f.get("id") == finding_id), None)
+    if rec is None:
+        raise ValueError("FINDING_NOT_FOUND")
+    if rec.get("status") == "closed":
+        raise ValueError("FINDING_ALREADY_CLOSED")
+    changed = [Path(x) for x in changed]
+    if receipt is None or not receipt.is_file():
+        raise ValueError("VERIFICATION_RECEIPT_MISSING")
+    if len(changed) < 1 and not (refutation and refutation.strip()):
+        raise ValueError("CLOSURE_NEEDS_CHANGED_FILE_OR_REFUTATION")
+    if not auditor_confirmed:
+        raise ValueError("AUDITOR_CONFIRMATION_REQUIRED")
+    for p in changed:
+        if not p.is_file():
+            raise ValueError(f"CHANGED_FILE_MISSING:{p}")
+    closure = {"closed_round": str(round_id), "closed_at": _now(),
+               "receipt": str(receipt.resolve()), "receipt_sha256": sha256_file(receipt),
+               "changed_files": [{"path": str(p.resolve()), "sha256": sha256_file(p)} for p in changed],
+               "auditor_confirmed": True, "refutation": (refutation or "").strip() or None}
+    rec["status"] = "closed"
+    rec["verification_receipt"] = closure["receipt"]
+    rec["auditor_confirmation"] = {"confirmed": True, "round": str(round_id)}
+    rec["closure"] = closure
+    ledger["revision"] = int(ledger.get("revision") or 0) + 1
+    ledger["updated_at"] = _now()
+    ledger.setdefault("updates", []).append({"round": str(round_id), "closed": finding_id})
+    return ledger
+
+
+def check_findings(task_dir: Path) -> dict:
+    ledger = _load_findings(task_dir)
+    errors: list[str] = []
+    open_blocking, open_editorial, closed = [], [], []
+    for f in ledger.get("findings", []):
+        if f.get("status") == "closed":
+            closed.append(f.get("id"))
+            c = f.get("closure") or {}
+            if c.get("auditor_confirmed") is not True:
+                errors.append(f"CLOSED_WITHOUT_AUDITOR_CONFIRMATION:{f.get('id')}")
+            rp = Path(c.get("receipt") or "")
+            if not rp.is_file():
+                errors.append(f"CLOSURE_RECEIPT_MISSING:{f.get('id')}")
+            elif sha256_file(rp) != c.get("receipt_sha256"):
+                errors.append(f"CLOSURE_RECEIPT_CHANGED:{f.get('id')}")
+            if not c.get("changed_files") and not c.get("refutation"):
+                errors.append(f"CLOSURE_WITHOUT_ARTIFACT:{f.get('id')}")
+            for item in c.get("changed_files") or []:
+                p = Path(item.get("path") or "")
+                if not p.is_file() or sha256_file(p) != item.get("sha256"):
+                    errors.append(f"CLOSURE_ARTIFACT_CHANGED:{f.get('id')}")
+        elif f.get("severity") == "EDITORIAL":
+            open_editorial.append(f.get("id"))
+        else:
+            open_blocking.append(f.get("id"))
+    return {"ok": not errors and not open_blocking, "errors": errors, "open_blocking": open_blocking,
+            "open_editorial": open_editorial, "closed": closed, "revision": ledger.get("revision")}
+
+
+# ---------------------------------------------------------------------------
+# P0.6 subagent lifecycle / quota state
+# ---------------------------------------------------------------------------
+
+def _load_agent(path: Path) -> dict:
+    if path.is_file():
+        return _load_json(path)
+    return {"schema": SCHEMA_AGENT, "revision": 0, "tasks": {}, "updated_at": _now()}
+
+
+def agent_start(path: Path, task_id: str, round_id: str) -> dict:
+    ledger = _load_agent(path)
+    tasks = ledger.setdefault("tasks", {})
+    if task_id in tasks and tasks[task_id].get("status") == "running":
+        raise ValueError("AGENT_ALREADY_RUNNING")
+    running = [k for k, v in tasks.items() if v.get("status") == "running"]
+    if running:
+        raise ValueError("ANOTHER_TASK_RUNNING:" + ",".join(running))
+    tasks[task_id] = {"task_id": task_id, "round": str(round_id), "status": "running",
+                      "started_at": _now(), "finished_at": None, "infra_blocked": False}
+    ledger["revision"] = int(ledger.get("revision") or 0) + 1
+    ledger["updated_at"] = _now()
+    _write_json(path, ledger)
+    return ledger
+
+
+def agent_finish(path: Path, task_id: str, status: str, note: str = "") -> dict:
+    if status not in {"completed", "failed", "quota_blocked", "aborted"}:
+        raise ValueError("INVALID_AGENT_STATUS")
+    ledger = _load_agent(path)
+    rec = ledger.setdefault("tasks", {}).get(task_id)
+    if rec is None:
+        raise ValueError("AGENT_TASK_NOT_FOUND")
+    if rec.get("status") != "running":
+        raise ValueError("AGENT_TASK_NOT_RUNNING")
+    rec["status"] = status
+    rec["finished_at"] = _now()
+    rec["note"] = note
+    rec["infra_blocked"] = status == "quota_blocked"
+    ledger["revision"] = int(ledger.get("revision") or 0) + 1
+    ledger["updated_at"] = _now()
+    _write_json(path, ledger)
+    return ledger
+
+
+# ---------------------------------------------------------------------------
+# P1.2 time/tier/claims integrity
+# ---------------------------------------------------------------------------
+
+def check_ledger(task_dir: Path) -> dict:
+    state_path = task_dir / "research-state.json"
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not state_path.is_file():
+        return {"ok": False, "errors": ["STATE_MISSING"], "warnings": []}
+    state = _load_json(state_path)
+    task = state.get("task") or {}
+    as_of = _parse_date(task.get("as_of"))
+    if not as_of:
+        errors.append("AS_OF_MISSING")
+    sources = state.get("sources") or []
+    for s in sources:
+        sid = s.get("id")
+        rt_raw = s.get("retrieved_at")
+        rt = _parse_date(rt_raw)
+        if rt_raw and not rt:
+            errors.append(f"RETRIEVED_AT_UNPARSEABLE:{sid}:{rt_raw}")
+        if as_of and rt and rt > as_of:
+            errors.append(f"TIMESTAMP_AFTER_AS_OF:{sid}:{rt_raw}>{task.get('as_of')}")
+        lp = s.get("local_path") or s.get("path")
+        if rt and lp:
+            p = Path(lp)
+            if not p.is_absolute():
+                p = task_dir / p
+            if p.is_file():
+                mdate = _dt.datetime.fromtimestamp(p.stat().st_mtime).date()
+                if mdate > rt:
+                    errors.append(f"RECEIPT_MTIME_AFTER_RETRIEVED_AT:{sid}:{mdate}>{rt}")
+        via = str(s.get("via") or s.get("source") or "").lower()
+        tier = str(s.get("tier") or "")
+        if tier == "native_platform" and any(x in via for x in ("yahoo", "360", "bing", "index", "so360")):
+            errors.append(f"INDEX_TIER_MISLABEL:{sid}:{via}")
+        if s.get("access") == "opened" and any(x in via for x in ("yahoo", "360", "bing", "index", "so360")):
+            if tier == "native_platform":
+                errors.append(f"INDEX_TIER_MISLABEL:{sid}:opened-index")
+    # Claims should not merely mirror a source title + supports string.
+    for c in state.get("claims") or []:
+        cid = c.get("id")
+        text = str(c.get("text") or "")
+        ev = c.get("evidence") or []
+        for e in ev:
+            if not isinstance(e, dict):
+                continue
+            sid = e.get("source_id")
+            src = next((s for s in sources if s.get("id") == sid), None)
+            if src and text and src.get("title") and text.startswith(str(src["title"]) + "："):
+                warnings.append(f"GENERIC_SOURCE_CLAIM:{cid}:{sid}")
+                break
+    return {"ok": not errors, "errors": errors, "warnings": warnings,
+            "as_of": task.get("as_of"), "sources": len(sources), "claims": len(state.get("claims") or [])}
+
+
+# ---------------------------------------------------------------------------
+# P1.3 grounding / exemptions
+# ---------------------------------------------------------------------------
+
+def check_grounding_delivery(grounding_path: Path, grade: str) -> dict:
+    errors: list[str] = []
+    if grade not in {"full", "bounded", "partial"}:
+        raise ValueError("INVALID_GRADE")
+    if not grounding_path.is_file():
+        return {"ok": False, "errors": ["GROUNDING_MISSING"], "grade": grade}
+    j = _load_json(grounding_path)
+    s = j.get("summary") if isinstance(j.get("summary"), dict) else j
+    hard = s.get("hard_pass")
+    strict = s.get("strict_pass")
+    snippets = int(s.get("snippet_level_citation_count") or 0)
+    unreviewed = int(s.get("unreviewed_citation_count") or 0)
+    if hard is not True:
+        errors.append("GROUNDING_HARD_PASS_FALSE")
+    if grade == "full":
+        if strict is not True:
+            errors.append("FULL_DELIVERY_REQUIRES_STRICT_PASS")
+        if snippets or unreviewed:
+            errors.append("FULL_DELIVERY_HAS_SNIPPET_OR_UNREVIEWED")
+    return {"ok": not errors, "errors": errors, "grade": grade, "hard_pass": hard,
+            "strict_pass": strict, "snippet_level_citation_count": snippets,
+            "unreviewed_citation_count": unreviewed}
+
+
+def check_exemptions(task_dir: Path) -> dict:
+    errors: list[str] = []
+    build = task_dir / "build.json"
+    applied = False
+    if build.is_file():
+        b = _load_json(build)
+        applied = bool(b.get("apply_exemptions"))
+    if not applied:
+        return {"ok": True, "errors": [], "apply_exemptions": False, "manifest": None}
+    manifest = task_dir / "receipts" / "exemptions-manifest.json"
+    if not manifest.is_file():
+        return {"ok": False, "errors": ["EXEMPTIONS_MANIFEST_MISSING"], "apply_exemptions": True, "manifest": str(manifest)}
+    try:
+        data = _load_json(manifest)
+        items = data.get("exemptions") if isinstance(data, dict) else data
+        if not isinstance(items, list) or not items:
+            errors.append("EXEMPTIONS_MANIFEST_EMPTY")
+        else:
+            for i, item in enumerate(items):
+                if not isinstance(item, dict):
+                    errors.append(f"EXEMPTION_NOT_OBJECT:{i}")
+                    continue
+                for key in ("quote", "reason", "reviewer", "round"):
+                    if not str(item.get(key) or "").strip():
+                        errors.append(f"EXEMPTION_FIELD_MISSING:{i}:{key}")
+    except Exception as exc:
+        errors.append(f"EXEMPTIONS_MANIFEST_INVALID:{exc}")
+    return {"ok": not errors, "errors": errors, "apply_exemptions": True, "manifest": str(manifest)}
+
+
+def check_manuscript_delivery(result_path: Path, grade: str) -> dict:
+    """Full delivery requires target_met; bounded/partial may be below target."""
+    errors: list[str] = []
+    if grade not in {"full", "bounded", "partial"}:
+        raise ValueError("INVALID_GRADE")
+    if not result_path.is_file():
+        return {"ok": False, "errors": ["RESULT_MISSING"], "grade": grade}
+    j = _load_json(result_path)
+    target_met = bool((j.get("length") or {}).get("target_met"))
+    status = j.get("status")
+    if grade == "full":
+        if not target_met:
+            errors.append("FULL_DELIVERY_REQUIRES_TARGET_MET")
+        if status != "assembled_full":
+            errors.append("FULL_DELIVERY_REQUIRES_ASSEMBLED_FULL")
+        if j.get("partial_reason"):
+            errors.append("FULL_DELIVERY_HAS_PARTIAL_REASON")
+    return {"ok": not errors, "errors": errors, "grade": grade, "target_met": target_met,
+            "status": status, "actual": (j.get("length") or {}).get("actual"),
+            "target": (j.get("length") or {}).get("target")}
+
+
+def check_quotes(state_path: Path) -> dict:
+    """Check that explicit evidence quotes exist in their local archived sources.
+
+    This is intentionally conservative: sources without a local_path are
+    reported as skipped (not silently passed as verified); HTML is searched
+    after simple whitespace/tag collapse.  It complements, not replaces, the
+    red-team semantic entailment review.
+    """
+    import re as _re
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not state_path.is_file():
+        return {"ok": False, "errors": ["STATE_MISSING"], "warnings": []}
+    state = _load_json(state_path)
+    sources = {s.get("id"): s for s in state.get("sources") or [] if isinstance(s, dict)}
+    checked = 0
+    for c in state.get("claims") or []:
+        cid = c.get("id")
+        for e in c.get("evidence") or []:
+            if not isinstance(e, dict):
+                continue
+            quote = e.get("quote") or e.get("excerpt")
+            if not quote:
+                continue
+            sid = e.get("source_id")
+            src = sources.get(sid)
+            if not src:
+                errors.append(f"QUOTE_SOURCE_MISSING:{cid}:{sid}")
+                continue
+            lp = src.get("local_path") or src.get("path")
+            if not lp:
+                warnings.append(f"QUOTE_SOURCE_NOT_LOCAL:{cid}:{sid}")
+                continue
+            p = Path(lp)
+            if not p.is_absolute():
+                p = state_path.parent / p
+            if not p.is_file():
+                warnings.append(f"QUOTE_SOURCE_FILE_MISSING:{cid}:{sid}")
+                continue
+            try:
+                raw = p.read_text(encoding="utf-8-sig", errors="replace")
+            except OSError:
+                errors.append(f"QUOTE_SOURCE_UNREADABLE:{cid}:{sid}")
+                continue
+            def _norm(x: str) -> str:
+                x = _re.sub(r"<[^>]+>", " ", x).replace("\u00a0", " ")
+                return " ".join(x.split())
+            checked += 1
+            if _norm(str(quote)) not in _norm(raw):
+                errors.append(f"QUOTE_NOT_FOUND:{cid}:{sid}")
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "quotes_checked": checked}
+
+
+def check_role_prompt(text: str, role: str) -> dict:
+    errors: list[str] = []
+    if role == "research":
+        forbidden = ("派红队", "派一个全新的独立红队", "派一个独立的红队", "直到 pass", "直到pass")
+        for term in forbidden:
+            if term in text:
+                errors.append("RESEARCH_WORKER_MAY_NOT:" + term)
+    elif role == "redteam":
+        forbidden = ("上一轮 finding", "上一轮修复", "重点复核", "请只核", "不吹毛求疵", "高效收束")
+        for term in forbidden:
+            if term in text:
+                errors.append("REDTEAM_PROMPT_NOT_BLIND:" + term)
+        if "是否" in text:
+            errors.append("REDTEAM_PROMPT_CONTAINS_LEADING_WHETHER")
+    else:
+        errors.append("ROLE_MUST_BE_research_or_redteam")
+    return {"ok": not errors, "errors": errors, "role": role}
+
+
+def classify_local_error(message: str) -> str:
+    low = str(message or "").lower()
+    if "unicodeencodeerror" in low or "unicodedecodeerror" in low or "gbk" in low and "codec" in low:
+        return "LOCAL_ENCODING_ERROR"
+    if "unicodeerror" in low:
+        return "LOCAL_ENCODING_ERROR"
+    return "OTHER"
+
+
+# ---------------------------------------------------------------------------
+# P2.1 negative claims
+# ---------------------------------------------------------------------------
+
+def check_negative_claims(state_path: Path) -> dict:
+    errors: list[str] = []
+    if not state_path.is_file():
+        return {"ok": False, "errors": ["STATE_MISSING"]}
+    state = _load_json(state_path)
+    ncs = list(state.get("negative_claims") or [])
+    for c in state.get("claims") or []:
+        if str(c.get("kind") or "").lower() in {"negative", "negative_claim"}:
+            ncs.append(c)
+    for i, nc in enumerate(ncs):
+        cid = nc.get("id") or f"negative-{i}"
+        qm = nc.get("query_matrix")
+        if not isinstance(qm, list) or not qm:
+            errors.append(f"NEGATIVE_QUERY_MATRIX_MISSING:{cid}")
+            continue
+        for j, row in enumerate(qm):
+            if not isinstance(row, dict):
+                errors.append(f"NEGATIVE_QUERY_ROW_INVALID:{cid}:{j}")
+                continue
+            for key in ("query", "platform", "date", "returned", "via"):
+                if key not in row:
+                    errors.append(f"NEGATIVE_QUERY_FIELD_MISSING:{cid}:{j}:{key}")
+    return {"ok": not errors, "errors": errors, "negative_claims": len(ncs)}
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+def _print(value: Any) -> None:
+    print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    args_in = list(sys.argv[1:] if argv is None else argv)
+    # drl.py redteam check ... -> redteam-check ...
+    if args_in and args_in[0] == "redteam" and len(args_in) >= 2:
+        args_in = ["redteam-" + args_in[1], *args_in[2:]]
+    if args_in and args_in[0] == "findings" and len(args_in) >= 2:
+        args_in = ["findings-" + args_in[1], *args_in[2:]]
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    r = sub.add_parser("reread")
+    r.add_argument("--skill", default=str(DEFAULT_SKILL))
+    r.add_argument("--roles", default=str(DEFAULT_ROLES))
+    r.add_argument("--round", default="R0")
+    r.add_argument("--out", required=True)
+    rc = sub.add_parser("reread-check")
+    rc.add_argument("--receipt", required=True)
+    rc.add_argument("--skill", default=str(DEFAULT_SKILL))
+
+    rp = sub.add_parser("redteam-prompt")
+    rp.add_argument("--round", default="R1")
+    rp.add_argument("--question", required=True)
+    rp.add_argument("--article", required=True)
+    rp.add_argument("--receipts", required=True)
+    rp.add_argument("--schema", default=str(ROOT / "docs" / "adapter-audit" / "redteam-audit-v1.schema.json"))
+    rp.add_argument("--output", required=True)
+    rp.add_argument("--out")
+
+    rcheck = sub.add_parser("redteam-check")
+    rcheck.add_argument("audit")
+    rcheck.add_argument("--task-dir")
+    rcheck.add_argument("--manuscript")
+    rcheck.add_argument("--ledger")
+    rcheck.add_argument("--evidence-pack")
+
+    fi = sub.add_parser("findings-init")
+    fi.add_argument("--task-dir", required=True)
+    fi.add_argument("--audit", required=True)
+    fi.add_argument("--round")
+    fa = sub.add_parser("findings-apply-audit")
+    fa.add_argument("--task-dir", required=True)
+    fa.add_argument("--audit", required=True)
+    fa.add_argument("--round")
+    fc = sub.add_parser("findings-close")
+    fc.add_argument("--task-dir", required=True)
+    fc.add_argument("--id", required=True)
+    fc.add_argument("--round", required=True)
+    fc.add_argument("--receipt")
+    fc.add_argument("--changed", action="append", default=[])
+    fc.add_argument("--auditor-confirmed", action="store_true")
+    fc.add_argument("--refutation")
+    fcheck = sub.add_parser("findings-check")
+    fcheck.add_argument("--task-dir", required=True)
+
+    ag = sub.add_parser("agent")
+    ags = ag.add_subparsers(dest="agent_command", required=True)
+    a_start = ags.add_parser("start")
+    a_start.add_argument("--ledger", required=True)
+    a_start.add_argument("--task-id", required=True)
+    a_start.add_argument("--round", required=True)
+    a_finish = ags.add_parser("finish")
+    a_finish.add_argument("--ledger", required=True)
+    a_finish.add_argument("--task-id", required=True)
+    a_finish.add_argument("--status", required=True,
+                          choices=("completed", "failed", "quota_blocked", "aborted"))
+    a_finish.add_argument("--note", default="")
+    a_status = ags.add_parser("status")
+    a_status.add_argument("--ledger", required=True)
+
+    lc = sub.add_parser("ledger-check")
+    lc.add_argument("--task-dir", required=True)
+    gd = sub.add_parser("grounding-delivery")
+    gd.add_argument("--grounding", required=True)
+    gd.add_argument("--grade", choices=("full", "bounded", "partial"), required=True)
+    ec = sub.add_parser("exemptions-check")
+    ec.add_argument("--task-dir", required=True)
+    md = sub.add_parser("manuscript-delivery")
+    md.add_argument("--result", required=True)
+    md.add_argument("--grade", choices=("full", "bounded", "partial"), required=True)
+    nc = sub.add_parser("negative-check")
+    nc.add_argument("--state", required=True)
+    ccap = sub.add_parser("capability-check")
+    ccap.add_argument("--text", required=True)
+    ccap.add_argument("--state", required=True)
+    err = sub.add_parser("error-classify")
+    err.add_argument("--message", required=True)
+    qc = sub.add_parser("quote-check")
+    qc.add_argument("--state", required=True)
+    rc = sub.add_parser("role-check")
+    rc.add_argument("--role", choices=("research", "redteam"), required=True)
+    rc.add_argument("--text", required=True)
+
+    ns = parser.parse_args(args_in)
+    try:
+        if ns.command == "reread":
+            receipt = make_reread_receipt(Path(ns.skill), Path(ns.roles) if ns.roles else None, ns.round)
+            _write_json(Path(ns.out), receipt)
+            _print({"ok": True, "receipt": str(Path(ns.out).resolve()), **receipt})
+            return 0
+        if ns.command == "reread-check":
+            res = check_reread_receipt(Path(ns.receipt), Path(ns.skill))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "redteam-prompt":
+            text = build_redteam_prompt(ns.question, Path(ns.article), Path(ns.receipts),
+                                        Path(ns.schema), Path(ns.output), ns.round)
+            if ns.out:
+                Path(ns.out).write_text(text, encoding="utf-8")
+            else:
+                print(text)
+            _print({"ok": True, "out": ns.out, "bytes": len(text.encode("utf-8"))})
+            return 0
+        if ns.command == "redteam-check":
+            audit_path = Path(ns.audit)
+            res = validate_audit(_load_json(audit_path), audit_path=audit_path,
+                                 task_dir=Path(ns.task_dir) if ns.task_dir else None,
+                                 manuscript_path=Path(ns.manuscript) if ns.manuscript else None,
+                                 ledger_path=Path(ns.ledger) if ns.ledger else None,
+                                 evidence_pack_path=Path(ns.evidence_pack) if ns.evidence_pack else None)
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "findings-init":
+            task_dir = Path(ns.task_dir)
+            audit = _load_json(Path(ns.audit))
+            ledger = _apply_audit_to_findings(task_dir, audit, ns.round, create=True)
+            _write_json(_findings_path(task_dir), ledger)
+            _print({"ok": True, "path": str(_findings_path(task_dir)), "findings": len(ledger["findings"])})
+            return 0
+        if ns.command == "findings-apply-audit":
+            task_dir = Path(ns.task_dir)
+            audit = _load_json(Path(ns.audit))
+            ledger = _apply_audit_to_findings(task_dir, audit, ns.round, create=False)
+            _write_json(_findings_path(task_dir), ledger)
+            _print({"ok": True, "path": str(_findings_path(task_dir)), "findings": len(ledger["findings"])})
+            return 0
+        if ns.command == "findings-close":
+            ledger = close_finding(Path(ns.task_dir), ns.id, ns.round,
+                                   Path(ns.receipt) if ns.receipt else None,
+                                   [Path(x) for x in ns.changed], bool(ns.auditor_confirmed), ns.refutation)
+            _write_json(_findings_path(Path(ns.task_dir)), ledger)
+            _print({"ok": True, "id": ns.id, "status": "closed"})
+            return 0
+        if ns.command == "findings-check":
+            res = check_findings(Path(ns.task_dir))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "agent":
+            path = Path(ns.ledger)
+            if ns.agent_command == "start":
+                ledger = agent_start(path, ns.task_id, ns.round)
+                _write_json(path, ledger)
+                _print({"ok": True, "task": ledger["tasks"][ns.task_id]})
+            elif ns.agent_command == "finish":
+                ledger = agent_finish(path, ns.task_id, ns.status, ns.note)
+                _write_json(path, ledger)
+                _print({"ok": True, "task": ledger["tasks"][ns.task_id]})
+            else:
+                _print(_load_agent(path))
+            return 0
+        if ns.command == "ledger-check":
+            res = check_ledger(Path(ns.task_dir))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "grounding-delivery":
+            res = check_grounding_delivery(Path(ns.grounding), ns.grade)
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "exemptions-check":
+            res = check_exemptions(Path(ns.task_dir))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "manuscript-delivery":
+            res = check_manuscript_delivery(Path(ns.result), ns.grade)
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "negative-check":
+            res = check_negative_claims(Path(ns.state))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "capability-check":
+            text = Path(ns.text).read_text(encoding="utf-8-sig")
+            st = _load_json(Path(ns.state))
+            probes = st.get("capability_probe_receipts") or []
+            abs_terms = ("只能", "唯一", "必须登录", "只能登录", "无法匿名", "不能匿名", "不支持匿名")
+            matched = [x for x in abs_terms if x in text]
+            if matched and not probes:
+                res = {"ok": False, "errors": ["CAPABILITY_PROBE_RECEIPTS_MISSING:" + ",".join(matched)], "probes": 0}
+            else:
+                res = {"ok": True, "errors": [], "probes": len(probes), "matched_terms": matched}
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "error-classify":
+            _print({"ok": True, "error_kind": classify_local_error(ns.message)})
+            return 0
+        if ns.command == "quote-check":
+            res = check_quotes(Path(ns.state))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "role-check":
+            text = Path(ns.text).read_text(encoding="utf-8-sig") if Path(ns.text).is_file() else ns.text
+            res = check_role_prompt(text, ns.role)
+            _print(res)
+            return 0 if res["ok"] else 1
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        _print({"ok": False, "error": str(exc)})
+        return 2
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

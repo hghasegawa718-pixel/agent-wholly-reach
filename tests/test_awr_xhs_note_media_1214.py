@@ -26,7 +26,7 @@ def test_adapter_is_bundled():
     s = ADAPTER.read_text(encoding="utf-8")
     assert "research_xhs_browser" in s and "research_media_full_read" in s
     assert "browser_profile_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER) == "5169a55b5072a045da16b408c9bcf701769e76a8572e57a4b679aada68a8a601"
+    assert sha(ADAPTER) == "ad1c595af7717a841d82d591f5e78483e8a29327bfe4fe9ac5184dd815a0e8c3"
 
 def test_live_video_and_image_receipt():
     d = json.loads(P.read_text(encoding="utf-8"))

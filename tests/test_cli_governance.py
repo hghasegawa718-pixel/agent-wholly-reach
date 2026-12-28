@@ -13,19 +13,19 @@ def _run(argv):
 
 def test_child_args_pass_through_after_double_dash(capsys):
     # --help proves the child received the pass-through tail verbatim.
-    code = _run(["run", "session_fetch", "--", "--help"])
+    code = _run(["run", "adlicio_rate_limit", "--", "--help"])
     data = json.loads(capsys.readouterr().out)
     assert code == 0
-    assert "research_session_fetch.py" in json.dumps(data)
-    assert data["script"] == "research_session_fetch.py"
+    assert "research_facebook_adlicio.py" in json.dumps(data)
+    assert data["script"] == "research_facebook_adlicio.py"
 
 
 def test_outer_option_does_not_swallow_child_args(capsys):
     # Regression: argparse REMAINDER used to drop everything after --platform.
-    code = _run(["run", "session_fetch", "--platform", "weibo", "--", "--help"])
+    code = _run(["run", "adlicio_rate_limit", "--platform", "weibo", "--", "--help"])
     data = json.loads(capsys.readouterr().out)
     assert code == 0
-    assert "research_session_fetch.py" in json.dumps(data)
+    assert "research_facebook_adlicio.py" in json.dumps(data)
 
 
 def test_timeout_kills_child_and_reports_code(tmp_path, capsys):
@@ -46,7 +46,7 @@ def test_deprecated_channels_hidden_by_default(capsys):
     default = json.loads(capsys.readouterr().out)
     names = {c["name"] for c in default["channels"]}
     assert "x_search_rss_98" not in names
-    assert "session_fetch" in names
+    assert "adlicio_rate_limit" in names
     _run(["channels", "--all"])
     everything = json.loads(capsys.readouterr().out)
     assert "x_search_rss_98" in {c["name"] for c in everything["channels"]}

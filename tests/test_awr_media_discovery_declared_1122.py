@@ -25,4 +25,4 @@ def test_declared_media_field_is_discovered():
 
 def test_signed_url_still_skipped_and_script_hash():
     assert md.clean_url("https://example.net/a.mp4?xsec_token=abc", declared_media=True)[1] == "signed_url_skipped"
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "cd18962300baef5ec1c92dec50d10312b68dc1e3247a76cd56debcc61ae3fff6"

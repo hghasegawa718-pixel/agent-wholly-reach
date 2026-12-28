@@ -13,7 +13,7 @@ def test_adapters_have_direct_media_route():
     r = READ.read_text(encoding="utf-8")
     assert 'priority = {"direct_media": 0, "declared_media": 1, "video_page": 2}' in d
     assert "DIRECT_VIDEO_RE" in r and '"status": "direct_download"' in r
-    assert hashlib.sha256(DISC.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
+    assert hashlib.sha256(DISC.read_bytes()).hexdigest() == "cd18962300baef5ec1c92dec50d10312b68dc1e3247a76cd56debcc61ae3fff6"
     assert hashlib.sha256(READ.read_bytes()).hexdigest() == "07beccc3f6b1752e0a41545b942e59791533974da21d3a1c79c298e5d0c1ac4f"
 
 

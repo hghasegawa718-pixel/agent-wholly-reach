@@ -77,6 +77,8 @@ COMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "workbench": ("research_workbench.py", (), "Local read-only research workbench server"),
     "runtime": ("research_runtime.py", (), "SQLite research runtime state machine"),
     "ledger": ("research_ledger.py", (), "Research state & manuscript mechanical checker"),
+    "gate": ("research_gate.py", (), "Research reliability gates: reread receipt, redteam check, findings ledger, ledger/time/exemption checks"),
+    "redteam": ("research_gate.py", ("redteam",), "Canonical red-team audit/prompt gates (alias for gate redteam-*)"),
     "start": ("drl.py", (), "One-command task bootstrap: init runtime.sqlite + research-state.json + workbench"),
     # 2.0 Access layers
     "doctor": ("research_access_doctor.py", (), "Per-boundary readiness matrix across all access layers"),
@@ -115,9 +117,22 @@ def _cmd_start(rest: list[str]) -> int:
     )
     parser.add_argument("--title", default="")
     parser.add_argument("--no-workbench", action="store_true", help="Skip starting the read-only workbench server")
+    parser.add_argument("--fresh", action="store_true", help="Refuse to initialise over legacy state/receipts/drafts (RFC-0001 fresh-case isolation)")
+    parser.add_argument("--as-of", default="", help="Explicit research as-of date (default: today's local date)")
     ns = parser.parse_args(rest)
 
     task_dir = Path(ns.dir).expanduser().resolve()
+    existing_state = (task_dir / "research-state.json").is_file()
+    existing_db = (task_dir / "runtime.sqlite").is_file()
+    existing_receipts = (task_dir / "receipts").is_dir() and any((task_dir / "receipts").iterdir())
+    existing_drafts = (task_dir / "manuscript" / "drafts").is_dir() and any((task_dir / "manuscript" / "drafts").iterdir())
+    conflicts = [name for name, hit in (("research-state.json", existing_state), ("runtime.sqlite", existing_db),
+                                        ("receipts/", existing_receipts), ("manuscript/drafts/", existing_drafts)) if hit]
+    if ns.fresh and conflicts:
+        print(json.dumps({"ok": False, "error": "CASE_NOT_FRESH", "dir": str(task_dir), "conflicts": conflicts},
+                         ensure_ascii=False, indent=2))
+        return 2
+    as_of = ns.as_of.strip() or __import__("datetime").date.today().isoformat()
     manuscript_dir = task_dir / "manuscript"
     receipts_dir = task_dir / "receipts"
     manuscript_dir.mkdir(parents=True, exist_ok=True)
@@ -150,7 +165,7 @@ def _cmd_start(rest: list[str]) -> int:
             "version": 1,
             "schema": "research-state-v1",
             "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "task": {"question": ns.question, "mode": ns.mode, "title": ns.title or ns.question[:80], "as_of": None, "phase": "researching"},
+            "task": {"question": ns.question, "mode": ns.mode, "title": ns.title or ns.question[:80], "as_of": as_of, "phase": "researching"},
             "questions": [],
             "sources": [],
             "claims": [],
@@ -184,6 +199,8 @@ def _cmd_start(rest: list[str]) -> int:
         "receipts_dir": str(receipts_dir),
         "runtime": runtime_info,
         "workbench": workbench_info,
+        "fresh": bool(ns.fresh),
+        "as_of": as_of,
     }, ensure_ascii=False, indent=2))
     return 0
 

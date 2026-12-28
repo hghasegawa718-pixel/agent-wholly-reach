@@ -12,7 +12,7 @@ def test_vendored_transport_and_script_hash():
     assert VENDOR.is_file()
     assert (ROOT / "vendor" / "curl_cffi.libs").is_dir()
     assert "vendor" in ig.cffi_requests.__file__.replace("\\", "/")
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "7686658756c28ea3986bb4034e6d6b4129f5d28a822b805fbf494eb962f7296b"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "a369d79378c38a960a17e0f196cf7bda4ae5c65e5807088a90b316b110297342"
 
 
 def test_sanitize_removes_signed_query_values():

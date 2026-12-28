@@ -14,7 +14,7 @@ def test_adapter_is_bundled():
     source=ADAPTER.read_text(encoding='utf-8')
     assert 'def collect_urls' in source and 'research_media_full_read.py' in source
     assert 'url_sha256' in source and 'visual_review_images' in source
-    assert sha(ADAPTER)=='3bb270e2b0f46b342cff6c479702a4ab4b314e01d1dcef98e80d86f6189c4013'
+    assert sha(ADAPTER)=='f7161b13b9f1fdee80e006b528c898338636da3c03f9ed524a01bc81728b99e2'
 
 def test_real_kuaishou_video_was_downloaded_and_visually_described():
     h5=json.loads(H5.read_text(encoding='utf-8'))

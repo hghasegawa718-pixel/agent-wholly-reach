@@ -13,7 +13,7 @@ def test_url_classification_and_redaction():
     assert md.clean_url("https://www.bilibili.com/video/BV1GJ411x7h7")[1] == "video_page"
     assert md.clean_url("https://example.com/a.png")[1] == "direct_media"
     assert md.clean_url("https://example.com/a.mp4?token=abcdefghijklmnopqrstuvwxyz")[1] == "signed_url_skipped"
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "cd18962300baef5ec1c92dec50d10312b68dc1e3247a76cd56debcc61ae3fff6"
 
 
 def test_discovery_receipt_and_no_token_persistence():

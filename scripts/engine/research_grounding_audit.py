@@ -1042,6 +1042,8 @@ def build_parser() -> argparse.ArgumentParser:
         help=("treat a （推断：…） mark or self-referential phrasing as 'no citation "
               "needed'. Off by default: which claims the manuscript is making is the "
               "author's judgement, so the checker reports every uncited assertion."))
+    p_audit.add_argument("--exemptions-manifest", default=None, metavar="PATH",
+                         help="Required when --apply-exemptions is used: JSON list/object listing quote, reason, reviewer, round")
     p_audit.add_argument("--strict-citations", action="store_true",
                         help="treat unexplained numbers (drift) as hard defects too")
     p_audit.add_argument("--red-team-packet", default=None)
@@ -1076,6 +1078,22 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(f"Calc receipt must be a JSON object: {receipt_path}")
             calc_receipts.append(raw_receipt)
 
+        exemptions_info = None
+        if getattr(args, "apply_exemptions", False):
+            if not getattr(args, "exemptions_manifest", None):
+                raise ValueError("--apply-exemptions requires --exemptions-manifest (RFC-0001: no silent self-exemption)")
+            import hashlib
+            manifest_path = Path(args.exemptions_manifest).resolve(strict=True)
+            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+            items = manifest_data.get("exemptions") if isinstance(manifest_data, dict) else manifest_data
+            if not isinstance(items, list) or not items:
+                raise ValueError("Exemptions manifest must contain a non-empty exemptions array")
+            for i, item in enumerate(items):
+                if not isinstance(item, dict) or any(not str(item.get(k) or "").strip() for k in ("quote", "reason", "reviewer", "round")):
+                    raise ValueError(f"Exemptions manifest item {i} needs quote, reason, reviewer and round")
+            exemptions_info = {"path": str(manifest_path), "sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+                               "exemptions": len(items)}
+
         audit_result, red_team_packet = run_audit(
             manuscript_text,
             state,
@@ -1085,6 +1103,9 @@ def main(argv: list[str] | None = None) -> int:
             strict_citations=bool(getattr(args, "strict_citations", False)),
             apply_exemptions=bool(getattr(args, "apply_exemptions", False)),
         )
+
+        if exemptions_info is not None:
+            audit_result["exemptions_manifest"] = exemptions_info
 
         if args.out_json:
             out_path = Path(args.out_json)

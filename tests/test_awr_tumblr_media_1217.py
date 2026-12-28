@@ -29,7 +29,7 @@ def test_adapter_is_bundled():
     s=ADAPTER.read_text(encoding="utf-8")
     assert "research_media_full_read" in s and "browser_profile_read" in s
     assert "cookies_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER)=="5891594424559dd258fd9026a41bcd9f40ddef553126ae14c9adcc896861a42c"
+    assert sha(ADAPTER)=="d26ea2b0291e549042260986dd28a67e436c65c2a5dc00a8a04d69618d28c165"
 
 def test_live_tumblr_media_receipt():
     d=json.loads(P.read_text(encoding="utf-8"))

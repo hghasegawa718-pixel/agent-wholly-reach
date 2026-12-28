@@ -27,7 +27,7 @@ def test_adapter_is_bundled():
     s=ADAPTER.read_text(encoding="utf-8")
     assert "research_media_full_read" in s and "api.fxtwitter.com" in s
     assert "cookies_read" in s and "identity_rotated" in s
-    assert sha(ADAPTER)=="2c1ad1b4e030c413d369919b2c232ff3b4f00310696e713a186acc553be7c7b0"
+    assert sha(ADAPTER)=="596bbbc1ae7b57ed2c79e51a727719d4a53eb1d5b421c4ac2dea146da407d56c"
 
 def test_live_x_video_receipt():
     d=json.loads(P.read_text(encoding="utf-8"))

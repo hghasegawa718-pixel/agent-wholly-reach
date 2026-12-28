@@ -171,7 +171,7 @@ def test_version_and_unified_3_1_registry():
     assert all(r.access_mode in ACCESS_ORDER for r in ROUTES)
     assert len(ROUTES) >= 210
 
-    for key in ("official_youtube_comments", "authorized_weibo", "wechat_channels_wxdl",
+    for key in ("authorized_youtube", "authorized_weibo", "wechat_channels_wxdl",
                 "citation_snowball", "sec_filings", "gdelt_global_news", "deep_doc_extract",
                 "sitemap_discover", "comment_analytics", "calc_sandbox", "grounding_audit", "evidence_graph"):
         assert by_name(key)
@@ -208,9 +208,11 @@ def test_awr_zero_install_launcher_3_1_commands():
     assert code == 2
     assert json.loads(out)["error"]["code"] == "UNKNOWN_PLATFORM"
 
-    code, out, err = _run_awr("channels", "--access-mode", "official_api")
+    code, out, err = _run_awr("channels", "--access-mode", "anonymous")
     assert code == 0, err
-    assert json.loads(out)["count"] == 5
+    j_channels = json.loads(out)
+    assert j_channels["count"] >= 100
+    assert all(c.get("access_mode") == "anonymous" for c in j_channels["channels"])
 
     code, out, err = _run_awr("locate")
     assert code == 0, err

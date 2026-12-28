@@ -12,7 +12,7 @@ def test_adapter_bundled():
     s = ADAPTER.read_text(encoding='utf-8')
     assert 'api.bugpk.com/api/wxsph' in s and 'research_media_full_read.py' in s
     assert 'visual_review_images' in s and 'transcript_sha256' in s
-    assert sha(ADAPTER) == '3e95bcfe7849a18c311872195875f7506b1e1a8909a18928070ce2f58f3ac202'
+    assert sha(ADAPTER) == '2e1d264d50cac47805cd671cb09caae8be73afb81da2dd77930cd404f2e2507a'
 def test_real_wechat_channels_video_was_downloaded_and_visually_read():
     r = json.loads(RESULT.read_text(encoding='utf-8'))
     m = json.loads(MEDIA.read_text(encoding='utf-8'))

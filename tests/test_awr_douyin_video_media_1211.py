@@ -11,7 +11,7 @@ def test_adapter_bundled():
     s=ADAPTER.read_text(encoding='utf-8')
     assert 'research_douyin_video.py' in s and 'research_media_full_read.py' in s
     assert 'visual_review_images' in s and 'transcript_sha256' in s
-    assert sha(ADAPTER)=='147c8dc07ac6bf50117c349535c8d262e100e1a33f4ef15bf454c06b64b8a3e6'
+    assert sha(ADAPTER)=='707395a64ba98beb87658d7edc5c743eafd3d692ef337cd323f212b5ddc4c27a'
 def test_real_douyin_video_was_downloaded_and_visually_read():
     r=json.loads(RESULT.read_text(encoding='utf-8'))
     m=json.loads(MEDIA.read_text(encoding='utf-8'))

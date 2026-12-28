@@ -9,7 +9,7 @@ SCRIPT = _paths.find_script(ROOT / "scripts", "research_media_discovery_enforce.
 
 def test_text_suffixes_are_supported():
     assert md.TEXT_SUFFIXES == {".json", ".xml", ".html", ".htm", ".txt", ".md"}
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "31748b3c32d78f7569e787abfef87168d7f45edcaf3d50484243dca54356330c"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "cd18962300baef5ec1c92dec50d10312b68dc1e3247a76cd56debcc61ae3fff6"
 
 
 def test_html_receipt_media_is_acquired_without_token_persistence():
