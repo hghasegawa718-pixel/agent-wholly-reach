@@ -34,3 +34,13 @@ RFC-0002 closure integrity is implemented and both fresh pilots were replayed as
 - Q07 v0005: 30 findings ingested R1–R5; 29 resolved via v2 closure audit; R4-E01 editorial open; closure attestation ok; joint bounded delivery ok; grounding strict_pass=true.
 - Q09 v0003: 19 findings ingested R1–R4; 18 resolved via v2 closure audit; RT2-10 editorial open; closure attestation ok; joint bounded delivery ok; grounding strict_pass=false (S016 snippet-level), full still rejected.
 - Gate tests: 21 passed. Prior RFC-0001 accepted_with_bounded_pilot state is superseded by this bounded replay.
+
+
+## RFC-0003 closure truthfulness (2026-12-28)
+
+Implemented and verified RFC-0003 gate layer: reviewer independence/session prior-audit scan, reread timing, final grounding SHA binding, canonical research-state validation, full closure manifest builder/checker, evidence kind/encoding/semantic checks, truthful-report overclaim rejection, and joint closure-delivery evaluator.
+
+- Tests: 30 passed.
+- RPG case: marked legacy_partial (not accepted); state/evidence/grounding validators reject it with 379 state errors, 63 evidence errors and unbound-failed grounding.
+- Commits: DRL dd83a5b / 9f7afb3 / 4eec21a; AWR 94256a7 / 504fd11 / ddcdf46.
+- RPG is not migrated to accepted; no old audits/raw were rewritten.
