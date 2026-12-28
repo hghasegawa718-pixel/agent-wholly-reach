@@ -3407,7 +3407,15 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             stop_reason = "ADAPTER_MISSING"; status = "error"
         else:
             pdir = base_out / "amap_search"
-            argv = ["--query", query, "--city", city or "北京", "--output-dir", str(pdir),
+            # The old default silently searched Beijing for a Foshan query.
+            # Infer a city mentioned in the query when the caller did not pass --city.
+            amap_city = (city or "").strip()
+            if not amap_city:
+                for _candidate_city in ("佛山", "广州", "深圳", "上海", "天津", "重庆", "北京", "成都", "杭州", "苏州", "南京", "武汉", "西安", "长沙", "郑州", "厦门", "福州", "昆明"):
+                    if _candidate_city in query:
+                        amap_city = _candidate_city
+                        break
+            argv = ["--query", query, "--city", amap_city or "110000", "--output-dir", str(pdir),
                     "--timeout", str(max(30, min(timeout, 180)))]
             if proxy_url:
                 argv += ["--proxy", proxy_url]
@@ -4900,7 +4908,7 @@ def main(argv=None) -> int:
                        help="drop 引流/广告 rows; quality.dropped_as_junk counts them")
     fn.add_argument("--limit", type=int, default=8, help="max results per platform")
     fn.add_argument("--max", type=int, default=40, help="max total results returned")
-    fn.add_argument("--city", default="北京", help="city name or Baidu city code for baidu_map (e.g. 广州, 佛山)")
+    fn.add_argument("--city", default="", help="city name or Baidu city code; if omitted, infer from query for amap and default Beijing only if no city is found")
     fn.add_argument("--order", choices=("default", "click", "pubdate", "stow", "dm"), default="default",
                     help="Bilibili search sort order (default: relevance)")
     fn.add_argument("--out", default="", help="receipt directory (default: temp dir)")
