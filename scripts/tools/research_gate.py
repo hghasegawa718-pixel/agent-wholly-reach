@@ -41,6 +41,7 @@ SCHEMA_READ = "drl-reread-receipt-v1"
 SCHEMA_AUDIT = "redteam-audit-v1"
 SCHEMA_AUDIT_V2 = "redteam-audit-v2"
 SCHEMA_CLOSURE = "drl-closure-attestation-v1"
+SCHEMA_STATUS = "drl-closure-status-v1"
 SCHEMA_FINDINGS = "drl-findings-ledger-v1"
 SCHEMA_AGENT = "drl-agent-state-v1"
 ROOT = Path(__file__).resolve().parents[2]
@@ -547,6 +548,115 @@ def check_closure_attestation(task_dir: Path, att_path: Path) -> dict:
     if str(att.get("composite_sha256") or "") != expected:
         errors.append("CLOSURE_ATTESTATION_COMPOSITE_INVALID")
     return {"ok": not errors, "errors": errors, "audit": str(ap), "closed_findings": att.get("closed_findings") or [], "composite_sha256": expected if not errors else None}
+
+
+def _find_final_audit(task_dir: Path) -> Path | None:
+    audits = []
+    for p in task_dir.glob("red-team-audit-r*.json"):
+        try:
+            a = _load_json(p)
+            audits.append((str(a.get("round") or p.stem), p))
+        except Exception:
+            continue
+    return sorted(audits, key=lambda x: x[0])[-1][1] if audits else None
+
+
+def build_closure_status(task_dir: Path, *, grounding_path: Path | None = None,
+                         attestation_path: Path | None = None) -> dict:
+    """RFC-0002: recompute final status from authoritative artifacts, never from stale hand counters."""
+    ledger = _load_findings(task_dir)
+    fc = check_findings(task_dir)
+    final_audit = _find_final_audit(task_dir)
+    audit = _load_json(final_audit) if final_audit else {}
+    findings = ledger.get("findings") or []
+    open_findings = [f for f in findings if f.get("status") != "closed"]
+    open_blocking = [f.get("id") for f in open_findings if f.get("severity") in BLOCKING]
+    open_editorial = [f.get("id") for f in open_findings if f.get("severity") == "EDITORIAL"]
+    status = {
+        "schema": SCHEMA_STATUS, "generated_at": _now(), "task_dir": str(task_dir.resolve()),
+        "final_audit": str(final_audit.resolve()) if final_audit else None,
+        "final_audit_sha256": sha256_file(final_audit) if final_audit else None,
+        "final_audit_round": audit.get("round"), "redteam_verdict": audit.get("verdict"),
+        "redteam_findings": len(audit.get("findings") or []),
+        "findings_total": len(findings), "findings_open": len(open_findings),
+        "blocking_open": open_blocking, "open_editorial": open_editorial,
+        "findings_ledger_sha256": sha256_file(task_dir / "findings-ledger.json") if (task_dir / "findings-ledger.json").is_file() else None,
+        "findings_check_ok": bool(fc.get("ok")), "findings_check_errors": fc.get("errors") or [],
+        "ledger_rounds": ledger.get("rounds") or [],
+    }
+    if grounding_path is not None and grounding_path.is_file():
+        gj = _load_json(grounding_path); s = gj.get("summary") if isinstance(gj.get("summary"), dict) else gj
+        status["grounding"] = {"path": str(grounding_path.resolve()), "sha256": sha256_file(grounding_path),
+                               "hard_pass": s.get("hard_pass"), "strict_pass": s.get("strict_pass"),
+                               "snippet_level_citation_count": s.get("snippet_level_citation_count"),
+                               "unreviewed_citation_count": s.get("unreviewed_citation_count")}
+    if attestation_path is not None and attestation_path.is_file():
+        status["attestation"] = {"path": str(attestation_path.resolve()), "sha256": sha256_file(attestation_path)}
+    return status
+
+
+def write_closure_status(task_dir: Path, out_path: Path, *, grounding_path: Path | None = None,
+                         attestation_path: Path | None = None) -> dict:
+    status = build_closure_status(task_dir, grounding_path=grounding_path, attestation_path=attestation_path)
+    _write_json(out_path, status)
+    return status
+
+
+def check_closure_status(task_dir: Path, status_path: Path) -> dict:
+    errors: list[str] = []
+    if not status_path.is_file():
+        return {"ok": False, "errors": ["STATUS_MISSING"]}
+    status = _load_json(status_path)
+    if status.get("schema") != SCHEMA_STATUS:
+        errors.append("STATUS_SCHEMA_INVALID")
+    gp = Path(str(status.get("grounding", {}).get("path") or "")) if isinstance(status.get("grounding"), dict) else None
+    ap = Path(str(status.get("attestation", {}).get("path") or "")) if isinstance(status.get("attestation"), dict) else None
+    actual = build_closure_status(task_dir, grounding_path=gp if gp and gp.is_file() else None,
+                                  attestation_path=ap if ap and ap.is_file() else None)
+    for k in ("final_audit_sha256", "final_audit_round", "redteam_verdict", "redteam_findings",
+              "findings_total", "findings_open", "blocking_open", "open_editorial",
+              "findings_ledger_sha256", "findings_check_ok", "ledger_rounds"):
+        if status.get(k) != actual.get(k):
+            errors.append(f"STATUS_MISMATCH:{k}:{status.get(k)}!={actual.get(k)}")
+    if actual.get("grounding") and status.get("grounding"):
+        for k in ("sha256", "hard_pass", "strict_pass", "snippet_level_citation_count", "unreviewed_citation_count"):
+            if status["grounding"].get(k) != actual["grounding"].get(k):
+                errors.append(f"STATUS_MISMATCH:grounding.{k}")
+    if actual.get("attestation") and status.get("attestation"):
+        if status["attestation"].get("sha256") != actual["attestation"].get("sha256"):
+            errors.append("STATUS_MISMATCH:attestation.sha256")
+    return {"ok": not errors, "errors": errors, "status": actual}
+
+
+def check_closure_delivery(task_dir: Path, audit_path: Path, attestation_path: Path,
+                           grounding_path: Path, result_path: Path, grade: str = "bounded") -> dict:
+    if grade not in {"bounded", "full"}:
+        raise ValueError("INVALID_GRADE")
+    errors: list[str] = []
+    audit = _load_json(audit_path) if audit_path.is_file() else {}
+    red = validate_audit(audit, audit_path=audit_path, task_dir=task_dir)
+    att = check_closure_attestation(task_dir, attestation_path)
+    gr = check_grounding_delivery(grounding_path, grade)
+    mr = check_manuscript_delivery(result_path, grade)
+    for tag, r in (("redteam", red), ("closure", att), ("grounding", gr), ("manuscript", mr)):
+        if not r.get("ok"):
+            errors.extend(f"{tag.upper()}:{e}" for e in (r.get("errors") or ["FAILED"]))
+    if red.get("verdict") != "pass":
+        errors.append("REDTEAM_VERDICT_NOT_PASS")
+    if grade == "full":
+        if gr.get("strict_pass") is not True:
+            errors.append("FULL_DELIVERY_REQUIRES_STRICT_PASS")
+    if grade == "bounded":
+        if gr.get("hard_pass") is not True:
+            errors.append("BOUNDED_DELIVERY_REQUIRES_HARD_PASS")
+    return {"ok": not errors, "errors": errors, "grade": grade,
+            "red_team_verdict": red.get("verdict"),
+            "grounding_hard_pass": gr.get("hard_pass"), "grounding_strict_pass": gr.get("strict_pass"),
+            "snippet_level_citation_count": gr.get("snippet_level_citation_count"),
+            "unreviewed_citation_count": gr.get("unreviewed_citation_count"),
+            "findings_check_ok": att.get("ok"), "closed_findings": att.get("closed_findings") or [],
+            "redteam_errors": red.get("errors") or [], "closure_errors": att.get("errors") or [],
+            "grounding_errors": gr.get("errors") or [], "manuscript_errors": mr.get("errors") or []}
 
 
 # ---------------------------------------------------------------------------
@@ -1065,6 +1175,21 @@ def main(argv: list[str] | None = None) -> int:
     cc = sub.add_parser("closure-check")
     cc.add_argument("--task-dir", required=True)
     cc.add_argument("--attestation", default="closure-attestation.json")
+    sg = sub.add_parser("status-gen")
+    sg.add_argument("--task-dir", required=True)
+    sg.add_argument("--out", required=True)
+    sg.add_argument("--grounding")
+    sg.add_argument("--attestation")
+    sc = sub.add_parser("status-check")
+    sc.add_argument("--task-dir", required=True)
+    sc.add_argument("--file", required=True)
+    cd = sub.add_parser("closure-delivery")
+    cd.add_argument("--task-dir", required=True)
+    cd.add_argument("--audit", required=True)
+    cd.add_argument("--attestation", required=True)
+    cd.add_argument("--grounding", required=True)
+    cd.add_argument("--result", required=True)
+    cd.add_argument("--grade", default="bounded")
 
     ag = sub.add_parser("agent")
     ags = ag.add_subparsers(dest="agent_command", required=True)
@@ -1171,6 +1296,24 @@ def main(argv: list[str] | None = None) -> int:
             res = check_closure_attestation(Path(ns.task_dir), Path(ns.attestation))
             _print(res)
             return 0 if res["ok"] else 1
+        if ns.command == "status-gen":
+            res = write_closure_status(Path(ns.task_dir), Path(ns.out),
+                                       grounding_path=Path(ns.grounding) if ns.grounding else None,
+                                       attestation_path=Path(ns.attestation) if ns.attestation else None)
+            _print({"ok": True, "path": str(Path(ns.out).resolve()), "status": res})
+            return 0
+        if ns.command == "status-check":
+            res = check_closure_status(Path(ns.task_dir), Path(ns.file))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "closure-delivery":
+            try:
+                res = check_closure_delivery(Path(ns.task_dir), Path(ns.audit), Path(ns.attestation),
+                                             Path(ns.grounding), Path(ns.result), ns.grade)
+            except Exception as exc:
+                res = {"ok": False, "errors": [str(exc)]}
+            _print(res)
+            return 0 if res.get("ok") else 1
         if ns.command == "agent":
             path = Path(ns.ledger)
             if ns.agent_command == "start":
