@@ -40,6 +40,7 @@ from typing import Any
 SCHEMA_READ = "drl-reread-receipt-v1"
 SCHEMA_AUDIT = "redteam-audit-v1"
 SCHEMA_AUDIT_V2 = "redteam-audit-v2"
+SCHEMA_CLOSURE = "drl-closure-attestation-v1"
 SCHEMA_FINDINGS = "drl-findings-ledger-v1"
 SCHEMA_AGENT = "drl-agent-state-v1"
 ROOT = Path(__file__).resolve().parents[2]
@@ -439,6 +440,113 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
         "accepted_evidence_gaps": audit.get("accepted_evidence_gaps") or [],
         "composite_sha256": composite,
     }
+
+
+# ---------------------------------------------------------------------------
+# RFC-0002 two-phase closure attestation
+# ---------------------------------------------------------------------------
+
+def _closure_artifact_paths(task_dir: Path, audit: dict) -> dict[str, Path]:
+    aud = audit.get("audited_manuscript") or {}
+    m = aud.get("path")
+    m_path = (task_dir / m) if m and not Path(str(m)).is_absolute() else Path(str(m or task_dir / "manuscript/drafts"))
+    return {"manuscript_sha256": m_path, "ledger_sha256": task_dir / "research-state.json",
+            "evidence_pack_sha256": task_dir / "evidence-pack.json"}
+
+
+def attest_closure(task_dir: Path, audit_path: Path, out_path: Path | None = None) -> dict:
+    """Generate a post-closure attestation binding the final pass audit to the settled findings ledger.
+
+    The audit binds the pre-closure findings ledger (all findings were open/pending review at audit time).
+    Closure itself mutates the ledger; this attestation records both hashes and requires every closed
+    finding to point at this same confirmation audit with an explicit resolves entry.
+    """
+    audit = _load_json(audit_path)
+    errs: list[str] = []
+    if audit.get("schema") != SCHEMA_AUDIT_V2:
+        errs.append("CLOSURE_REQUIRES_AUDIT_V2")
+    if audit.get("verdict") != "pass":
+        errs.append("CLOSURE_REQUIRES_PASS_VERDICT")
+    if audit.get("open_logical_gaps"):
+        errs.append("CLOSURE_AUDIT_HAS_OPEN_GAPS")
+    if audit.get("missing_crucial_tests"):
+        errs.append("CLOSURE_AUDIT_HAS_MISSING_TESTS")
+    for f in audit.get("findings") or []:
+        if isinstance(f, dict) and f.get("severity") in BLOCKING:
+            errs.append(f"CLOSURE_AUDIT_HAS_BLOCKING:{f.get('id')}")
+    aud = audit.get("audited_manuscript") or {}
+    # Frozen artifacts (manuscript / research-state / evidence-pack) must still match the audit.
+    for key, path in _closure_artifact_paths(task_dir, audit).items():
+        if not path.is_file():
+            errs.append(f"CLOSURE_ARTIFACT_MISSING:{key}")
+        elif str(aud.get(key) or "").lower() != sha256_file(path):
+            errs.append(f"CLOSURE_ARTIFACT_CHANGED:{key}")
+    # Composite is checked against the audit's own pre-closure declared hashes.
+    declared = [str(aud.get(k) or "").lower() for k in ("manuscript_sha256","ledger_sha256","evidence_pack_sha256","findings_ledger_sha256")]
+    if str(aud.get("composite_sha256") or "").lower() != sha256_bytes("|".join(declared).encode()):
+        errs.append("CLOSURE_AUDIT_COMPOSITE_INVALID")
+    fc = check_findings(task_dir)
+    if not fc.get("ok"):
+        errs.extend(["CLOSURE_FINDINGS_NOT_SETTLED"] + list(fc.get("errors") or []))
+    ledger = _load_findings(task_dir)
+    aid = sha256_file(audit_path)
+    resolved = audit.get("resolves") or audit.get("confirmed_findings") or []
+    resolved_set = set(resolved.keys()) if isinstance(resolved, dict) else {str(x) for x in (resolved or [])}
+    closed_ids = []
+    for f in ledger.get("findings") or []:
+        if f.get("status") != "closed":
+            continue
+        closed_ids.append(f.get("id"))
+        c = f.get("closure") or {}
+        if str(c.get("receipt_sha256") or "") != aid:
+            errs.append(f"CLOSURE_RECEIPT_NOT_FINAL_AUDIT:{f.get('id')}")
+        if f.get("id") not in resolved_set:
+            errs.append(f"CLOSURE_FINDING_NOT_MAPPED:{f.get('id')}")
+    if errs:
+        raise ValueError("CLOSURE_ATTESTATION_FAILED:" + ";".join(errs))
+    fl_hash = sha256_file(task_dir / "findings-ledger.json")
+    att = {
+        "schema": SCHEMA_CLOSURE, "created_at": _now(), "task_dir": str(task_dir.resolve()),
+        "audit": str(audit_path.resolve()), "audit_sha256": aid,
+        "audit_round": audit.get("round"), "audit_verdict": "pass",
+        "audited_manuscript": aud,
+        "findings_ledger_sha256_audited": str(aud.get("findings_ledger_sha256") or "").lower(),
+        "findings_ledger_sha256_settled": fl_hash,
+        "settled_findings": fc,
+        "closed_findings": sorted(closed_ids),
+        "open_editorial": list(fc.get("open_editorial") or []),
+        "delivery_grade_required": "bounded",
+        "composite_sha256": sha256_bytes(f"{aid}|{fl_hash}|{aud.get('manuscript_sha256')}|{aud.get('evidence_pack_sha256')}".encode()),
+    }
+    if out_path is not None:
+        _write_json(out_path, att)
+    return att
+
+
+def check_closure_attestation(task_dir: Path, att_path: Path) -> dict:
+    errors: list[str] = []
+    if not att_path.is_file():
+        return {"ok": False, "errors": ["CLOSURE_ATTESTATION_MISSING"]}
+    att = _load_json(att_path)
+    if att.get("schema") != SCHEMA_CLOSURE:
+        errors.append("CLOSURE_ATTESTATION_SCHEMA_INVALID")
+    ap = Path(str(att.get("audit") or ""))
+    flp = task_dir / "findings-ledger.json"
+    if not ap.is_file():
+        errors.append("CLOSURE_AUDIT_FILE_MISSING")
+    elif sha256_file(ap) != att.get("audit_sha256"):
+        errors.append("CLOSURE_AUDIT_CHANGED")
+    if not flp.is_file():
+        errors.append("FINDINGS_LEDGER_MISSING")
+    elif sha256_file(flp) != att.get("findings_ledger_sha256_settled"):
+        errors.append("CLOSURE_SETTLED_FINDINGS_LEDGER_CHANGED")
+    fc = check_findings(task_dir)
+    if not fc.get("ok"):
+        errors.extend(["CLOSURE_FINDINGS_NOT_OK"] + list(fc.get("errors") or []))
+    expected = sha256_bytes(f"{att.get('audit_sha256')}|{att.get('findings_ledger_sha256_settled')}|{att.get('audited_manuscript',{}).get('manuscript_sha256')}|{att.get('audited_manuscript',{}).get('evidence_pack_sha256')}".encode())
+    if str(att.get("composite_sha256") or "") != expected:
+        errors.append("CLOSURE_ATTESTATION_COMPOSITE_INVALID")
+    return {"ok": not errors, "errors": errors, "audit": str(ap), "closed_findings": att.get("closed_findings") or [], "composite_sha256": expected if not errors else None}
 
 
 # ---------------------------------------------------------------------------
@@ -950,6 +1058,13 @@ def main(argv: list[str] | None = None) -> int:
     fc.add_argument("--refutation")
     fcheck = sub.add_parser("findings-check")
     fcheck.add_argument("--task-dir", required=True)
+    ca = sub.add_parser("closure-attest")
+    ca.add_argument("--task-dir", required=True)
+    ca.add_argument("--audit", required=True)
+    ca.add_argument("--out", default="closure-attestation.json")
+    cc = sub.add_parser("closure-check")
+    cc.add_argument("--task-dir", required=True)
+    cc.add_argument("--attestation", default="closure-attestation.json")
 
     ag = sub.add_parser("agent")
     ags = ag.add_subparsers(dest="agent_command", required=True)
@@ -1042,6 +1157,18 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if ns.command == "findings-check":
             res = check_findings(Path(ns.task_dir))
+            _print(res)
+            return 0 if res["ok"] else 1
+        if ns.command == "closure-attest":
+            try:
+                res = attest_closure(Path(ns.task_dir), Path(ns.audit), Path(ns.out))
+            except ValueError as exc:
+                _print({"ok": False, "error": str(exc)})
+                return 1
+            _print({"ok": True, "attestation": str(Path(ns.out).resolve()), "composite_sha256": res["composite_sha256"]})
+            return 0
+        if ns.command == "closure-check":
+            res = check_closure_attestation(Path(ns.task_dir), Path(ns.attestation))
             _print(res)
             return 0 if res["ok"] else 1
         if ns.command == "agent":
