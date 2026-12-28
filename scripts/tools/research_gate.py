@@ -39,6 +39,7 @@ from typing import Any
 
 SCHEMA_READ = "drl-reread-receipt-v1"
 SCHEMA_AUDIT = "redteam-audit-v1"
+SCHEMA_AUDIT_V2 = "redteam-audit-v2"
 SCHEMA_FINDINGS = "drl-findings-ledger-v1"
 SCHEMA_AGENT = "drl-agent-state-v1"
 ROOT = Path(__file__).resolve().parents[2]
@@ -227,6 +228,80 @@ def _resolve_artifact(value: str | Path, audit_path: Path | None, task_dir: Path
     return None
 
 
+def _verify_evidence_pack_members(pack_path: Path, task_dir: Path | None, errors: list[str]) -> None:
+    """RFC-0002: a manifest hash alone is not enough; verify every member on disk."""
+    try:
+        pack = _load_json(pack_path)
+    except Exception:
+        errors.append("EVIDENCE_PACK_UNREADABLE")
+        return
+    files = pack.get("files")
+    if not isinstance(files, list) or not files:
+        errors.append("EVIDENCE_PACK_MEMBERS_MISSING")
+        return
+    base = pack_path.parent
+    for i, item in enumerate(files):
+        if not isinstance(item, dict):
+            errors.append(f"EVIDENCE_PACK_MEMBER_INVALID:{i}")
+            continue
+        raw = str(item.get("path") or "")
+        if not raw:
+            errors.append(f"EVIDENCE_PACK_MEMBER_PATH_MISSING:{i}")
+            continue
+        cand = Path(raw)
+        candidates = [cand] if cand.is_absolute() else [task_dir / cand if task_dir else cand, base / cand]
+        found = next((x for x in candidates if x.is_file()), None)
+        if found is None:
+            errors.append(f"EVIDENCE_MEMBER_MISSING:{raw}")
+            continue
+        if sha256_file(found) != str(item.get("sha256") or "").lower():
+            errors.append(f"EVIDENCE_MEMBER_HASH_MISMATCH:{raw}")
+        if item.get("bytes") is not None and found.stat().st_size != item.get("bytes"):
+            errors.append(f"EVIDENCE_MEMBER_SIZE_MISMATCH:{raw}")
+
+
+def _validate_v2_audit(audit: dict, ctx: dict, errors: list[str], warnings: list[str]) -> None:
+    """RFC-0002 strict checks. v1 files remain readable as legacy only."""
+    audited = audit.get("audited_manuscript")
+    if not isinstance(audited, dict):
+        errors.append("AUDITED_MANUSCRIPT_NOT_OBJECT")
+    else:
+        flh = str(audited.get("findings_ledger_sha256") or "")
+        if not _HEX64.fullmatch(flh):
+            errors.append("AUDIT_HASH_INVALID:findings_ledger_sha256")
+    gaps = audit.get("accepted_evidence_gaps")
+    if isinstance(gaps, list):
+        for i, gap in enumerate(gaps):
+            if not isinstance(gap, dict):
+                errors.append(f"ACCEPTED_GAP_NOT_OBJECT:{i}")
+                continue
+            kind = str(gap.get("kind") or "")
+            if kind not in ("evidence_limitation", "scope_limitation", "sampling_limitation"):
+                errors.append(f"ACCEPTED_GAP_FORBIDDEN_KIND:{i}:{kind or 'missing'}")
+    # skill/roles must match current files, not just be 64 hex
+    for field, path, code in (("skill_sha256", DEFAULT_SKILL, "SKILL_SHA256_MISMATCH"),
+                              ("roles_sha256", DEFAULT_ROLES, "ROLES_SHA256_MISMATCH")):
+        val = str(ctx.get(field) or "").lower()
+        if not _HEX64.fullmatch(val) or not path.is_file():
+            errors.append(code if val and path.is_file() else f"REVIEW_CONTEXT_{field.upper()}_MISSING")
+        elif sha256_file(path) != val:
+            errors.append(code)
+    fr = ctx.get("fresh_refetch")
+    if not isinstance(fr, dict):
+        errors.append("FRESH_REFETCH_STRUCTURED_REQUIRED")
+    else:
+        if type(fr.get("performed")) is not bool or fr.get("scope") not in ("full", "partial", "limited", None):
+            errors.append("FRESH_REFETCH_INVALID")
+        if fr.get("performed"):
+            srcs = fr.get("sources_refetched")
+            if not isinstance(srcs, list) or not srcs:
+                errors.append("REFTCH_EVIDENCE_MISSING")
+            else:
+                for i, src in enumerate(srcs):
+                    if not isinstance(src, dict) or not src.get("url") or not _HEX64.fullmatch(str(src.get("sha256") or "")):
+                        errors.append(f"REFTCH_SOURCE_INVALID:{i}")
+
+
 def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Path | None = None,
                    manuscript_path: Path | None = None, ledger_path: Path | None = None,
                    evidence_pack_path: Path | None = None) -> dict:
@@ -234,8 +309,12 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
     warnings: list[str] = []
     if not isinstance(audit, dict):
         return {"ok": False, "errors": ["AUDIT_NOT_OBJECT"], "warnings": []}
-    if audit.get("schema") != SCHEMA_AUDIT:
+    audit_schema = audit.get("schema")
+    if audit_schema not in (SCHEMA_AUDIT, SCHEMA_AUDIT_V2):
         errors.append("AUDIT_SCHEMA_NOT_CANONICAL")
+    is_v2 = audit_schema == SCHEMA_AUDIT_V2
+    if not is_v2:
+        warnings.append("LEGACY_AUDIT_V1_NOT_FOR_NEW_PASS_CLOSURE")
     for key in ("round", "auditor", "audited_manuscript", "verdict", "overall_assessment",
                 "argument_map", "findings", "open_logical_gaps", "accepted_evidence_gaps",
                 "missing_crucial_tests", "review_context"):
@@ -293,6 +372,8 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
         skill_hash = str(ctx.get("skill_sha256") or "")
         if not _HEX64.fullmatch(skill_hash):
             errors.append("REVIEW_CONTEXT_SKILL_SHA256_MISSING")
+        if is_v2:
+            _validate_v2_audit(audit, ctx, errors, warnings)
     else:
         errors.append("REVIEW_CONTEXT_NOT_OBJECT")
 
@@ -308,6 +389,18 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
             l_path = task_dir / "research-state.json"
         if e_path is None and task_dir is not None and (task_dir / "evidence-pack.json").is_file():
             e_path = task_dir / "evidence-pack.json"
+        if is_v2:
+            fl_path = task_dir / "findings-ledger.json" if task_dir is not None else None
+            if fl_path is not None:
+                actual_fl = sha256_file(fl_path) if fl_path.is_file() else None
+                claimed_fl = str(audited.get("findings_ledger_sha256") or "").lower()
+                if actual_fl is None:
+                    if audit.get("verdict") == "pass":
+                        errors.append("ARTIFACT_MISSING_FOR_PASS:findings_ledger_sha256")
+                elif claimed_fl != actual_fl:
+                    errors.append("HASH_MISMATCH:findings_ledger_sha256")
+            if e_path is not None and Path(e_path).is_file():
+                _verify_evidence_pack_members(Path(e_path), task_dir, errors)
         for key in ("manuscript_sha256", "ledger_sha256", "evidence_pack_sha256"):
             value = str(audited.get(key) or "")
             if not _HEX64.fullmatch(value):
@@ -323,7 +416,12 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
             elif audit.get("verdict") == "pass":
                 errors.append(f"ARTIFACT_MISSING_FOR_PASS:{key}")
         if len(actual) == 3:
-            composite = sha256_bytes(f"{actual['manuscript_sha256']}|{actual['ledger_sha256']}|{actual['evidence_pack_sha256']}".encode())
+            if is_v2 and task_dir is not None:
+                flp = task_dir / "findings-ledger.json"
+                actual["findings_ledger_sha256"] = sha256_file(flp) if flp.is_file() else ""
+                composite = sha256_bytes(f"{actual['manuscript_sha256']}|{actual['ledger_sha256']}|{actual['evidence_pack_sha256']}|{actual['findings_ledger_sha256']}".encode())
+            else:
+                composite = sha256_bytes(f"{actual['manuscript_sha256']}|{actual['ledger_sha256']}|{actual['evidence_pack_sha256']}".encode())
             if audited.get("composite_sha256") and str(audited["composite_sha256"]).lower() != composite:
                 errors.append("COMPOSITE_HASH_MISMATCH")
         else:
@@ -390,31 +488,55 @@ def _apply_audit_to_findings(task_dir: Path, audit: dict, round_id: str | None =
 
 
 def close_finding(task_dir: Path, finding_id: str, round_id: str, receipt: Path | None,
-                  changed: list[Path], auditor_confirmed: bool, refutation: str | None = None) -> dict:
+                  changed: list[Path], auditor_confirmed: bool = False, refutation: str | None = None,
+                  confirmation_audit: Path | None = None) -> dict:
     ledger = _load_findings(task_dir)
     rec = next((f for f in ledger.get("findings", []) if f.get("id") == finding_id), None)
     if rec is None:
         raise ValueError("FINDING_NOT_FOUND")
     if rec.get("status") == "closed":
         raise ValueError("FINDING_ALREADY_CLOSED")
+    if confirmation_audit is None:
+        raise ValueError("AUDITOR_CONFIRMATION_AUDIT_REQUIRED_NOT_BOOL")
+    if not confirmation_audit.is_file():
+        raise ValueError("CONFIRMATION_AUDIT_MISSING")
+    ca = _load_json(confirmation_audit)
+    if ca.get("verdict") != "pass":
+        raise ValueError("CONFIRMATION_AUDIT_NOT_PASS")
+    # The final audit must explicitly resolve THIS finding id; a pass verdict alone is not enough.
+    resolved = []
+    for f in ca.get("findings") or []:
+        if isinstance(f, dict) and str(f.get("id")) == str(finding_id):
+            resolved.append(f)
+    explicit = ca.get("resolves") or ca.get("confirmed_findings") or {}
+    if isinstance(explicit, dict):
+        ok_explicit = str(finding_id) in explicit or str(explicit.get(finding_id) or "") in ("confirmed", "resolved", "verified")
+    elif isinstance(explicit, list):
+        ok_explicit = str(finding_id) in [str(x) for x in explicit]
+    else:
+        ok_explicit = False
+    if not ok_explicit and not any(str(f.get("status") or "").lower() in ("confirmed", "resolved", "verified") for f in resolved):
+        raise ValueError("FINDING_NOT_CONFIRMED_BY_AUDIT")
     changed = [Path(x) for x in changed]
     if receipt is None or not receipt.is_file():
         raise ValueError("VERIFICATION_RECEIPT_MISSING")
     if len(changed) < 1 and not (refutation and refutation.strip()):
         raise ValueError("CLOSURE_NEEDS_CHANGED_FILE_OR_REFUTATION")
-    if not auditor_confirmed:
-        raise ValueError("AUDITOR_CONFIRMATION_REQUIRED")
+    if auditor_confirmed:
+        raise ValueError("AUDITOR_CONFIRMATION_BOOL_FORBIDDEN")
     for p in changed:
         if not p.is_file():
             raise ValueError(f"CHANGED_FILE_MISSING:{p}")
     closure = {"closed_round": str(round_id), "closed_at": _now(),
                "receipt": str(receipt.resolve()), "receipt_sha256": sha256_file(receipt),
                "changed_files": [{"path": str(p.resolve()), "sha256": sha256_file(p)} for p in changed],
-               "auditor_confirmed": True, "refutation": (refutation or "").strip() or None}
+               "auditor_confirmed": True, "confirmation_audit": str(confirmation_audit.resolve()), "confirmation_audit_sha256": sha256_file(confirmation_audit), "refutation": (refutation or "").strip() or None}
     rec["status"] = "closed"
     rec["verification_receipt"] = closure["receipt"]
-    rec["auditor_confirmation"] = {"confirmed": True, "round": str(round_id)}
+    rec["auditor_confirmation"] = {"confirmed": True, "round": str(round_id), "audit": str(confirmation_audit.resolve()), "audit_sha256": sha256_file(confirmation_audit)}
     rec["closure"] = closure
+    if str(round_id) not in ledger.setdefault("rounds", []):
+        ledger["rounds"].append(str(round_id))
     ledger["revision"] = int(ledger.get("revision") or 0) + 1
     ledger["updated_at"] = _now()
     ledger.setdefault("updates", []).append({"round": str(round_id), "closed": finding_id})
@@ -424,6 +546,24 @@ def close_finding(task_dir: Path, finding_id: str, round_id: str, receipt: Path 
 def check_findings(task_dir: Path) -> dict:
     ledger = _load_findings(task_dir)
     errors: list[str] = []
+    # RFC-0002: every audit round/finding must be ingested, not just what the ledger remembers.
+    ingested = {str(f.get("id")) for f in ledger.get("findings", [])}
+    rounds = {str(r) for r in ledger.get("rounds", [])}
+    for ap in sorted(task_dir.glob("red-team-audit-r*.json")):
+        try:
+            aud = _load_json(ap)
+        except Exception:
+            errors.append(f"AUDIT_UNREADABLE:{ap.name}")
+            continue
+        rid = str(aud.get("round") or "")
+        if rid not in rounds:
+            errors.append(f"AUDIT_NOT_INGESTED:{ap.name}:{rid or '?'}")
+        for f in aud.get("findings") or []:
+            if not isinstance(f, dict) or f.get("severity") == "VERIFIED":
+                continue
+            fid = str(f.get("id") or "")
+            if fid and fid not in ingested:
+                errors.append(f"FINDING_MISSING_FROM_LEDGER:{ap.name}:{fid}")
     open_blocking, open_editorial, closed = [], [], []
     for f in ledger.get("findings", []):
         if f.get("status") == "closed":
@@ -682,7 +822,11 @@ def check_quotes(state_path: Path) -> dict:
             checked += 1
             if _norm(str(quote)) not in _norm(raw):
                 errors.append(f"QUOTE_NOT_FOUND:{cid}:{sid}")
-    return {"ok": not errors, "errors": errors, "warnings": warnings, "quotes_checked": checked}
+    claims_present = any(isinstance(c, dict) and str(c.get("kind") or "") in ("fact", "claim", "numeric") for c in state.get("claims") or [])
+    if claims_present and checked == 0:
+        errors.append("NO_QUOTES_CHECKED")
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "quotes_checked": checked,
+            "quote_coverage": "full" if checked > 0 and not errors else ("partial" if checked > 0 else "none")}
 
 
 def check_role_prompt(text: str, role: str) -> dict:
@@ -776,7 +920,7 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--question", required=True)
     rp.add_argument("--article", required=True)
     rp.add_argument("--receipts", required=True)
-    rp.add_argument("--schema", default=str(ROOT / "docs" / "adapter-audit" / "redteam-audit-v1.schema.json"))
+    rp.add_argument("--schema", default=str(ROOT / "docs" / "adapter-audit" / "redteam-audit-v2.schema.json"))
     rp.add_argument("--output", required=True)
     rp.add_argument("--out")
 
@@ -801,7 +945,8 @@ def main(argv: list[str] | None = None) -> int:
     fc.add_argument("--round", required=True)
     fc.add_argument("--receipt")
     fc.add_argument("--changed", action="append", default=[])
-    fc.add_argument("--auditor-confirmed", action="store_true")
+    fc.add_argument("--confirmation-audit")
+    fc.add_argument("--auditor-confirmed", action="store_true", help="legacy bool is rejected; use --confirmation-audit")
     fc.add_argument("--refutation")
     fcheck = sub.add_parser("findings-check")
     fcheck.add_argument("--task-dir", required=True)
@@ -890,7 +1035,8 @@ def main(argv: list[str] | None = None) -> int:
         if ns.command == "findings-close":
             ledger = close_finding(Path(ns.task_dir), ns.id, ns.round,
                                    Path(ns.receipt) if ns.receipt else None,
-                                   [Path(x) for x in ns.changed], bool(ns.auditor_confirmed), ns.refutation)
+                                   [Path(x) for x in ns.changed], bool(ns.auditor_confirmed), ns.refutation,
+                                   Path(ns.confirmation_audit) if ns.confirmation_audit else None)
             _write_json(_findings_path(Path(ns.task_dir)), ledger)
             _print({"ok": True, "id": ns.id, "status": "closed"})
             return 0
