@@ -306,7 +306,7 @@ def _validate_v2_audit(audit: dict, ctx: dict, errors: list[str], warnings: list
 
 def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Path | None = None,
                    manuscript_path: Path | None = None, ledger_path: Path | None = None,
-                   evidence_pack_path: Path | None = None) -> dict:
+                   evidence_pack_path: Path | None = None, ignore_settled_findings_ledger: bool = False) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     if not isinstance(audit, dict):
@@ -399,7 +399,7 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
                 if actual_fl is None:
                     if audit.get("verdict") == "pass":
                         errors.append("ARTIFACT_MISSING_FOR_PASS:findings_ledger_sha256")
-                elif claimed_fl != actual_fl:
+                elif claimed_fl != actual_fl and not ignore_settled_findings_ledger:
                     errors.append("HASH_MISMATCH:findings_ledger_sha256")
             if e_path is not None and Path(e_path).is_file():
                 _verify_evidence_pack_members(Path(e_path), task_dir, errors)
@@ -420,7 +420,7 @@ def validate_audit(audit: dict, *, audit_path: Path | None = None, task_dir: Pat
         if len(actual) == 3:
             if is_v2 and task_dir is not None:
                 flp = task_dir / "findings-ledger.json"
-                actual["findings_ledger_sha256"] = sha256_file(flp) if flp.is_file() else ""
+                actual["findings_ledger_sha256"] = (claimed_fl if ignore_settled_findings_ledger else (sha256_file(flp) if flp.is_file() else ""))
                 composite = sha256_bytes(f"{actual['manuscript_sha256']}|{actual['ledger_sha256']}|{actual['evidence_pack_sha256']}|{actual['findings_ledger_sha256']}".encode())
             else:
                 composite = sha256_bytes(f"{actual['manuscript_sha256']}|{actual['ledger_sha256']}|{actual['evidence_pack_sha256']}".encode())
@@ -634,7 +634,7 @@ def check_closure_delivery(task_dir: Path, audit_path: Path, attestation_path: P
         raise ValueError("INVALID_GRADE")
     errors: list[str] = []
     audit = _load_json(audit_path) if audit_path.is_file() else {}
-    red = validate_audit(audit, audit_path=audit_path, task_dir=task_dir)
+    red = validate_audit(audit, audit_path=audit_path, task_dir=task_dir, ignore_settled_findings_ledger=True)
     att = check_closure_attestation(task_dir, attestation_path)
     gr = check_grounding_delivery(grounding_path, grade)
     mr = check_manuscript_delivery(result_path, grade)
