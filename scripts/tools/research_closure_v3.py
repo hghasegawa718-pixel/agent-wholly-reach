@@ -354,6 +354,55 @@ def check_final_report_text(report: str, final_status: dict) -> dict:
         errors.append("FINAL_REPORT_HIDES_BOUNDED_GRADE")
     return {"ok": not errors, "errors": errors}
 
+
+def check_closure_delivery_v3(task_dir: Path, audit_path: Path, attestation_path: Path,
+                              grounding_path: Path, result_path: Path, final_md: Path,
+                              *, session_path: Path | None = None, manifest_path: Path | None = None,
+                              report_path: Path | None = None, grade: str = "bounded") -> dict:
+    """Joint RFC-0003 closure delivery gate."""
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import research_gate as rg
+    errors = []
+    audit = json.loads(audit_path.read_text(encoding="utf-8-sig")) if audit_path.is_file() else {}
+    red = rg.validate_audit(audit, audit_path=audit_path, task_dir=task_dir, ignore_settled_findings_ledger=True)
+    ind = validate_independence(audit, session_path)
+    try:
+        att = rg.check_closure_attestation(task_dir, attestation_path)
+    except Exception as exc:
+        att = {"ok": False, "errors": [f"ATTESTATION_ERROR:{exc}"]}
+    gr = check_final_grounding(final_md, grounding_path, result_path)
+    st = check_research_state_v3(task_dir / "research-state.json")
+    sub = {"redteam": red, "independence": ind, "attestation": att, "grounding": gr, "state": st}
+    for name, r in sub.items():
+        if not r.get("ok"):
+            errors.extend(f"{name.upper()}:{e}" for e in (r.get("errors") or ["FAILED"]))
+    if red.get("verdict") != "pass":
+        errors.append("REDTEAM_VERDICT_NOT_PASS")
+    if audit.get("schema") != "redteam-audit-v2":
+        errors.append("DELIVERY_REQUIRES_CANONICAL_V2_AUDIT")
+    if grade == "full" and gr.get("strict_pass") is not True:
+        errors.append("FULL_DELIVERY_REQUIRES_STRICT_PASS")
+    if grade == "bounded" and gr.get("hard_pass") is not True:
+        errors.append("BOUNDED_DELIVERY_REQUIRES_HARD_PASS")
+    manifest = None
+    if manifest_path is not None:
+        manifest = check_closure_manifest_v3(manifest_path, task_dir)
+        if not manifest.get("ok"):
+            errors.extend(f"MANIFEST:{e}" for e in manifest.get("errors") or [])
+    report = None
+    if report_path is not None:
+        status = {"delivery_grade": grade, "red_team_independence": ("independent" if ind.get("ok") and not ind.get("session_scan", {}).get("prior_audit_access") else "self_recheck"),
+                  "grounding_hard_pass": gr.get("hard_pass"), "grounding_strict_pass": gr.get("strict_pass"),
+                  "quality_status": (json.loads(result_path.read_text(encoding="utf-8")).get("quality_status") if result_path.is_file() else None)}
+        report = check_final_report_text(report_path.read_text(encoding="utf-8"), status)
+        if not report.get("ok"):
+            errors.extend(f"REPORT:{e}" for e in report.get("errors") or [])
+    return {"ok": not errors, "errors": errors, "grade": grade, "red_team_verdict": red.get("verdict"),
+            "grounding_hard_pass": gr.get("hard_pass"), "grounding_strict_pass": gr.get("strict_pass"),
+            "state_ok": st.get("ok"), "manifest_ok": manifest.get("ok") if manifest else None,
+            "report_ok": report.get("ok") if report else None}
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="RFC-0003 closure/independence/evidence validators")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -365,6 +414,7 @@ def main(argv=None) -> int:
     bm = sub.add_parser("manifest-build"); bm.add_argument("--task-dir", required=True); bm.add_argument("--final-md", required=True); bm.add_argument("--grounding", required=True); bm.add_argument("--out", required=True); bm.add_argument("--proofreading")
     cm = sub.add_parser("manifest-check"); cm.add_argument("--manifest", required=True); cm.add_argument("--task-dir", required=True)
     fr = sub.add_parser("report-check"); fr.add_argument("--report-file", required=True); fr.add_argument("--final-status", required=True)
+    cd = sub.add_parser("closure-delivery"); cd.add_argument("--task-dir", required=True); cd.add_argument("--audit", required=True); cd.add_argument("--attestation", required=True); cd.add_argument("--grounding", required=True); cd.add_argument("--result", required=True); cd.add_argument("--final-md", required=True); cd.add_argument("--session"); cd.add_argument("--manifest"); cd.add_argument("--report"); cd.add_argument("--grade", default="bounded")
     ns = ap.parse_args(argv)
     if ns.cmd == "independence":
         audit = json.loads(Path(ns.audit).read_text(encoding="utf-8-sig"))
@@ -385,6 +435,10 @@ def main(argv=None) -> int:
         res = check_closure_manifest_v3(Path(ns.manifest), Path(ns.task_dir))
     elif ns.cmd == "report-check":
         res = check_final_report_text(Path(ns.report_file).read_text(encoding="utf-8"), json.loads(Path(ns.final_status).read_text(encoding="utf-8")))
+    elif ns.cmd == "closure-delivery":
+        res = check_closure_delivery_v3(Path(ns.task_dir), Path(ns.audit), Path(ns.attestation), Path(ns.grounding), Path(ns.result), Path(ns.final_md),
+                                        session_path=Path(ns.session) if ns.session else None, manifest_path=Path(ns.manifest) if ns.manifest else None,
+                                        report_path=Path(ns.report) if ns.report else None, grade=ns.grade)
     else:
         res = check_evidence_manifest_v3(Path(ns.manifest), Path(ns.root) if ns.root else None)
     print(json.dumps(res, ensure_ascii=False, indent=2))
