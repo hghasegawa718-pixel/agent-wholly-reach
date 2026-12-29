@@ -565,5 +565,5 @@ python awr.py run detective sources --query wayback   # 平台/资源地图：�
 | `pyproject.toml` / `requirements*.txt` | Python 打包 | 安装 |
 
 **改代码的规则**：适配器改动在 `deep-research-loop/scripts/` 做（唯一源），然后
-`python scripts/sync_roots.py（仅 DRL）（仅 DRL）` 同步到 AWR；AWR 独有的（`agent_wholly_reach/` 包、SKILL.md、
+在 AWR skill 目录运行 `python ../deep-research-loop/scripts/sync_roots.py`（或进入 DRL skill 目录运行 `python scripts/sync_roots.py`）同步到 AWR；AWR 独有的（`agent_wholly_reach/` 包、SKILL.md、
 references/）直接在 AWR 改。改完跑两个 skill 的全量测试。
