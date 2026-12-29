@@ -479,7 +479,7 @@ vendor/
 | email | `research_holehe.py --email <addr> --output-dir <dir>` | 站点注册检测 |
 | email（头像） | `research_gravatar.py` | Gravatar 资料 |
 | domain/IP | `research_openosint.py shodan <ip>` | Shodan/VT/DNS 面 |
-| domain | `research_domain_recon.py` / `research_whois.py` | 子域枚举 + 注册信息 |
+| domain | `research_domain_recon.py`（或 `awr.py domain <name>`） | 子域枚举、主机/IP、MX 记录（无 API key；不是注册人 WHOIS） |
 | 批量 | `research_openosint.py multi <targets.txt>` | 多目标扫描 |
 
 ### 侦探三原则（必须遵守）
