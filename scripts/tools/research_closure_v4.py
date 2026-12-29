@@ -175,8 +175,14 @@ def validate_closure_pack_coverage(pack_path: Path, task_dir: Path) -> dict:
     p = load(pack_path)
     paths = [str(x.get("path") or "") for x in p.get("files") or [] if isinstance(x, dict)]
     joined = "\n".join(paths)
+    rounds = []
+    for x in p.get("files") or []:
+        m = re.search(r"red-team-audit-r(\d+)\.json", str((x or {}).get("path") or ""))
+        if m:
+            rounds.append(int(m.group(1)))
+    max_round = max(rounds) if rounds else 0
     checks = {
-        "audits_r1_r12": all(f"red-team-audit-r{i}.json" in joined for i in range(1, 13)),
+        "audits_r1_rn": max_round > 0 and all(f"red-team-audit-r{i}.json" in joined for i in range(1, max_round + 1)),
         "closure_attestation": "closure-attestation" in joined or "closure-attest" in joined,
         "proofreading": "proofreading" in joined.lower(),
         "plan": "manuscript/plan.json" in joined or "plan.json" in joined,

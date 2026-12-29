@@ -524,6 +524,31 @@ def attest_closure(task_dir: Path, audit_path: Path, out_path: Path | None = Non
     return att
 
 
+def _rfc0005_audit_checks(task_dir: Path, audit_path: Path, audit: dict) -> list[str]:
+    """RFC-0005: immutable reviewer handoff + independent final pass for cases with handoff records."""
+    errors: list[str] = []
+    hp = task_dir / "receipts" / "reviewer-handoffs.jsonl"
+    if hp.is_file():
+        recs = []
+        for line in hp.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                try: recs.append(json.loads(line))
+                except Exception: pass
+        rd = str(audit.get("round") or "")
+        rec = next((r for r in recs if str(r.get("round") or "") == rd), None)
+        if rec is None:
+            errors.append("REVIEWER_HANDOFF_MISSING")
+        elif str(rec.get("delivery_sha256") or "").lower() != sha256_file(audit_path):
+            errors.append("AUDIT_MUTATED_AFTER_DELIVERY")
+        elif str(rec.get("subagent_session_id") or "") != str((audit.get("review_context") or {}).get("subagent_session_id") or ""):
+            errors.append("REVIEWER_SESSION_MISMATCH")
+    rc = audit.get("review_context") or {}
+    if audit.get("verdict") == "pass" and "independent" in rc:
+        if rc.get("independent") is not True or rc.get("blind") is not True or rc.get("reviewer_continuation_of") not in (None, ""):
+            errors.append("FINAL_PASS_NOT_INDEPENDENT")
+    return errors
+
+
 def check_closure_attestation(task_dir: Path, att_path: Path) -> dict:
     errors: list[str] = []
     if not att_path.is_file():
@@ -537,6 +562,8 @@ def check_closure_attestation(task_dir: Path, att_path: Path) -> dict:
         errors.append("CLOSURE_AUDIT_FILE_MISSING")
     elif sha256_file(ap) != att.get("audit_sha256"):
         errors.append("CLOSURE_AUDIT_CHANGED")
+    if ap.is_file():
+        errors.extend(_rfc0005_audit_checks(task_dir, ap, _load_json(ap)))
     if not flp.is_file():
         errors.append("FINDINGS_LEDGER_MISSING")
     elif sha256_file(flp) != att.get("findings_ledger_sha256_settled"):
@@ -638,6 +665,8 @@ def check_closure_delivery(task_dir: Path, audit_path: Path, attestation_path: P
     att = check_closure_attestation(task_dir, attestation_path)
     gr = check_grounding_delivery(grounding_path, grade)
     mr = check_manuscript_delivery(result_path, grade)
+    rfc_errors = _rfc0005_audit_checks(task_dir, audit_path, audit) if audit_path.is_file() else []
+    errors.extend(f"RFC0005:{e}" for e in rfc_errors)
     for tag, r in (("redteam", red), ("closure", att), ("grounding", gr), ("manuscript", mr)):
         if not r.get("ok"):
             errors.extend(f"{tag.upper()}:{e}" for e in (r.get("errors") or ["FAILED"]))
@@ -656,7 +685,8 @@ def check_closure_delivery(task_dir: Path, audit_path: Path, attestation_path: P
             "unreviewed_citation_count": gr.get("unreviewed_citation_count"),
             "findings_check_ok": att.get("ok"), "closed_findings": att.get("closed_findings") or [],
             "redteam_errors": red.get("errors") or [], "closure_errors": att.get("errors") or [],
-            "grounding_errors": gr.get("errors") or [], "manuscript_errors": mr.get("errors") or []}
+            "grounding_errors": gr.get("errors") or [], "manuscript_errors": mr.get("errors") or [],
+            "rfc0005_errors": rfc_errors}
 
 
 # ---------------------------------------------------------------------------
