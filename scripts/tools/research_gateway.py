@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RFC-0011 External DRL Trust Gateway: portable JSON-RPC/CLI core with external hash-chained receipts."""
 from __future__ import annotations
-import argparse, hashlib, hmac, json, os, sys, time
+import argparse, base64, hashlib, hmac, json, os, sys, time
 from pathlib import Path
 import research_lifecycle as lc
 import research_e2e_admission as adm
@@ -37,9 +37,47 @@ def _append_receipt(action: str, args: dict, result: dict) -> dict:
     with rp.open("a",encoding="utf-8") as f: f.write(json.dumps(rec,ensure_ascii=False,sort_keys=True)+"\n")
     return rec
 
+def _lease_file(): return _home()/"leases.jsonl"
+def _lease_sign(payload: bytes) -> str:
+    return hmac.new(_key(),payload,hashlib.sha256).hexdigest()
+def issue_lease(action: str, resource: str, ttl: int=120, subject: str="agent"):
+    def run():
+        body={"action":action,"resource":resource,"subject":subject,"exp":int(time.time())+int(ttl),"jti":os.urandom(8).hex(),"single_use":True}
+        payload=base64.urlsafe_b64encode(json.dumps(body,sort_keys=True,separators=(",",":")).encode()).decode(); token=payload+"."+_lease_sign(payload.encode()); return {"ok":True,"token":token,"lease":body}
+    return _wrap("issue_lease",{"action":action,"resource":resource,"ttl":ttl,"subject":subject},run)
+def verify_lease(token: str, action: str, resource: str):
+    errors=[]; body={}
+    try:
+        payload,sig=token.split(".",1); body=json.loads(base64.urlsafe_b64decode(payload.encode()).decode())
+        if not hmac.compare_digest(_lease_sign(payload.encode()),sig): errors.append("LEASE_SIGNATURE_INVALID")
+        if body.get("action")!=action: errors.append("LEASE_ACTION_MISMATCH")
+        if body.get("resource")!=resource: errors.append("LEASE_RESOURCE_MISMATCH")
+        if int(body.get("exp",0)) < int(time.time()): errors.append("LEASE_EXPIRED")
+        used={json.loads(l).get("jti") for l in _lease_file().read_text(encoding="utf-8").splitlines() if l.strip()} if _lease_file().is_file() else set()
+        if body.get("jti") in used: errors.append("LEASE_ALREADY_USED")
+        if not errors:
+            with _lease_file().open("a",encoding="utf-8") as f: f.write(json.dumps({"jti":body.get("jti"),"used_at":time.time()})+"\n")
+    except Exception as e: errors.append(f"LEASE_INVALID:{type(e).__name__}")
+    return _wrap("verify_lease",{"action":action,"resource":resource},lambda:({"ok":not errors,"errors":errors,"lease":body} if not errors else {"ok":False,"errors":errors,"lease":body}))
+
+def _policy():
+    p=_home()/"policy.json"
+    if not p.is_file(): return {"version":1,"default":"allow","allow_actions":["*"]}
+    try: return json.loads(p.read_text(encoding="utf-8"))
+    except Exception: return {"version":1,"default":"deny","allow_actions":[],"error":"POLICY_PARSE_FAILED"}
+
+def _policy_allow(action):
+    pol=_policy(); allow=pol.get("allow_actions") or []
+    if "*" in allow or action in allow: return True,pol
+    return (pol.get("default","deny")=="allow"),pol
+
 def _wrap(action, args, fn):
-    try: res=fn()
-    except Exception as e: res={"ok":False,"errors":[f"GATEWAY_ERROR:{type(e).__name__}:{e}"]}
+    allowed,pol=_policy_allow(action)
+    if allowed:
+        try: res=fn()
+        except Exception as e: res={"ok":False,"errors":[f"GATEWAY_ERROR:{type(e).__name__}:{e}"]}
+    else:
+        res={"ok":False,"errors":[f"GATEWAY_POLICY_DENY:{action}"],"policy":pol}
     rec=_append_receipt(action,args,res); res=dict(res); res["gateway_receipt"]={"seq":rec["seq"],"entry_hash":rec["entry_hash"],"hmac_sha256":rec["hmac_sha256"]}; return res
 
 def prompt_issue(task_dir, round_id, article, reviewer_id, prompt_file):
@@ -50,9 +88,19 @@ def reread(task_dir, round_id, receipt):
     return _wrap("reread",locals(),lambda:lc.record_reread(Path(task_dir),round_id,Path(receipt)))
 def status(task_dir, sessions_dir=None):
     return _wrap("status",locals(),lambda:lc.verify(Path(task_dir),Path(sessions_dir) if sessions_dir else None))
-def seal(task_dir, final_md=None):
+def _lease_gate(action, resource, token):
+    req=(_policy().get("require_lease_actions") or [])
+    if action not in req: return None
+    if not token: return {"ok":False,"errors":[f"LEASE_REQUIRED:{action}"]}
+    r=verify_lease(token,action,resource)
+    return None if r.get("ok") else {"ok":False,"errors":[f"LEASE_DENIED:{action}"]+list(r.get("errors") or [])}
+def seal(task_dir, final_md=None, lease_token=None):
+    gate=_lease_gate("seal",str(Path(task_dir).resolve()),lease_token)
+    if gate: return _wrap("seal",{"task_dir":task_dir,"final_md":final_md,"lease_token":lease_token},lambda:gate)
     return _wrap("seal",locals(),lambda:lc.seal(Path(task_dir),Path(final_md) if final_md else None))
-def present_verify(task_dir, path):
+def present_verify(task_dir, path, lease_token=None):
+    gate=_lease_gate("present_verify",str(Path(task_dir).resolve()),lease_token)
+    if gate: return _wrap("present_verify",{"task_dir":task_dir,"path":path,"lease_token":lease_token},lambda:gate)
     return _wrap("present_verify",locals(),lambda:lc.verify_path(Path(task_dir),Path(path)))
 def admit(task_dir, sessions_dir=None):
     return _wrap("admit",locals(),lambda:adm.admission(Path(task_dir),Path(sessions_dir) if sessions_dir else None))
@@ -85,6 +133,8 @@ def dispatch(method: str, params: dict):
     if method in ("gateway.admit","admit"): return admit(**params)
     if method in ("gateway.capabilities","capabilities"): return capabilities(**params)
     if method in ("gateway.verify_receipts","verify_receipts"): return verify_receipts()
+    if method in ("gateway.issue_lease","issue_lease"): return issue_lease(**params)
+    if method in ("gateway.verify_lease","verify_lease"): return verify_lease(**params)
     return {"ok":False,"errors":[f"UNKNOWN_METHOD:{method}"]}
 
 def serve_jsonrpc():
@@ -107,8 +157,8 @@ def main(argv=None)->int:
         if name=="prompt_issue": p.add_argument("--round",required=True); p.add_argument("--article",required=True); p.add_argument("--reviewer-id",required=True); p.add_argument("--prompt-file",required=True)
         if name=="reviewer_event": p.add_argument("--round",required=True); p.add_argument("--audit",required=True); p.add_argument("--session-id",required=True)
         if name=="reread": p.add_argument("--round",required=True); p.add_argument("--receipt",required=True)
-        if name=="seal": p.add_argument("--final-md")
-        if name=="present_verify": p.add_argument("--path",required=True)
+        if name=="seal": p.add_argument("--final-md"); p.add_argument("--lease-token")
+        if name=="present_verify": p.add_argument("--path",required=True); p.add_argument("--lease-token")
     c=sub.add_parser("capabilities"); c.add_argument("--adapter",default="generic"); c.add_argument("--hooks",default=""); c.add_argument("--can-block-present",action="store_true")
     sub.add_parser("verify_receipts"); sub.add_parser("serve_jsonrpc")
     ns=ap.parse_args(argv)
