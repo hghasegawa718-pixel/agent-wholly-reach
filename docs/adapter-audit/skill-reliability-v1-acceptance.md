@@ -49,3 +49,8 @@ Implemented and verified RFC-0003 gate layer: reviewer independence/session prio
 ## RFC-0004 audit closure (2026-12-29)
 
 Implemented `research_closure_v4.py` for 02-case findings: packet provenance/receipt hashes, bare resolves rejection, closure receipts, fresh_refetch required fields/shared-hash rejection, claim quote coverage, plan/history binding, proofreading consistency, closure pack coverage, and aggregate closure-delivery. 5 RFC-0004 tests pass. 02 case: status legacy_partial, accepted=false; aggregate receipt `horror-rpg-research/receipts/closure-delivery-v4.json` ok=false (306 errors across 10 subchecks). Old 02 artifacts were not rewritten.
+
+
+## RFC-0006 canonical redteam prompt / delivery preflight (2026-12-29)
+
+Implemented `research_rfc0006.py` + `drl.py closure6`: canonical prompt/audit validation, R+1 reread chain, post-review edit invalidation, managed manuscript check, reviewer coverage and delivery preflight. `research_gate.py` native closure-attest/closure-delivery now runs RFC-0006 core checks when reviewer handoffs exist; status-gen adds post_review_edits/managed_manuscript_ready/grounding_bound/closure_ok/references_actual/orphan_sources. `redteam-audit-v2.schema.json` now requires composite_sha256 and real review_context fields. `build_redteam_prompt` mandates writing canonical audit JSON. Tests: 33 passed (RFC-0002/0003/0004/0005/0006).
