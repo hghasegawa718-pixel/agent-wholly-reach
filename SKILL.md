@@ -13,7 +13,7 @@ python awr.py get <URL>                              # 匿名读任意平台正�
 python awr.py get <URL> --format md --save note.md   # 直接导出 Markdown 笔记（也支持 csv / jsonl）
 python awr.py get-many --file urls.txt --format md   # 批量读链接文件并发聚合
 python awr.py analyze <URL或comments.jsonl> --out out # 一键抓评 + 定量统计/爆发图/主题聚类/brief.md
-python awr.py route --platform xiaohongshu --need comments  # 查看四层突破阶梯
+python awr.py route --platform xiaohongshu --need comments  # 查看五层访问阶梯
 python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 引擎直跑
 ```
 
@@ -125,7 +125,7 @@ python awr.py domain "example.com"
 | `read <URL>` | `get` 的别名 |
 | `get-many [URL...] [--file urls.txt] [--brief] [--meta-only] [--jobs N] [--format ...] [--save PATH]` | 单进程并发批量读取（支持文本文件或 `-` stdin），失败隔离 |
 | **`analyze <URL\|comments.jsonl> [--out DIR] [--format json\|md] [--save PATH]`** | 一键抓评并调用 `research_comment_analytics.py` 输出统计、时间爆发 `timeline.svg`、主题聚类、分层样本与 `brief.md` |
-| `platforms [--probe [all\|平台名]]` / `route --platform P [--need K]` | 查看全部社媒及 3.0 领域与四层访问阶梯；`--probe` 实测刷新"当下哪些平台真能读"（缓存 1h） |
+| `platforms [--probe [all\|平台名]]` / `route --platform P [--need K]` | 查看全部社媒及 3.0 领域与五层访问阶梯；`--probe` 实测刷新"当下哪些平台真能读"（缓存 1h） |
 | `boundaries` / `walls [平台] [--text\|--compact]` | 逐边界实时就绪矩阵（`research_access_doctor.py`）与八面墙状态 |
 | `locate` / `doctor` | 跨宿主（Antigravity / Codex / 同级目录）定位与环境自检 |
 | **`find <关键词> [--platforms ...] [--filter-junk] [--city C] [--limit N] [--format ...] [--save PATH]`** | 跨平台中文/全球关键词并发检索（**30+ 平台**，含 zhihu/xiaohongshu/douyin/wechat/weibo/bilibili/tieba/douban/youtube/reddit/x/github/hn…），默认不过滤；加 `--filter-junk` 才剔除引流与推广垃圾（`quality.dropped_as_junk` 如实报出），带逐平台边界诊断与 `fallback_chain` |
