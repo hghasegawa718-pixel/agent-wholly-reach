@@ -305,7 +305,7 @@ agent-wholly-reach run weibo_session_deep --platform weibo --authorized -- --pos
 `read <URL>` 按 URL 形状把请求分到两条 lane，**两条都跑，结果合并**：body lane 取页面正文，
 comment lane 取评论/回复/弹幕。评论是舆情语料，不是可有可无的附带品。
 
-### body lane（实时路由表，23 个 host）
+### body lane（实时路由表，22 个 bucket；另有 3 个 generic fallback：`scrapling`/`feedgrab`/`wayback`）
 
 | 平台 | 适配器 |
 |---|---|
