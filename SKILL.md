@@ -25,7 +25,7 @@ python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 �
 
 ## 每轮执行流程与分支处置（Agent 主规则，2026-12-27）
 
-> 这是 Agent 的执行主规则；逐脚本细节在 `docs/adapter-audit/`。README 仅面向人类的使用说明，不作为执行依据。规模：DRL **350** / AWR **336** 脚本，runtime **42**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
+> 这是 Agent 的执行主规则；逐脚本细节在 `docs/adapter-audit/`。README 仅面向人类的使用说明，不作为执行依据。规模：DRL **348** / AWR **334** 脚本，runtime **41**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
 
 ### 第 0 步：每轮开工前先回读 SKILL.md（硬闸门，R0 / R+N / 红队后 R+1 全部适用）
 
