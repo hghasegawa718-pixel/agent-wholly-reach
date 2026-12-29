@@ -56,7 +56,7 @@ agent 可只读 JSON 的 status，退出码供 shell 编排。
 | `contract` | `awr-contract-v1` | — | 本契约的机器可读版本；`commands` 是 命令名→{schema,item_kind,flags,note} 映射，`common_fields` 恒有、`conditional_fields` 按需 |
 | `resolve` | `awr-resolve-v1` | — | URL→platform/channel/routes，零网络开销 |
 | `platforms` | `awr-platforms-v1` | — | 全部支持的 30+ 社媒平台与 3.0 一手源/定量领域 |
-| `route` | `awr-route-v1` | — | 指定平台按四层访问阶梯（anonymous→official_api→authorized_session→user_client_bridge→licensed_service）排序的路线 |
+| `route` | `awr-route-v1` | — | 指定平台按五层访问阶梯（anonymous→official_api→authorized_session→user_client_bridge→licensed_service）排序的路线 |
 | `boundaries` | `awr-boundaries-v1` | — | 逐边界实时就绪矩阵（调用 `research_access_doctor.py`） |
 | `locate` | `awr-locate-v1` | — | 本机 `deep-research-loop` 与 AWR 目录定位结果 |
 | `analyze` | `awr-analyze-v1` | `analysis` | 一键将 URL 或 `.jsonl`/`.json` 转为 `comments.jsonl` 并跑定量分析与 `brief.md` |
