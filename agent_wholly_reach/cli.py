@@ -2254,7 +2254,7 @@ def _cmd_contract(args) -> int:
                                "SCRIPT_MISSING", "NOT_JSON"}),
         "commands": {
             "get": {"schema": "awr-get-v1", "item_kind": "content",
-                    "flags": ["--max", "--full", "--no-cache", "--timeout", "--budget",
+                    "flags": ["--max", "--deep", "--full", "--no-cache", "--timeout", "--budget",
                               "--no-bypass", "--subtitle", "--no-escalate",
                               "--max-escalation", "--format", "--save"],
                     "item_fields": ["id", "kind", "text", "title", "url",
@@ -2281,7 +2281,7 @@ def _cmd_contract(args) -> int:
                           "note": "all supported social & 3.0 primary/analytics domains"},
             "route": {"schema": "awr-route-v1", "item_kind": None,
                       "flags": ["--platform", "--need", "--include-probes"],
-                      "note": "ordered routes along the 4-tier access ladder"},
+                      "note": "ordered routes along the 5-tier access ladder"},
             "boundaries": {"schema": "awr-boundaries-v1", "item_kind": None,
                            "note": "per-boundary live readiness matrix (research_access_doctor.py)"},
             "locate": {"schema": "awr-locate-v1", "item_kind": None,
@@ -2312,7 +2312,7 @@ def _cmd_contract(args) -> int:
                                      "views", "likes", "published", "junk"],
                      "envelope_fields": ["quality", "reachability"],
                      "note": "parallel multi-platform keyword search; --platforms accepts any "
-                             "name resolve_platform knows (37 platforms, nearest-neighbour "
+                             "name resolve_platform knows (36 platforms, nearest-neighbour "
                              "suggestion on a miss)"},
             "whois": {"schema": "awr-whois-v1", "item_kind": "identity"},
             "email": {"schema": "awr-email-v1", "item_kind": "site_hit"},
@@ -4807,7 +4807,7 @@ def main(argv=None) -> int:
     pl.add_argument("--probe", nargs="?", const="all", default="",
                     help="measure live reachability now for 'all' or a comma-separated list, "
                          "then cache it (TTL 1h); without --probe only the cache is reported")
-    rt = sub.add_parser("route", help="ordered routes for a platform along the 4-tier access ladder")
+    rt = sub.add_parser("route", help="ordered routes for a platform along the 5-tier access ladder")
     rt.add_argument("--platform", required=True)
     rt.add_argument("--need", default=None, help="e.g. comments, replies, timeline, video, search")
     rt.add_argument("--include-probes", action="store_true")
