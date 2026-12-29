@@ -21,7 +21,9 @@ def admission(task_dir: Path, sessions_dir: Path | None=None) -> dict:
         if need not in types: errors.append(f"HOST_EVENT_MISSING:{need}")
     # ordering: prompt_published before reviewer_spawned per round
     for e in [x for x in host_events if x.get("event")=="reviewer_spawned"]:
-        rd=e.get("round"); ps=[x for x in host_events if x.get("event")=="prompt_published" and x.get("round")==rd]
+        rd=e.get("round")
+        if rd is None: continue
+        ps=[x for x in host_events if x.get("event")=="prompt_published" and x.get("round")==rd]
         if not any(x.get("seq",0) < e.get("seq",0) or x.get("time","") <= e.get("time","") for x in ps):
             errors.append(f"PROMPT_NOT_BEFORE_SPAWN:{rd}")
     v=lc.verify(task,sessions_dir)

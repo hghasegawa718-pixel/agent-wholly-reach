@@ -23,6 +23,11 @@ def _args(ev):
 
 def project(generic_path: Path, task_dir: Path | None=None, out_path: Path | None=None):
     recs=load_generic(generic_path); events=[]; seq=0
+    if task_dir is not None:
+        needle=Path(task_dir).name.lower(); keep=set()
+        for r in recs:
+            if needle in json.dumps(r,ensure_ascii=False).lower(): keep.add(r.get("session_id"))
+        recs=[r for r in recs if r.get("session_id") in keep]
     def emit(kind, sid, **kw):
         nonlocal seq
         seq+=1; e={"event":kind,"reviewer_session_id":sid,"time":kw.pop("time",None) or time.strftime("%Y-%m-%dT%H:%M:%S%z"),"seq":seq,"source":"host-journal-projection"}; e.update(kw); events.append(e)

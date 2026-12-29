@@ -85,7 +85,7 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
                 if pt > p.stat().st_mtime + 1: errors.append(f"PROMPT_EVENT_BACKFILLED:{rd}")
             except Exception: pass
         nxt=int(re.search(r"(\d+)$",rd).group(1))+1 if re.search(r"(\d+)$",rd) else None
-        if nxt is not None and str(nxt) not in {str(x) for x in rereads}: errors.append(f"REREAD_AFTER_AUDIT_MISSING:{rd}->R{nxt}")
+        if nxt is not None and not ({str(nxt), f"R{nxt}"} & {str(x) for x in rereads}): errors.append(f"REREAD_AFTER_AUDIT_MISSING:{rd}->R{nxt}")
     if final:
         p,a=final; rc=a.get("review_context") or {}
         if a.get("verdict")=="pass":
@@ -140,7 +140,7 @@ def seal(task_dir: Path, final_md: Path | None=None) -> dict:
     # recompute base errors without seal errors by verify before manifest
     if (task/"deliverables/lifecycle-manifest.json").exists(): errors=[e for e in errors if not e.startswith("SEAL_")]
     if errors: return {"ok":False,"errors":errors,"state":"blocked"}
-    audits=sorted(task.glob("red-team-audit-r*.json")); final=audits[-1]; md=Path(final_md) if final_md else None
+    audits=sorted(list(task.glob("red-team-audit-r*.json"))+list((task/"receipts").glob("red-team-audit-r*.json"))); final=audits[-1]; md=Path(final_md) if final_md else None
     if md is None:
         rp=task/"manuscript/result.json"
         md=Path(str(load(rp).get("artifact_path") or "")) if rp.is_file() else None
