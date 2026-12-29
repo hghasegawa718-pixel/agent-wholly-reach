@@ -91,6 +91,8 @@ def verify(task_dir: Path) -> dict:
                 pr=r6.post_review(task,p,md)
                 errors += ["POSTREVIEW:"+e for e in pr.get("errors") or []]
             cov=r6.reviewer_coverage(task); errors += ["COVERAGE:"+e for e in cov.get("errors") or []]
+            pf=r6.delivery_preflight(task, md, p)
+            errors += ["PREFLIGHT:"+e for e in pf.get("errors") or [] if not e.startswith(("MANAGED:","POSTREVIEW:","COVERAGE:","REREAD:"))]
         except Exception as e: errors.append(f"R6_CHECK_FAILED:{type(e).__name__}")
         for name,needle in [("closure","closure-attestation.json"),("status","status.json"),("grounding",None),("evidence_pack","evidence-pack.json")]:
             if name=="grounding":
