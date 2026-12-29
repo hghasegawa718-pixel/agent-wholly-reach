@@ -210,6 +210,11 @@ def build_redteam_prompt(question: str, article: Path, receipts: Path, schema: P
         "只输出符合 schema 的 UTF-8 JSON；不得省略 audited_manuscript、"
         "argument_map、open_logical_gaps、accepted_evidence_gaps、"
         "missing_crucial_tests、review_context。\n"
+        "输出路径必须是 red-team-audit-rN.json；你必须把 canonical JSON 写入该路径，"
+        "不得只返回聊天意见；允许只读主稿/证据，但必须写自己的 audit JSON。\n"
+        "review_context 必须写真实 subagent_session_id(UUID)、roles_sha256(ROLES.md)、"
+        "prompt_sha256、fresh_refetch(performed/scope)，以及 independent/blind/prior_audit_access/"
+        "reviewer_continuation_of。\n"
         "不得引用本轮主代理未提供的历史审计来缩小审查范围；"
         "如何审、核什么由你决定。\n"
     )
