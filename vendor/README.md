@@ -100,5 +100,5 @@ vendor/
 - 新增适配器/服务脚本（均在 `scripts/runtime/`，由 `scripts/sync_roots.py` 同步到 AWR）：`research_scrapy.py`、`research_crawlee.py`+`research_crawlee_runner.mjs`、`research_markitdown.py`、`research_autoscraper.py`、`research_curl_impersonate.py`、`firecrawl_local_stack.py`；`research_deep_doc.py` 的 `markitdown_view` 已优先使用 vendored MarkItDown；既有 `research_firecrawl.py` 补 `--health`。
 - 已存在并复用、不重复安装：crawl4ai（0.9.6）、browser-use（1.0.12）、Scrapling（0.5.1）、curl_cffi（经 scrapper-tool/`research_scraptool.py`）。Firecrawl 由 REST 客户端 `research_firecrawl.py` + `scripts/runtime/firecrawl_local_stack.py` 管理本地 Docker 栈；2026-12-26 已启动并实测 `/v2/scrape` 返回 `example.com` Markdown（958 chars）。
 - AWR 本地新增 vendor 子目录用 junction 指向 DRL canonical（`upstream/`、`tools/`、`runtime/{scrapy,markitdown,autoscraper}`、`node/crawlee`），避免重复占盘；独立打包 AWR 时应复制这些目录或运行 `scripts/setup_crawler_runtimes.py --install`。
-- 校验：`python scripts/setup_crawler_runtimes.py --check`（9/9 OK）。
+- 校验：`python scripts/setup_crawler_runtimes.py --check`（8/8 OK）。
 - 上游完整 CLI 透传：`python scripts/runtime/research_upstream_cli.py --list`（Scrapy/MarkItDown/Scrapling/browser-use/Crawl4AI crwl/Crawlee CLI）。
