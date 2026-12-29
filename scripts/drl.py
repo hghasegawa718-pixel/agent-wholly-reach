@@ -84,6 +84,7 @@ COMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "closure5": ("research_rfc0005.py", (), "RFC-0005 immutable reviewer handoff, strict all-audits, independent final, final-artifact binding"),
     "closure6": ("research_rfc0006.py", (), "RFC-0006 canonical red-team prompt/audit, R+1 reread, managed manuscript and delivery preflight"),
     "lifecycle": ("research_lifecycle.py", (), "RFC-0008 single fail-closed research lifecycle, append-only reviewer events, sealed deliverables"),
+    "admission": ("research_e2e_admission.py", (), "RFC-0010 Real E2E Admission: host journal + verified lifecycle + seal"),
     "start": ("drl.py", (), "One-command task bootstrap: init runtime.sqlite + research-state.json + workbench"),
     # 2.0 Access layers
     "doctor": ("research_access_doctor.py", (), "Per-boundary readiness matrix across all access layers"),

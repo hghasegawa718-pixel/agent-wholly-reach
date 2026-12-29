@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RFC-0008: single fail-closed research lifecycle, append-only events, sealed deliverables."""
 from __future__ import annotations
-import argparse, hashlib, json, re, time
+import argparse, hashlib, json, re, time, datetime
 from pathlib import Path
 
 def load(p: Path):
@@ -45,8 +45,10 @@ def record_reread(task: Path, round_id: str, receipt: Path) -> dict:
     ev={"event":"reread","round":round_id,"receipt":str(receipt.resolve()),"receipt_sha256":sha(receipt),"time":_now()}
     _append(task,ev); return {"ok":True,"errors":[],"event":ev}
 
-def verify(task_dir: Path) -> dict:
-    task=Path(task_dir); errors=[]; evs=_events(task); audits=sorted(task.glob("red-team-audit-r*.json"))
+def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
+    task=Path(task_dir); errors=[]; evs=_events(task); audits=sorted(list(task.glob("red-team-audit-r*.json"))+list((task/"receipts").glob("red-team-audit-r*.json")))
+    hj=task/"receipts"/"host-journal.jsonl"
+    if not hj.is_file(): errors.append("HOST_JOURNAL_MISSING")
     if not evs: errors.append("LIFECYCLE_EVENTS_MISSING")
     prompt_rounds={e.get("round"):e for e in evs if e.get("event")=="prompt_issued"}
     delivered={e.get("round"):e for e in evs if e.get("event")=="audit_delivered"}
@@ -60,11 +62,19 @@ def verify(task_dir: Path) -> dict:
         ev=delivered.get(rd)
         if not ev: errors.append(f"AUDIT_EVENT_MISSING:{rd}"); continue
         if ev.get("delivery_sha256")!=sha(p): errors.append(f"AUDIT_MUTATED:{rd}")
+        rc0=a.get("review_context") or {}
+        if sessions_dir is not None:
+            sid0=str(rc0.get("subagent_session_id") or "")
+            if not (Path(sessions_dir)/sid0).is_dir(): errors.append(f"REVIEWER_SESSION_NOT_FOUND:{sid0}")
         pe=prompt_rounds.get(rd)
         if not pe: errors.append(f"PROMPT_EVENT_MISSING:{rd}")
         else:
             if ev.get("prompt_sha256")!=pe.get("prompt_sha256"): errors.append(f"PROMPT_SHA_MISMATCH:{rd}")
             if ev.get("article_sha256")!=pe.get("article_sha256"): errors.append(f"ARTICLE_SHA_MISMATCH:{rd}")
+            try:
+                pt=datetime.datetime.fromisoformat(str(pe.get("time") or "")).timestamp()
+                if pt > p.stat().st_mtime + 1: errors.append(f"PROMPT_EVENT_BACKFILLED:{rd}")
+            except Exception: pass
         nxt=int(re.search(r"(\d+)$",rd).group(1))+1 if re.search(r"(\d+)$",rd) else None
         if nxt is not None and str(nxt) not in {str(x) for x in rereads}: errors.append(f"REREAD_AFTER_AUDIT_MISSING:{rd}->R{nxt}")
     if final:
@@ -90,6 +100,7 @@ def verify(task_dir: Path) -> dict:
             if md and md.is_file():
                 pr=r6.post_review(task,p,md)
                 errors += ["POSTREVIEW:"+e for e in pr.get("errors") or []]
+                if "POST_REVIEW_EDIT_UNVERIFIED" in (pr.get("errors") or []): errors.append("FINAL_ARTIFACT_UNREVIEWED")
             cov=r6.reviewer_coverage(task); errors += ["COVERAGE:"+e for e in cov.get("errors") or []]
             pf=r6.delivery_preflight(task, md, p)
             errors += ["PREFLIGHT:"+e for e in pf.get("errors") or [] if not e.startswith(("MANAGED:","POSTREVIEW:","COVERAGE:","REREAD:"))]
@@ -108,7 +119,9 @@ def verify(task_dir: Path) -> dict:
             elif sha(dp)!=str(m.get("artifact_sha256") or "").lower(): errors.append("SEAL_ARTIFACT_SHA_MISMATCH"); sealed=False
             manifest_sha=sha(disp)
         except Exception as e: errors.append(f"SEAL_PARSE_FAILED:{type(e).__name__}"); sealed=False
-    return {"ok":not errors and sealed,"errors":errors,"audit_rounds":len(audits),"sealed":sealed,"manifest_sha256":manifest_sha,"events_sha256":sha(_evpath(task)) if _evpath(task).is_file() else None,"next":"seal" if not errors and not sealed else ("verify" if errors else "verify")}
+    enf="host-enforced" if hj.is_file() else "advisory"
+    dstatus="sealed" if sealed and not errors else ("unattested_draft" if enf=="advisory" else "draft")
+    return {"ok":not errors and sealed,"errors":errors,"audit_rounds":len(audits),"sealed":sealed,"manifest_sha256":manifest_sha,"events_sha256":sha(_evpath(task)) if _evpath(task).is_file() else None,"enforcement_level":enf,"delivery_status":dstatus,"next":"seal" if not errors and not sealed else "verify"}
 
 def seal(task_dir: Path, final_md: Path | None=None) -> dict:
     task=Path(task_dir); v=verify(task); errors=list(v.get("errors") or [])
@@ -147,7 +160,7 @@ def main(argv=None)->int:
     ip=sub.add_parser("prompt-issue"); ip.add_argument("--task-dir",required=True); ip.add_argument("--round",required=True); ip.add_argument("--article",required=True); ip.add_argument("--reviewer-id",required=True); ip.add_argument("--prompt-file",required=True)
     rr=sub.add_parser("reviewer-event"); rr.add_argument("--task-dir",required=True); rr.add_argument("--round",required=True); rr.add_argument("--audit",required=True); rr.add_argument("--session-id",required=True)
     re=sub.add_parser("reread"); re.add_argument("--task-dir",required=True); re.add_argument("--round",required=True); re.add_argument("--receipt",required=True)
-    v=sub.add_parser("verify"); v.add_argument("--task-dir",required=True)
+    v=sub.add_parser("verify"); v.add_argument("--task-dir",required=True); v.add_argument("--sessions-dir")
     s=sub.add_parser("seal"); s.add_argument("--task-dir",required=True); s.add_argument("--final-md")
     vp=sub.add_parser("verify-path"); vp.add_argument("--task-dir",required=True); vp.add_argument("--path",required=True)
     st=sub.add_parser("status"); st.add_argument("--task-dir",required=True)
@@ -155,7 +168,7 @@ def main(argv=None)->int:
     if ns.cmd=="prompt-issue": res=issue_prompt(Path(ns.task_dir),ns.round,Path(ns.article),ns.reviewer_id,Path(ns.prompt_file))
     elif ns.cmd=="reviewer-event": res=record_reviewer(Path(ns.task_dir),ns.round,Path(ns.audit),ns.session_id)
     elif ns.cmd=="reread": res=record_reread(Path(ns.task_dir),ns.round,Path(ns.receipt))
-    elif ns.cmd=="verify": res=verify(Path(ns.task_dir))
+    elif ns.cmd=="verify": res=verify(Path(ns.task_dir),Path(ns.sessions_dir) if ns.sessions_dir else None)
     elif ns.cmd=="seal": res=seal(Path(ns.task_dir),Path(ns.final_md) if ns.final_md else None)
     elif ns.cmd=="verify-path": res=verify_path(Path(ns.task_dir),Path(ns.path))
     else: res=verify(Path(ns.task_dir))
