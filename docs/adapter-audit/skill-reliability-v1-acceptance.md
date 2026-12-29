@@ -44,3 +44,8 @@ Implemented and verified RFC-0003 gate layer: reviewer independence/session prio
 - RPG case: marked legacy_partial (not accepted); state/evidence/grounding validators reject it with 379 state errors, 63 evidence errors and unbound-failed grounding.
 - Commits: DRL dd83a5b / 9f7afb3 / 4eec21a; AWR 94256a7 / 504fd11 / ddcdf46.
 - RPG is not migrated to accepted; no old audits/raw were rewritten.
+
+
+## RFC-0004 audit closure (2026-12-29)
+
+Implemented `research_closure_v4.py` for 02-case findings: packet provenance/receipt hashes, bare resolves rejection, closure receipts, fresh_refetch required fields/shared-hash rejection, claim quote coverage, plan/history binding, proofreading consistency, closure pack coverage, and aggregate closure-delivery. 5 RFC-0004 tests pass. 02 case: status legacy_partial, accepted=false; aggregate receipt `horror-rpg-research/receipts/closure-delivery-v4.json` ok=false (306 errors across 10 subchecks). Old 02 artifacts were not rewritten.

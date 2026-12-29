@@ -191,6 +191,34 @@ def validate_closure_pack_coverage(pack_path: Path, task_dir: Path) -> dict:
     return {"ok": not errors, "errors": errors, "members": len(paths)}
 
 
+
+def check_closure_delivery_v4(task_dir: Path, audit_path: Path, packet_path: Path, packet_receipt: Path,
+                              state_path: Path, result_path: Path, proofreading_path: Path, pack_path: Path,
+                              final_md: Path | None = None, grounding_path: Path | None = None,
+                              grade: str = "bounded") -> dict:
+    """Aggregate RFC-0004 gate; independent of old closure-attest pass."""
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import research_closure_v3 as v3
+    checks = {
+        "resolves": validate_resolves_quality(audit_path),
+        "closure_receipts": validate_closure_receipts(task_dir, audit_path),
+        "fresh_refetch": validate_fresh_refetch(audit_path),
+        "claim_quotes": validate_claim_quotes(state_path),
+        "plan": validate_plan_binding(task_dir, result_path),
+        "proofreading": validate_proofreading_consistency(proofreading_path, audit_path),
+        "packet": validate_packet_provenance(packet_path, packet_receipt),
+        "pack_coverage": validate_closure_pack_coverage(pack_path, task_dir),
+        "state_v3": v3.check_research_state_v3(state_path),
+    }
+    if final_md is not None and grounding_path is not None:
+        checks["grounding_v3"] = v3.check_final_grounding(final_md, grounding_path, result_path)
+    errors = []
+    for name, r in checks.items():
+        if not r.get("ok"):
+            errors.extend(f"{name.upper()}:{e}" for e in (r.get("errors") or ["FAILED"]))
+    return {"ok": not errors, "errors": errors, "grade": grade, "checks": {k: {"ok": v.get("ok"), "error_count": len(v.get("errors") or [])} for k, v in checks.items()}}
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="RFC-0004 closure/packet/provenance validators")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -202,6 +230,7 @@ def main(argv=None) -> int:
     pl = sub.add_parser("plan"); pl.add_argument("--task-dir", required=True); pl.add_argument("--result", required=True)
     pr = sub.add_parser("proofreading"); pr.add_argument("--proofreading", required=True); pr.add_argument("--audit")
     cp = sub.add_parser("pack-coverage"); cp.add_argument("--pack", required=True); cp.add_argument("--task-dir", required=True)
+    cd = sub.add_parser("closure-delivery"); cd.add_argument("--task-dir", required=True); cd.add_argument("--audit", required=True); cd.add_argument("--packet", required=True); cd.add_argument("--packet-receipt", required=True); cd.add_argument("--state", required=True); cd.add_argument("--result", required=True); cd.add_argument("--proofreading", required=True); cd.add_argument("--pack", required=True); cd.add_argument("--final-md"); cd.add_argument("--grounding"); cd.add_argument("--grade", default="bounded")
     ns = ap.parse_args(argv)
     if ns.cmd == "packet":
         res = validate_packet_provenance(Path(ns.packet), Path(ns.receipt) if ns.receipt else None)
@@ -217,8 +246,12 @@ def main(argv=None) -> int:
         res = validate_plan_binding(Path(ns.task_dir), Path(ns.result))
     elif ns.cmd == "proofreading":
         res = validate_proofreading_consistency(Path(ns.proofreading), Path(ns.audit) if ns.audit else None)
-    else:
+    elif ns.cmd == "pack-coverage":
         res = validate_closure_pack_coverage(Path(ns.pack), Path(ns.task_dir))
+    else:
+        res = check_closure_delivery_v4(Path(ns.task_dir), Path(ns.audit), Path(ns.packet), Path(ns.packet_receipt),
+                                        Path(ns.state), Path(ns.result), Path(ns.proofreading), Path(ns.pack),
+                                        Path(ns.final_md) if ns.final_md else None, Path(ns.grounding) if ns.grounding else None, ns.grade)
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res.get("ok") else 1
 
