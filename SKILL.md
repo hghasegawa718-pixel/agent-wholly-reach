@@ -296,7 +296,7 @@ agent-wholly-reach auth set weibo --cookie "SUB=...; SUBP=..."
 agent-wholly-reach run weibo_session_deep --platform weibo --authorized -- --post-id <mid> --output-dir out
 ```
 
-`auth status` 只显示字段名，不显示值；值只存在 `AWR_AUTH_FILE`（默认 `~/.config/agent-wholly-reach/auth.json`）。
+`auth status` 只显示字段名，不显示值；值只存在 `AWR_AUTH_FILE`。未设置时：`XDG_CONFIG_HOME` 存在则用 `$XDG_CONFIG_HOME/agent-wholly-reach/auth.json`；Windows 有 `APPDATA` 则用 `%APPDATA%\agent-wholly-reach\auth.json`；否则 `~/.config/agent-wholly-reach/auth.json`。
 
 > 长篇自写内容的回退规则见 [`references/self-written-longform-fallback-1.6.375.md`](references/self-written-longform-fallback-1.6.375.md)（`session_self_write`；不得伪造第三方来源）。
 
