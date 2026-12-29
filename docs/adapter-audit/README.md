@@ -5,6 +5,9 @@
 
 > **AWR 范围说明**：本审计覆盖 DRL `scripts/` 全部 347 个自有脚本；AWR 只有其中 333 个平台获取子集，且 333 个全部被该审计覆盖。14 个 DRL-only 脚本（研究/写作/台账工具与 `sync_roots.py`）不在 AWR 中。AWR 的 `scripts/INDEX.md` 列出实际 333 个文件。
 
+
+> **2026-12-29 计数注记**：本文的 347/333 为 2026-12-27 审计快照。之后 DRL/AWR 各新增 `research_gate.py`、`research_closure_v3.py`、`research_closure_v4.py`（各 +3），当前 tracked 脚本为 **DRL 350 / AWR 336**；本审计正文未重跑，历史覆盖数仍保留原值。
+
 ## 读文档前先记住五条判读纪律
 
 1. **`status=ok` 不等于“拿到全量业务数据”**：多数组合适配器用 `ok` 表示“本次取证流程完成”，真结果要看 `items[]/comments[]/rows_returned`、`total_hint`、`has_more`、`complete`、`stop_reason`。
