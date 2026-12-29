@@ -19,7 +19,7 @@ python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 �
 
 ## 每轮执行流程与分支处置（Agent 主规则，2026-12-27）
 
-> 这是 Agent 的执行主规则；逐脚本细节在 `docs/adapter-audit/`。README 仅面向人类的使用说明，不作为执行依据。规模：DRL **347** / AWR **333** 脚本，runtime **42**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
+> 这是 Agent 的执行主规则；逐脚本细节在 `docs/adapter-audit/`。README 仅面向人类的使用说明，不作为执行依据。规模：DRL **350** / AWR **336** 脚本，runtime **42**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
 
 ### 第 0 步：每轮开工前先回读 SKILL.md（硬闸门，R0 / R+N / 红队后 R+1 全部适用）
 
@@ -556,7 +556,7 @@ python awr.py run detective sources --query wayback   # 平台/资源地图：�
 | `SKILL.md` | 本文件：用法 + 防呆 | 你 |
 | `AGENT_CONTRACT.md` | 返回信封契约（schema/item_kind/缓存） | 你（读结果前看） |
 | `agent_wholly_reach/` | **主包**：cli / url_router / bypass_kernel / registry / channels / evidence | 运行时 |
-| `scripts/` | 333 个脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
+| `scripts/` | 336 个脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
 | `tests/` | 976 个离线测试（不联网） | 改代码后跑 |
 | `references/` | 证据/边界/历史报告 | 排查时看 |
 | `assets/` | 运行时工具 + live-receipts 历史凭证快照（打包时排除） | 运行时 |
