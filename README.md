@@ -83,7 +83,7 @@ agent-wholly-reach/
 python -m pytest -q tests/test_public_evidence.py tests/test_cli.py ...   # 离线基线全绿
 ```
 
-交付包：完整档 `dist/agent-wholly-reach.zip`（含全部历史证据、开箱即用），
+交付包（发布构建产物；源码检出可能没有 `dist/`）：完整档 `dist/agent-wholly-reach.zip`（含全部历史证据、开箱即用），
 精简档 `dist/agent-wholly-reach-slim.zip`（排除回执与 `.venv`，跑 `bootstrap.ps1` 重建环境）。
 边界见 `MANIFEST.md`。
 

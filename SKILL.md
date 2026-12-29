@@ -135,7 +135,7 @@ python awr.py domain "example.com"
 | `run <路线或脚本> [参数...]` | 直跑任意 3.0 一手源/定量/授权路线（自动注入预设子命令）或原始 `research_*.py` |
 | `resolve <URL>` / `contract` / `check` / `drift` / `verify` / `quota` / `auth` / `proxy` / `version` | 路由预判、机器契约、漂移/配额核验、凭据与代理管理 |
 
-**交付包**：`dist/*-slim.zip` 为通过 4 重隔离门禁的精简档（排除历史回执、本地缓存与 `.venv`），解压即可 `python awr.py` 直跑或运行 `bootstrap.ps1` 建虚拟环境。边界见 `MANIFEST.md`。
+**交付包（发布构建产物；源码检出可能没有 `dist/`）**：若发布包含 `dist/*-slim.zip`，它是通过 4 重隔离门禁的精简档（排除历史回执、本地缓存与 `.venv`），解压即可 `python awr.py` 直跑或运行 `bootstrap.ps1` 建虚拟环境。边界见 `MANIFEST.md`。
 
 ### AWR `find` 跨平台发现：默认全平台（2026-12-27）
 
