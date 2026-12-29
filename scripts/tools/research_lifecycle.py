@@ -48,7 +48,11 @@ def record_reread(task: Path, round_id: str, receipt: Path) -> dict:
 def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
     task=Path(task_dir); errors=[]; evs=_events(task); audits=sorted(list(task.glob("red-team-audit-r*.json"))+list((task/"receipts").glob("red-team-audit-r*.json")))
     hj=task/"receipts"/"host-journal.jsonl"
+    host_events=[]
     if not hj.is_file(): errors.append("HOST_JOURNAL_MISSING")
+    else:
+        try: host_events=[json.loads(l) for l in hj.read_text(encoding="utf-8").splitlines() if l.strip()]
+        except Exception: errors.append("HOST_JOURNAL_PARSE_FAILED")
     if not evs: errors.append("LIFECYCLE_EVENTS_MISSING")
     prompt_rounds={e.get("round"):e for e in evs if e.get("event")=="prompt_issued"}
     delivered={e.get("round"):e for e in evs if e.get("event")=="audit_delivered"}
@@ -59,10 +63,15 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
         try: a=load(p)
         except Exception: errors.append(f"AUDIT_PARSE_FAILED:{p.name}"); continue
         rd=str(a.get("round") or p.stem); final=(p,a)
+        rc0=a.get("review_context") or {}
+        if host_events:
+            sidh=str(rc0.get("subagent_session_id") or ""); bn=p.name.lower()
+            if not any(e.get("event")=="reviewer_spawned" and str(e.get("reviewer_session_id") or "")==sidh for e in host_events): errors.append(f"HOST_REVIEWER_SPAWN_MISSING:{rd}")
+            if not any(e.get("event")=="reviewer_prompt_consumed" and str(e.get("reviewer_session_id") or "")==sidh and str(e.get("round") or "")==rd for e in host_events): errors.append(f"HOST_PROMPT_CONSUMED_MISSING:{rd}")
+            if not any(e.get("event")=="reviewer_file_written" and str(e.get("reviewer_session_id") or "")==sidh and str(e.get("round") or "")==rd and Path(str(e.get("path") or "")).name.lower()==bn for e in host_events): errors.append(f"HOST_REVIEWER_FILE_WRITE_MISSING:{rd}")
         ev=delivered.get(rd)
         if not ev: errors.append(f"AUDIT_EVENT_MISSING:{rd}"); continue
         if ev.get("delivery_sha256")!=sha(p): errors.append(f"AUDIT_MUTATED:{rd}")
-        rc0=a.get("review_context") or {}
         if sessions_dir is not None:
             sid0=str(rc0.get("subagent_session_id") or "")
             if not (Path(sessions_dir)/sid0).is_dir(): errors.append(f"REVIEWER_SESSION_NOT_FOUND:{sid0}")
