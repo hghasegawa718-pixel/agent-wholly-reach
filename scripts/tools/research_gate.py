@@ -619,6 +619,34 @@ def build_closure_status(task_dir: Path, *, grounding_path: Path | None = None,
                                "unreviewed_citation_count": s.get("unreviewed_citation_count")}
     if attestation_path is not None and attestation_path.is_file():
         status["attestation"] = {"path": str(attestation_path.resolve()), "sha256": sha256_file(attestation_path)}
+    hp = task_dir / "receipts" / "reviewer-handoffs.jsonl"
+    if hp.is_file():
+        recs = []
+        for line in hp.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                try: recs.append(json.loads(line))
+                except Exception: pass
+        audits = sorted(task_dir.glob("red-team-audit-r*.json"))
+        status["reviewer_instances"] = len({str(r.get("subagent_session_id") or "") for r in recs if r.get("subagent_session_id")})
+        status["audit_rounds"] = len(audits)
+        cont = []
+        for apath in audits:
+            try:
+                aa = _load_json(apath)
+                if str((aa.get("review_context") or {}).get("reviewer_continuation_of") or ""):
+                    cont.append(str(aa.get("round") or apath.stem))
+            except Exception: pass
+        status["continuation_rounds"] = cont
+        by_round = {str(r.get("round") or ""): r for r in recs}
+        mutated = []
+        for apath in audits:
+            try: aa = _load_json(apath)
+            except Exception: continue
+            rr = str(aa.get("round") or "")
+            rec = by_round.get(rr)
+            if rec and str(rec.get("delivery_sha256") or "").lower() != sha256_file(apath):
+                mutated.append(rr)
+        status["lead_modified_audits"] = mutated
     return status
 
 
@@ -652,6 +680,9 @@ def check_closure_status(task_dir: Path, status_path: Path) -> dict:
     if actual.get("attestation") and status.get("attestation"):
         if status["attestation"].get("sha256") != actual["attestation"].get("sha256"):
             errors.append("STATUS_MISMATCH:attestation.sha256")
+    for k in ("reviewer_instances", "audit_rounds", "continuation_rounds", "lead_modified_audits"):
+        if actual.get(k) is not None and status.get(k) != actual.get(k):
+            errors.append(f"STATUS_MISMATCH:{k}")
     return {"ok": not errors, "errors": errors, "status": actual}
 
 
