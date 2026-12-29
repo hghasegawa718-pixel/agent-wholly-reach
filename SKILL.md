@@ -557,7 +557,7 @@ python awr.py run detective sources --query wayback   # 平台/资源地图：�
 | `AGENT_CONTRACT.md` | 返回信封契约（schema/item_kind/缓存） | 你（读结果前看） |
 | `agent_wholly_reach/` | **主包**：cli / url_router / bypass_kernel / registry / channels / evidence | 运行时 |
 | `scripts/` | 336 个脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
-| `tests/` | 976 个离线测试（不联网） | 改代码后跑 |
+| `tests/` | 1072 个离线测试（`pytest --collect-only -q` 收集口径；不联网） | 改代码后跑 |
 | `references/` | 证据/边界/历史报告 | 排查时看 |
 | `assets/` | 运行时工具 + live-receipts 历史凭证快照（打包时排除） | 运行时 |
 | `vendor/` | 内置运行时：cloakbrowser（含 Chromium）、scrapling、curl_cffi | 无 pip 也能跑 |
