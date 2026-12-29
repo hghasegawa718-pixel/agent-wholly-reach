@@ -508,6 +508,7 @@ def attest_closure(task_dir: Path, audit_path: Path, out_path: Path | None = Non
             errs.append(f"CLOSURE_RECEIPT_NOT_FINAL_AUDIT:{f.get('id')}")
         if f.get("id") not in resolved_set:
             errs.append(f"CLOSURE_FINDING_NOT_MAPPED:{f.get('id')}")
+    errs.extend(_rfc0006_core_errors(task_dir, audit_path))
     if errs:
         raise ValueError("CLOSURE_ATTESTATION_FAILED:" + ";".join(errs))
     fl_hash = sha256_file(task_dir / "findings-ledger.json")
@@ -554,6 +555,39 @@ def _rfc0005_audit_checks(task_dir: Path, audit_path: Path, audit: dict) -> list
     return errors
 
 
+def _rfc0006_core_errors(task_dir: Path, audit_path: Path) -> list[str]:
+    """RFC-0006 checks for handoff-enabled new cases: canonical/managed/post-review/reread/coverage."""
+    errors: list[str] = []
+    if not (task_dir / "receipts" / "reviewer-handoffs.jsonl").is_file():
+        return errors
+    try:
+        import research_rfc0006 as r6
+        fd = r6.managed_manuscript(task_dir)
+        errors.extend("MANAGED:" + e for e in fd.get("errors") or [])
+        rp = task_dir / "manuscript" / "result.json"
+        md = None
+        if rp.is_file():
+            try: md = Path(str(_load_json(rp).get("artifact_path") or ""))
+            except Exception: pass
+        if md and md.is_file():
+            pr = r6.post_review(task_dir, audit_path, md)
+            errors.extend("POSTREVIEW:" + e for e in pr.get("errors") or [])
+        rr = r6.reread_chain(task_dir)
+        errors.extend("REREAD:" + e for e in rr.get("errors") or [])
+        cv = r6.reviewer_coverage(task_dir)
+        errors.extend("COVERAGE:" + e for e in cv.get("errors") or [])
+        # prompt/audit canonical check if prompt file present
+        m = re.search(r"red-team-audit-r(\d+)\.json$", audit_path.name)
+        if m:
+            pp = task_dir / f"redteam-prompt-r{m.group(1)}.txt"
+            if pp.is_file():
+                pv = r6.validate_prompt(pp, audit_path)
+                errors.extend("PROMPT:" + e for e in pv.get("errors") or [])
+    except Exception as e:
+        errors.append(f"RFC0006_CHECK_FAILED:{type(e).__name__}")
+    return errors
+
+
 def check_closure_attestation(task_dir: Path, att_path: Path) -> dict:
     errors: list[str] = []
     if not att_path.is_file():
@@ -569,6 +603,7 @@ def check_closure_attestation(task_dir: Path, att_path: Path) -> dict:
         errors.append("CLOSURE_AUDIT_CHANGED")
     if ap.is_file():
         errors.extend(_rfc0005_audit_checks(task_dir, ap, _load_json(ap)))
+        errors.extend(_rfc0006_core_errors(task_dir, ap))
     if not flp.is_file():
         errors.append("FINDINGS_LEDGER_MISSING")
     elif sha256_file(flp) != att.get("findings_ledger_sha256_settled"):
@@ -652,6 +687,43 @@ def build_closure_status(task_dir: Path, *, grounding_path: Path | None = None,
             if rec and str(rec.get("delivery_sha256") or "").lower() != sha256_file(apath):
                 mutated.append(rr)
         status["lead_modified_audits"] = mutated
+        try:
+            import research_rfc0006 as r6
+            import research_rfc0005 as r5
+            rp = task_dir / "manuscript" / "result.json"
+            md = None
+            if rp.is_file():
+                try: md = Path(str(_load_json(rp).get("artifact_path") or ""))
+                except Exception: pass
+            if final_audit and md and md.is_file():
+                pr = r6.post_review(task_dir, final_audit, md)
+                status["post_review_edits"] = not bool(pr.get("ok"))
+            else:
+                status["post_review_edits"] = True
+            status["managed_manuscript_ready"] = bool(r6.managed_manuscript(task_dir).get("ok"))
+            gb = False
+            if md and md.is_file():
+                msha = sha256_file(md)
+                for gp in task_dir.glob("receipts/grounding*.json"):
+                    try:
+                        gj = _load_json(gp)
+                        if str(gj.get("manuscript_sha256") or "").lower() == msha:
+                            gb = True
+                    except Exception: pass
+            status["grounding_bound"] = gb
+            try:
+                status["closure_ok"] = bool(attestation_path is not None and attestation_path.is_file() and check_closure_attestation(task_dir, attestation_path).get("ok"))
+            except Exception:
+                status["closure_ok"] = False
+            if md and md.is_file() and (task_dir / "research-state.json").is_file():
+                refs = r5.references_audit(md, task_dir / "research-state.json")
+                status["references_actual"] = refs.get("entries")
+                status["orphan_sources"] = refs.get("orphan_sources")
+            else:
+                status["references_actual"] = None
+                status["orphan_sources"] = []
+        except Exception as e:
+            status["rfc0006_status_error"] = type(e).__name__
     return status
 
 
@@ -685,7 +757,7 @@ def check_closure_status(task_dir: Path, status_path: Path) -> dict:
     if actual.get("attestation") and status.get("attestation"):
         if status["attestation"].get("sha256") != actual["attestation"].get("sha256"):
             errors.append("STATUS_MISMATCH:attestation.sha256")
-    for k in ("reviewer_instances", "audit_rounds", "continuation_rounds", "lead_modified_audits"):
+    for k in ("reviewer_instances", "audit_rounds", "continuation_rounds", "lead_modified_audits", "post_review_edits", "managed_manuscript_ready", "grounding_bound", "closure_ok", "references_actual", "orphan_sources"):
         if actual.get(k) is not None and status.get(k) != actual.get(k):
             errors.append(f"STATUS_MISMATCH:{k}")
     return {"ok": not errors, "errors": errors, "status": actual}

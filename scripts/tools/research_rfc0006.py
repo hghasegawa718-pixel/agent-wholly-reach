@@ -101,15 +101,70 @@ def delivery_preflight(task_dir: Path, final_md: Path | None=None, audit_path: P
     audits=_audits(task); final=audit_path or (audits[-1] if audits else None)
     if not audits: errors.append("DELIVERY_PREFLIGHT_MISSING:redteam_audits")
     if final is None or not Path(final).is_file(): errors.append("DELIVERY_PREFLIGHT_MISSING:final_audit")
-    for name,needles in [("findings_ledger",["findings-ledger.json"]),("closure",["closure-attestation.json"]),("status",["status.json"]),("evidence_pack",["evidence-pack.json"]),("grounding",["grounding"])]:
-        if name=="grounding":
-            if not list(task.glob("receipts/grounding*.json")): errors.append("DELIVERY_PREFLIGHT_MISSING:grounding")
-        elif not (task/needles[0]).is_file(): errors.append(f"DELIVERY_PREFLIGHT_MISSING:{name}")
-    if final and Path(final).is_file() and final_md and Path(final_md).is_file():
-        pr=post_review(task,Path(final),Path(final_md)); errors+=["POSTREVIEW:"+e for e in pr["errors"]]
+    for name,needle in [("findings_ledger","findings-ledger.json"),("closure","closure-attestation.json"),("status","status.json"),("evidence_pack","evidence-pack.json")]:
+        if not (task/needle).is_file(): errors.append(f"DELIVERY_PREFLIGHT_MISSING:{name}")
+    gp=sorted(task.glob("receipts/grounding*.json"))
+    if not gp: errors.append("DELIVERY_PREFLIGHT_MISSING:grounding")
+    md=Path(final_md) if final_md else None
+    if md is None:
+        rp=task/"manuscript/result.json"
+        if rp.is_file():
+            try:
+                rr=load(rp); md=Path(str(rr.get("artifact_path") or ""))
+            except Exception: pass
+    # reread chain
+    rr=v_reread=reread_chain(task)
+    errors+=["REREAD:"+e for e in rr.get("errors") or []]
+    # post-review and reviewer coverage
+    if final and Path(final).is_file() and md and md.is_file():
+        pr=post_review(task,Path(final),md); errors+=["POSTREVIEW:"+e for e in pr["errors"]]
     cov=reviewer_coverage(task); errors+=["COVERAGE:"+e for e in cov["errors"]]
-    rc=reread_chain(task, [s.split("-r")[-1] for s in cov.get("audit_rounds") and []]) if False else None
-    return {"ok":not errors,"errors":errors,"managed":mm,"coverage":cov}
+    # grounding-to-final content binding
+    md_sha=sha(md) if md and md.is_file() else ""
+    bound=False; hard_ok=False
+    for g in gp:
+        try:
+            gj=load(g)
+            if str(gj.get("manuscript_sha256") or "").lower()==md_sha and md_sha:
+                bound=True
+                s=gj.get("summary") if isinstance(gj.get("summary"),dict) else gj
+                if s.get("hard_pass") is True: hard_ok=True
+        except Exception: pass
+    if gp and not bound: errors.append("GROUNDING_NOT_BOUND_TO_FINAL_SHA")
+    if gp and bound and not hard_ok: errors.append("GROUNDING_HARD_PASS_FALSE")
+    # closure/status machine ok
+    try:
+        import research_gate as gate
+        if (task/"closure-attestation.json").is_file():
+            cr=gate.check_closure_attestation(task,task/"closure-attestation.json")
+            if not cr.get("ok"): errors += ["CLOSURE:"+e for e in cr.get("errors") or ["FAILED"]]
+        if (task/"status.json").is_file():
+            sr=gate.check_closure_status(task,task/"status.json")
+            if not sr.get("ok"): errors += ["STATUS:"+e for e in sr.get("errors") or ["FAILED"]]
+    except Exception as e:
+        errors.append(f"GATE_CHECK_FAILED:{type(e).__name__}")
+    # evidence pack content/hash coverage
+    try:
+        import research_rfc0005 as v5
+        maxr=0
+        for ap in audits:
+            m=re.search(r"red-team-audit-r(\d+)\.json$", ap.name)
+            if m: maxr=max(maxr,int(m.group(1)))
+        if maxr and (task/"evidence-pack.json").is_file():
+            ep=v5.evidence_pack_closure(task,maxr,task/"evidence-pack.json")
+            for e in ep.get("errors") or []: errors.append("EVIDENCE_PACK:"+e)
+    except Exception as e:
+        errors.append(f"PACK_CHECK_FAILED:{type(e).__name__}")
+    # reference metrics (informational + missing/gap are errors for new delivery)
+    refs={"entries":0,"used_s_ids":0,"source_count":0,"orphan_sources":[],"number_gaps":[]}
+    try:
+        import research_rfc0005 as v5
+        if md and md.is_file() and (task/"research-state.json").is_file():
+            refs=v5.references_audit(md,task/"research-state.json")
+            for e in refs.get("errors") or []: errors.append("REFERENCES:"+e)
+    except Exception as e:
+        errors.append(f"REFERENCES_CHECK_FAILED:{type(e).__name__}")
+    return {"ok":not errors,"errors":errors,"managed":mm,"coverage":cov,"reread":rr,"references":refs,"grounding_bound":bound}
 
 def main(argv=None)->int:
     ap=argparse.ArgumentParser(description="RFC-0006 canonical redteam prompt/audit, R+1 reread, managed manuscript and preflight")
