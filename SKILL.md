@@ -17,6 +17,12 @@ python awr.py route --platform xiaohongshu --need comments  # 查看五层访问
 python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 引擎直跑
 ```
 
+## 范围与通用 enforcement 降级（harness 无关）
+- **AWR 只做证据获取层**：产出原始回执/正文/评论/视频帧等证据，不自行做研究结论、不自行判定红队 pass/closure、不产出最终研究 accepted。需要研究/核验/成稿时转 DRL。
+- **AWR 不是交付 guard**：AWR 没有 gateway present guard 时，其输出只能是证据/草稿，不得标 `accepted`、`host-enforced` 或 `fail-closed`。若与 DRL 同用，最终交付的 `enforcement_level` 由 DRL gateway/宿主 adapter 决定（`host-enforced | gateway-enforced | advisory`），AWR 不提升等级。
+- **通用降级**：无可阻止 present/export 的宿主 hook → 不得称 host-enforced；仅能经受控 gateway/MCP/沙箱导出时才是 gateway-enforced；只有可选 CLI/工具且 agent 可任意写文件/读签名 key 时为 advisory，输出只能 `unattested_draft`。Gateway 的 state/receipts/signing key 必须在 workspace 外（`DRL_GATEWAY_HOME` 或宿主配置），AWR 不复制策略、不默认假定任何特定 harness。
+- 下文出现的“DRL 红队闭环/closure/status/closure-delivery 必须 ok”只适用于 **DRL case 把 AWR 当取证后端时**；AWR standalone 用户只按证据回执与失败/边界披露执行。
+
 ## 每轮执行流程与分支处置（Agent 主规则，2026-12-27）
 
 > 这是 Agent 的执行主规则；逐脚本细节在 `docs/adapter-audit/`。README 仅面向人类的使用说明，不作为执行依据。规模：DRL **350** / AWR **336** 脚本，runtime **42**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
@@ -50,7 +56,7 @@ python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 �
 | 搜索结果少 / 为空 | 看是否走了 360→Yahoo/索引 fallback；保留 `source/via`；必要时换关键词/平台原生搜索 | 不要把第三方索引/推荐流当平台全量 |
 | 写操作 / 本地改状态 | 复制到隔离目录、备份、算前后 hash/ledger、再验证写入 | 不要直接改唯一源；不要无回执写入 |
 | AWR 找不到某能力 | 查 `CAPABILITY_MATRIX.md`；14 个 DRL-only 研究/写作/台账工具不在 AWR | 不要把“AWR 没有”当成整套实现不存在 |
-| 研究初稿/结论是否可信 | **DRL：先写完整长文 → 独立红队通读全文 → 对每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 及“模糊/论证不清”点开启新一轮 R+1 实质调查（回源、补原件、复算、反证）→ 重写 → 再开新一轮红队；直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付** | **只改措辞、缩句、删 findings 视为未修复**；不要拿旧 `pass`、packet、摘要或自评代替红队；无红队可用/待补证写 `red_team_pending`/`blocked` |
+| 研究初稿/结论是否可信（仅 DRL case） | **DRL：先写完整长文 → 独立红队通读全文 → 对每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 及“模糊/论证不清”点开启新一轮 R+1 实质调查（回源、补原件、复算、反证）→ 重写 → 再开新一轮红队；直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付** | **只改措辞、缩句、删 findings 视为未修复**；不要拿旧 `pass`、packet、摘要或自评代替红队；无红队可用/待补证写 `red_team_pending`/`blocked` |
 | **豆瓣小组 403 `need_permission` / 登录跳转** | **先验出口 IP**：curl 200 且 JSON 有 `title/content` 才跑；否则切手机热点/住宅宽带/干净代理；干净 IP 仍 403 再考虑授权会话 | **不要连续重试、不要当空结果、不要用机房/VPS/免费代理或只换 UA/CloakBrowser** |
 
 ### 重点情况：豆瓣 IP 风控（小组话题/评论）
@@ -65,7 +71,7 @@ curl.exe -sS -m 20 -A "Mozilla/5.0" -H "Referer: https://m.douban.com/" -w "`nHT
 ### 第四步：证据与交付
 - `status=ok`/exit 0/health ok **不等于全量或目标成功**；先看 `items/comments_returned`、`total_hint`、`has_more`、`complete/stop_reason`、`via/attempts`。
 - `CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST` 不等于 LIVE；把失败、边界、降级与时间写进回执，不把 403/空样本写成 0 条或“已看完”。
-- **DRL 红队闭环（不可跳，必须实质调查）**：证据充分 → 先写完整长文 → 交独立红队通读全文 → **红队返回后，每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 以及任何“表述模糊/论证不清/证据薄弱”之处，都必须开启新一轮 R+1 调查**：回源、补原件、查存档/API、复算、反向检索或找相反来源，新增/修订回执与证据卡，再重写长文、派新一轮红队。**只改措辞、缩句、换软词或删 findings = 未修复**；质疑不成立也要给证据性反证；找不到新证据就保留缺口并标 `red_team_pending`/`blocked`。直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付；新原件或中心级反例使旧 `pass` 立即失效。详见下方“红队闭环闸门”。
+- **DRL case 的红队闭环（仅 DRL 使用 AWR 时；AWR standalone 不执行）**：证据充分 → 先写完整长文 → 交独立红队通读全文 → **红队返回后，每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 以及任何“表述模糊/论证不清/证据薄弱”之处，都必须开启新一轮 R+1 调查**：回源、补原件、查存档/API、复算、反向检索或找相反来源，新增/修订回执与证据卡，再重写长文、派新一轮红队。**只改措辞、缩句、换软词或删 findings = 未修复**；质疑不成立也要给证据性反证；找不到新证据就保留缺口并标 `red_team_pending`/`blocked`。直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付；新原件或中心级反例使旧 `pass` 立即失效。详见下方“红队闭环闸门”。
 - 交付前查：证据是否来自源平台？是否有原始回执/哈希/命令？结论是否只引用实际读过/看过/听过的内容？写操作是否在隔离副本验证？
 - 文档导航：[ROLES.md](docs/adapter-audit/ROLES.md) · [RUNTIME_CRAWLER_GUIDE.md](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md) · [PLATFORM_LIVE_MATRIX.md](docs/adapter-audit/PLATFORM_LIVE_MATRIX.md) · [CAPABILITY_MATRIX.md](docs/adapter-audit/CAPABILITY_MATRIX.md) · [ANTI_MISTAKES.md](docs/adapter-audit/ANTI_MISTAKES.md) · [CATALOG.md](docs/adapter-audit/CATALOG.md) · [VERIFICATION_GAPS.md](docs/adapter-audit/VERIFICATION_GAPS.md)；逐脚本细节在 `docs/adapter-audit/groups/`。
 
