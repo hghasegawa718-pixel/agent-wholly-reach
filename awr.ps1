@@ -1,5 +1,5 @@
 # UTF-8 safe launcher for agent-wholly-reach on Windows.
-#   .\awr.ps1 find "AI副业 亏钱" --platforms bilibili,zhihu --filter-junk auto
+#   .\awr.ps1 find "AI副业 亏钱" --platforms bilibili,zhihu --filter-junk
 # Forces UTF-8 on the console so Chinese platform names and snippets stop garbling
 # (default GBK console mangles output that is UTF-8 on the wire).
 $ErrorActionPreference = 'Stop'

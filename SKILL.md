@@ -436,9 +436,9 @@ python scripts/runtime/research_camoufox.py --health     # camoufox 状态
 python scripts/runtime/research_crawl4ai.py --health     # chromium+patchright 状态
 ```
 
-## 七条工程防呆（踩过的坑，别再踩）
+## 八条工程防呆（踩过的坑，别再踩）
 
-0. **中文参数必须用 `.\drl.ps1`**：裸 `python scripts/drl.py start --question "中文"` 在 Windows 会落盘成乱码（`娴嬭瘯闂`）。PowerShell 里一律走 `./drl.ps1`。
+0. **中文参数必须用 `.\awr.ps1`**：裸 `python awr.py ... "中文"` 在 Windows 可能受控制台编码影响。AWR 的全部命令在 PowerShell 里一律走 `./awr.ps1`（如 `./awr.ps1 find "关键词" --format md`）；若在 DRL skill 目录下运行 DRL 的研究命令，才使用 DRL 自己的 `drl.ps1`。
 
 
 1. **cp314t wheel 陷阱**：PyPI 的 free-threaded wheel（`cp314-cp314t-win_amd64`）在标准 Python 3.14 上**加载即炸**（numpy 实测）。装包只认 `cp314-cp314-win_amd64` 或 `py3-none-any`。
