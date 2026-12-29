@@ -80,6 +80,7 @@ COMMANDS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "gate": ("research_gate.py", (), "Research reliability gates: reread receipt, redteam check, findings ledger, ledger/time/exemption checks"),
     "redteam": ("research_gate.py", ("redteam",), "Canonical red-team audit/prompt gates (alias for gate redteam-*)"),
     "closure": ("research_closure_v3.py", (), "RFC-0003 closure: reviewer independence, reread timing, final grounding/state/report, closure manifest"),
+    "closure4": ("research_closure_v4.py", (), "RFC-0004 audit closure: packet provenance, per-finding receipt, fresh refetch, plan/proofreading, closure pack"),
     "start": ("drl.py", (), "One-command task bootstrap: init runtime.sqlite + research-state.json + workbench"),
     # 2.0 Access layers
     "doctor": ("research_access_doctor.py", (), "Per-boundary readiness matrix across all access layers"),
