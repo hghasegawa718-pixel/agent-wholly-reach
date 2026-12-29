@@ -149,7 +149,7 @@ python awr.py domain "example.com"
 ## 反墙：平台不可读 / 不可达时怎么走（3.2）
 
 墙上失败不是"内容不存在"。每条链路都会返回 `bypass.attempts`（逐级结果）与 `fallback_chain`（下一步可试什么），
-**看不到正文时先看这两处，别急着换平台**。判定表与实测矩阵另见 `deep-research-loop/references/anti-wall-3.2.md`。
+**看不到正文时先看这两处，别急着换平台**。判定表与实测矩阵另见 `../deep-research-loop/references/anti-wall-3.2.md`（DRL skill）。
 
 ```bash
 # 1. 先问：是平台封我，还是我这台机到不了？(DNS/TCP/TLS/HTTP 四段 + 三桶分类)
@@ -447,7 +447,7 @@ python scripts/runtime/research_crawl4ai.py --health     # chromium+patchright �
 4. **crawl4ai 浏览器启动**：**不要**用 `executable_path`（0.9.6 已删）或 `chrome_channel`（仍找 headless-shell）——用 **CDP 模式**（适配器已封装：自启 chromium `--remote-debugging-port` → `/json/version` → `browser_mode="cdp"`）。
 5. **patchright 浏览器布局**：需要 `vendor/pw-browsers/chromium-1248/chrome-win64/chrome.exe` 的 junction——适配器 `pw_browsers_layout()` 首跑自建，**打包时 junction 被跳过是正常的**。
 6. **改适配器内容会破坏 hash 锁定测试**：跑测试拿 `E - expected / E + actual` 对，把测试里的旧 sha256 写回；**不要**改 fixture hash（那是取证证据）。
-7. **sync 规则**：`scripts/sync_roots.py --check` 必须报 `no drift`；新增适配器要手动复制到 AWR（sync 只同步两边都有的同名文件）。
+7. **sync 规则**：`../deep-research-loop/scripts/sync_roots.py --check`（在 DRL skill 目录下运行 `python ../deep-research-loop/scripts/sync_roots.py --check`） 必须报 `no drift`；新增适配器要手动复制到 AWR（sync 只同步两边都有的同名文件）。
 
 ## vendor 结构速查
 
@@ -465,7 +465,7 @@ vendor/
 
 ## 侦探模式（OSINT 公开信息调查）
 
-> 完整方法论在 `references/osint-playbook.md`（目标类型 → 工具链 → 证据格式 → 报告结构）。
+> 完整方法论在 `../deep-research-loop/references/osint-playbook.md`（DRL skill 的 OSINT playbook）（目标类型 → 工具链 → 证据格式 → 报告结构）。
 > 这里只放 agent 上手用的速查。
 
 ### 工具矩阵（vendor/runtime/osint 已随包分发，零安装）
