@@ -50,7 +50,7 @@ python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 �
 | 搜索结果少 / 为空 | 看是否走了 360→Yahoo/索引 fallback；保留 `source/via`；必要时换关键词/平台原生搜索 | 不要把第三方索引/推荐流当平台全量 |
 | 写操作 / 本地改状态 | 复制到隔离目录、备份、算前后 hash/ledger、再验证写入 | 不要直接改唯一源；不要无回执写入 |
 | AWR 找不到某能力 | 查 `CAPABILITY_MATRIX.md`；14 个 DRL-only 研究/写作/台账工具不在 AWR | 不要把“AWR 没有”当成整套实现不存在 |
-| 研究初稿/结论是否可信 | **DRL：先写完整长文 → 独立红队通读全文 → 对每个 BLOCKER/MODERATE/NIT 及“模糊/论证不清”点开启新一轮 R+1 实质调查（回源、补原件、复算、反证）→ 重写 → 再开新一轮红队；直到 `pass` 且无未解决项才交付** | **只改措辞、缩句、删 findings 视为未修复**；不要拿旧 `pass`、packet、摘要或自评代替红队；无红队可用/待补证写 `red_team_pending`/`blocked` |
+| 研究初稿/结论是否可信 | **DRL：先写完整长文 → 独立红队通读全文 → 对每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 及“模糊/论证不清”点开启新一轮 R+1 实质调查（回源、补原件、复算、反证）→ 重写 → 再开新一轮红队；直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付** | **只改措辞、缩句、删 findings 视为未修复**；不要拿旧 `pass`、packet、摘要或自评代替红队；无红队可用/待补证写 `red_team_pending`/`blocked` |
 | **豆瓣小组 403 `need_permission` / 登录跳转** | **先验出口 IP**：curl 200 且 JSON 有 `title/content` 才跑；否则切手机热点/住宅宽带/干净代理；干净 IP 仍 403 再考虑授权会话 | **不要连续重试、不要当空结果、不要用机房/VPS/免费代理或只换 UA/CloakBrowser** |
 
 ### 重点情况：豆瓣 IP 风控（小组话题/评论）
@@ -65,7 +65,7 @@ curl.exe -sS -m 20 -A "Mozilla/5.0" -H "Referer: https://m.douban.com/" -w "`nHT
 ### 第四步：证据与交付
 - `status=ok`/exit 0/health ok **不等于全量或目标成功**；先看 `items/comments_returned`、`total_hint`、`has_more`、`complete/stop_reason`、`via/attempts`。
 - `CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST` 不等于 LIVE；把失败、边界、降级与时间写进回执，不把 403/空样本写成 0 条或“已看完”。
-- **DRL 红队闭环（不可跳，必须实质调查）**：证据充分 → 先写完整长文 → 交独立红队通读全文 → **红队返回后，每个 BLOCKER/MODERATE/NIT 以及任何“表述模糊/论证不清/证据薄弱”之处，都必须开启新一轮 R+1 调查**：回源、补原件、查存档/API、复算、反向检索或找相反来源，新增/修订回执与证据卡，再重写长文、派新一轮红队。**只改措辞、缩句、换软词或删 findings = 未修复**；质疑不成立也要给证据性反证；找不到新证据就保留缺口并标 `red_team_pending`/`blocked`。直到 `pass` 且无未解决项才可交付；新原件或中心级反例使旧 `pass` 立即失效。详见下方“红队闭环闸门”。
+- **DRL 红队闭环（不可跳，必须实质调查）**：证据充分 → 先写完整长文 → 交独立红队通读全文 → **红队返回后，每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 以及任何“表述模糊/论证不清/证据薄弱”之处，都必须开启新一轮 R+1 调查**：回源、补原件、查存档/API、复算、反向检索或找相反来源，新增/修订回执与证据卡，再重写长文、派新一轮红队。**只改措辞、缩句、换软词或删 findings = 未修复**；质疑不成立也要给证据性反证；找不到新证据就保留缺口并标 `red_team_pending`/`blocked`。直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付；新原件或中心级反例使旧 `pass` 立即失效。详见下方“红队闭环闸门”。
 - 交付前查：证据是否来自源平台？是否有原始回执/哈希/命令？结论是否只引用实际读过/看过/听过的内容？写操作是否在隔离副本验证？
 - 文档导航：[ROLES.md](docs/adapter-audit/ROLES.md) · [RUNTIME_CRAWLER_GUIDE.md](docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md) · [PLATFORM_LIVE_MATRIX.md](docs/adapter-audit/PLATFORM_LIVE_MATRIX.md) · [CAPABILITY_MATRIX.md](docs/adapter-audit/CAPABILITY_MATRIX.md) · [ANTI_MISTAKES.md](docs/adapter-audit/ANTI_MISTAKES.md) · [CATALOG.md](docs/adapter-audit/CATALOG.md) · [VERIFICATION_GAPS.md](docs/adapter-audit/VERIFICATION_GAPS.md)；逐脚本细节在 `docs/adapter-audit/groups/`。
 
@@ -556,7 +556,7 @@ python awr.py run detective sources --query wayback   # 平台/资源地图：�
 | `SKILL.md` | 本文件：用法 + 防呆 | 你 |
 | `AGENT_CONTRACT.md` | 返回信封契约（schema/item_kind/缓存） | 你（读结果前看） |
 | `agent_wholly_reach/` | **主包**：cli / url_router / bypass_kernel / registry / channels / evidence | 运行时 |
-| `scripts/` | 289 个适配器脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
+| `scripts/` | 333 个脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
 | `tests/` | 976 个离线测试（不联网） | 改代码后跑 |
 | `references/` | 证据/边界/历史报告 | 排查时看 |
 | `assets/` | 运行时工具 + live-receipts 历史凭证快照（打包时排除） | 运行时 |
