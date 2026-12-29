@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RFC-0011 External DRL Trust Gateway: portable JSON-RPC/CLI core with external hash-chained receipts."""
 from __future__ import annotations
-import argparse, base64, hashlib, hmac, json, os, sys, time
+import argparse, base64, hashlib, hmac, json, os, sys, time, shlex, subprocess
 from pathlib import Path
 import research_lifecycle as lc
 import research_e2e_admission as adm
@@ -68,6 +68,14 @@ def _policy():
 
 def _policy_allow(action):
     pol=_policy(); allow=pol.get("allow_actions") or []
+    if pol.get("policy_command"):
+        try:
+            cmd=shlex.split(str(pol["policy_command"])) if isinstance(pol["policy_command"],str) else list(pol["policy_command"])
+            cp=subprocess.run(cmd,input=json.dumps({"action":action,"policy":pol}),text=True,capture_output=True,timeout=10)
+            out=json.loads((cp.stdout or "").strip() or "{}")
+            return bool(out.get("allow")) and cp.returncode==0,pol
+        except Exception:
+            return False,pol
     if "*" in allow or action in allow: return True,pol
     return (pol.get("default","deny")=="allow"),pol
 
@@ -137,6 +145,27 @@ def dispatch(method: str, params: dict):
     if method in ("gateway.verify_lease","verify_lease"): return verify_lease(**params)
     return {"ok":False,"errors":[f"UNKNOWN_METHOD:{method}"]}
 
+MCP_TOOLS=["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit","capabilities","verify_receipts","issue_lease","verify_lease"]
+
+def serve_mcp():
+    for line in sys.stdin:
+        if not line.strip(): continue
+        try:
+            req=json.loads(line); rid=req.get("id"); method=req.get("method"); params=req.get("params") or {}
+            if method=="initialize": res={"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"drl-trust-gateway","version":"0.1.0"}}
+            elif method in ("notifications/initialized","initialized"):
+                if rid is None: continue
+                res={}
+            elif method=="tools/list": res={"tools":[{"name":n,"description":"DRL gateway "+n,"inputSchema":{"type":"object"}} for n in MCP_TOOLS]}
+            elif method=="tools/call":
+                name=str(params.get("name") or "").removeprefix("gateway."); result=dispatch(name,params.get("arguments") or {}); res={"content":[{"type":"text","text":json.dumps(result,ensure_ascii=False)}],"isError":not bool(result.get("ok",True))}
+            else:
+                out={"jsonrpc":"2.0","id":rid,"error":{"code":-32601,"message":f"Method not found: {method}"}}; sys.stdout.write(json.dumps(out,ensure_ascii=False)+"\n"); sys.stdout.flush(); continue
+            out={"jsonrpc":"2.0","id":rid,"result":res}
+        except Exception as e: out={"jsonrpc":"2.0","id":None,"error":{"code":-32603,"message":str(e)}}
+        sys.stdout.write(json.dumps(out,ensure_ascii=False)+"\n"); sys.stdout.flush()
+    return 0
+
 def serve_jsonrpc():
     for line in sys.stdin:
         if not line.strip(): continue
@@ -160,9 +189,10 @@ def main(argv=None)->int:
         if name=="seal": p.add_argument("--final-md"); p.add_argument("--lease-token")
         if name=="present_verify": p.add_argument("--path",required=True); p.add_argument("--lease-token")
     c=sub.add_parser("capabilities"); c.add_argument("--adapter",default="generic"); c.add_argument("--hooks",default=""); c.add_argument("--can-block-present",action="store_true")
-    sub.add_parser("verify_receipts"); sub.add_parser("serve_jsonrpc")
+    sub.add_parser("verify_receipts"); sub.add_parser("serve_jsonrpc"); sub.add_parser("mcp")
     ns=ap.parse_args(argv)
     if ns.cmd=="serve_jsonrpc": return serve_jsonrpc()
+    if ns.cmd=="mcp": return serve_mcp()
     d=vars(ns); cmd=d.pop("cmd"); d.pop("rpc",None)
     if cmd=="capabilities": res=capabilities(adapter=d.get("adapter","generic"),hooks=[x for x in str(d.get("hooks","")).split(",") if x],can_block_present=d.get("can_block_present",False))
     elif cmd=="verify_receipts": res=verify_receipts()
