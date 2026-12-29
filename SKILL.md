@@ -128,7 +128,7 @@ python awr.py domain "example.com"
 | `platforms [--probe [all\|平台名]]` / `route --platform P [--need K]` | 查看全部社媒及 3.0 领域与四层访问阶梯；`--probe` 实测刷新"当下哪些平台真能读"（缓存 1h） |
 | `boundaries` / `walls [平台] [--text\|--compact]` | 逐边界实时就绪矩阵（`research_access_doctor.py`）与八面墙状态 |
 | `locate` / `doctor` | 跨宿主（Antigravity / Codex / 同级目录）定位与环境自检 |
-| **`find <关键词> [--platforms ...] [--filter-junk off\|auto\|strict] [--city C] [--limit N] [--format ...] [--save PATH]`** | 跨平台中文/全球关键词并发检索（**30+ 平台**，含 zhihu/xiaohongshu/douyin/wechat/weibo/bilibili/tieba/douban/youtube/reddit/x/github/hn…），默认剔除引流与推广垃圾（`quality` 段如实报出），带逐平台边界诊断与 `fallback_chain` |
+| **`find <关键词> [--platforms ...] [--filter-junk] [--city C] [--limit N] [--format ...] [--save PATH]`** | 跨平台中文/全球关键词并发检索（**30+ 平台**，含 zhihu/xiaohongshu/douyin/wechat/weibo/bilibili/tieba/douban/youtube/reddit/x/github/hn…），默认不过滤；加 `--filter-junk` 才剔除引流与推广垃圾（`quality.dropped_as_junk` 如实报出），带逐平台边界诊断与 `fallback_chain` |
 | `search <主题> [--sources S] [--limit N] [--format ...] [--save PATH]` | 检索 6 学术源 + 5 专题源 |
 | `whois` / `email` / `domain` / `history` / `feed` / `comments` | OSINT、历史快照、RSSHub、小红书游客评论 |
 | `channels [--platform X] [--access-mode M] [--check] [--compact]` | 查通道表、按访问层筛选或核验全脚本完整性 |
@@ -157,9 +157,9 @@ python awr.py doctor                        # 逐边界就绪矩阵（含出口�
 python awr.py walls --text                  # 八面墙的当下状态与建议动作
 python awr.py platforms --probe all         # 实测刷新平台可读矩阵（缓存 1h）
 
-# 2. 检索：平台不再只有 7 个，且默认剔除引流垃圾
+# 2. 检索：平台不再只有 7 个；默认不过滤，--filter-junk 才剔除引流垃圾
 python awr.py find "AI副业 亏钱 劝退" --platforms bilibili,zhihu,xiaohongshu,douyin
-python awr.py find "..." --platforms wechat,weibo --filter-junk strict   # off|auto|strict
+python awr.py find "..." --platforms wechat,weibo --filter-junk   # boolean flag; default no filtering
 
 # 3. 正文：六级传输链（direct→json_state→jina→wayback→cors→bing cache）
 python awr.py get "https://36kr.com/" --format md      # 被安全检测挡时自动走 jina，正文进 documents[].text_full_file
