@@ -196,6 +196,8 @@ def main(argv=None)->int:
     d=vars(ns); cmd=d.pop("cmd"); d.pop("rpc",None)
     if cmd=="capabilities": res=capabilities(adapter=d.get("adapter","generic"),hooks=[x for x in str(d.get("hooks","")).split(",") if x],can_block_present=d.get("can_block_present",False))
     elif cmd=="verify_receipts": res=verify_receipts()
-    else: res=dispatch(cmd,d)
+    else:
+        if cmd in ("prompt_issue","reviewer_event","reread"): d["round_id"]=d.pop("round",None)
+        res=dispatch(cmd,d)
     print(json.dumps(res,ensure_ascii=False,indent=2)); return 0 if res.get("ok",True) else 1
 if __name__=="__main__": raise SystemExit(main())
