@@ -381,7 +381,7 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
    历史探针（`*_probe_*`、`*_boundary_*`、`*_gate_*` + 数字后缀）已按轮次清理，`run` 点名前先 `ls scripts/`。
 7. **`EGRESS_BLOCKED` 才换代理**，`WALL_*` 换镜像/换路。两者已在 bypass 链路按 body 内容区分（gzip 解压后判墙）。
 8. **知乎问题页 3 个答案是上限不是故障**：想拿更多只有登录态（`z_c0`）；专栏和热评匿名仍可读。
-9. **Windows 用 `.wr.ps1`**（内置 `chcp 65001` + `PYTHONUTF8=1`）；JSON 走 `--payload -`，别用 PS heredoc。
+9. **Windows 用 `.wr.ps1`**（内置 `chcp 65001` + `PYTHONUTF8=1`）；AWR 命令用命令行 flags，JSON 输出重定向到文件，别用 PS heredoc。
 10. **跑测试不联网**：`AWR_BYPASS=0`、`AWR_NO_ESCALATE=1`（DRL 侧 `DRL_NO_EGRESS_RETRY=1`），全量绿才是改动的通行证。
 
 ## 两个具体的坑（实测确认）
