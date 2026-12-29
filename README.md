@@ -44,11 +44,11 @@ agent-wholly-reach/
 ├── SKILL.md                  # 技能正文/执行闸门
 ├── docs/
 │   ├── README.md             # 文档总入口
-│   └── adapter-audit/        # 与 DRL 同源的 347 脚本全量审计
-│       ├── README.md         # 审计总则、组合、判读纪律（含 AWR 333 子集说明）
+│   └── adapter-audit/        # 与 DRL 同源的 350 脚本全量审计
+│       ├── README.md         # 审计总则、组合、判读纪律（含 AWR 336 子集说明）
 │       ├── CAPABILITY_MATRIX.md / ANTI_MISTAKES.md / CATALOG.md
-│       └── groups/           # 8 组逐脚本报告（AWR 333 个全部在 DRL 347 审计内）
-├── scripts/                  # 333 个平台获取脚本（见 scripts/INDEX.md）
+│       └── groups/           # 8 组逐脚本报告（AWR 336 个全部在 DRL 350 审计内）
+├── scripts/                  # 336 个自有脚本（333 个平台获取/共享基础 + 3 个 gate/closure 工具；见 scripts/INDEX.md）
 ├── agent_wholly_reach/       # AWR CLI 引擎
 ├── assets/ / references/ / vendor/ / tests/
 ├── awr.py / awr.ps1          # 主入口
@@ -75,7 +75,7 @@ agent-wholly-reach/
 - 逐平台能力、正确用法与边界看 [`CAPABILITY_MATRIX.md`](docs/adapter-audit/CAPABILITY_MATRIX.md)、[`PLATFORM_LIVE_MATRIX.md`](docs/adapter-audit/PLATFORM_LIVE_MATRIX.md) 与 [`groups/`](docs/adapter-audit/groups/)；不要凭记忆或单个空样本判死适配器。
 - 典型边界：抖音/小红书/Instagram/视频号等评论常是有界样本，需选有公开数据的样本并看 `total_hint/has_more/complete`；微信视频号客户端链需本机微信；X/Reddit 部分路线需会话或有界窗口；第三方索引/Reader/免费导出只能作 fallback。
 - 环境/出口：先查 `awr.py walls`、`doctor`；豆瓣小组 403 先换干净出口（见顶部“豆瓣 IP 风控”）；遇到登录墙/CAPTCHA/付费墙就记录边界，不绕过。
-- 全量审计入口：`docs/adapter-audit/README.md`（DRL 347 / AWR 333 子集）、[`VERIFICATION_GAPS.md`](docs/adapter-audit/VERIFICATION_GAPS.md)。
+- 全量审计入口：`docs/adapter-audit/README.md`（DRL 350 / AWR 336 子集）、[`VERIFICATION_GAPS.md`](docs/adapter-audit/VERIFICATION_GAPS.md)。
 
 ## 测试与构建
 
