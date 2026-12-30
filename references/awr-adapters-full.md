@@ -85,10 +85,8 @@
 | `research_fetch_fallback` |  | --browser, --browser-wait-ms, --no-cors, --no-jina, --no-proxy-retry, --no-wayback, --prefer, --preview | Fetch a page through a ladder of transports instead of givin |
 | `research_fetch_shim` |  | --accept-wall, --api, --no-proxy-retry, --preview, --proxy, --save, --timeout, --want | One transport call that changes route inside itself instead  |
 | `research_fetcher_sh` |  | --endpoint, --output-dir, --params-json, --probe, --proxy, --refresh-catalog, --send, --timeout | Plan one fetcher.sh licensed social-data request; send only  |
-| `research_firecrawl` | ✓ | --base, --output-dir, --timeout, --url, --wait | Firecrawl self-hosted adapter — optional 4th extraction laye |
 | `research_fliggy_jina_detail` |  | --item, --output-dir, --proxy, --timeout | Read a public Fliggy item detail page through Jina Reader as |
 | `research_frontier` |  |  | Optional source-duty review over existing runtime gaps/notes |
-| `research_gallery_dl` | ✓ | --cookies-from-browser, --debug, --download, --list-presets, --max, --output-dir, --preset, --proxy |  |
 | `research_generic_article` | ✓ | --favor-recall, --jina-min, --min-chars, --no-js, --output-dir, --proxy, --timeout, --url | Generic article extraction: any URL -> clean text, via trafi |
 | `research_github` | ✓ | --limit, --mode, --output-dir, --owner, --path, --query, --repo, --state | GitHub adapter — anonymous read of repos, files, issues, and |
 | `research_global_breadth` |  | --delay, --langs, --max-records, --max-results, --mode, --output-dir, --proxy, --query |  |

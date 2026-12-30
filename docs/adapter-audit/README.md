@@ -3,10 +3,9 @@
 > 依据：本轮对 DRL `scripts/` 下 **347/347** 个自有脚本（`.py/.mjs`，排除 `vendor/node_modules/__pycache__/assets`）逐个读源码、CLI 参数、输出契约，并在当时做了当前实测（LIVE / CLI_HELP / COMPILE / IMPORT / OFFLINE_TEST；未引用历史回执替代当前验证）。完整逐脚本细节见 [`CATALOG.md`](CATALOG.md)、[`CAPABILITY_MATRIX.md`](CAPABILITY_MATRIX.md)、[`ANTI_MISTAKES.md`](ANTI_MISTAKES.md) 与 `groups/*.md`（本目录）（8 组，347/347）；当前记录见 `_adapter-audit/receipts/`（审计工作区）。本轮未改 DRL/AWR 仓库源码，未 commit/push。
 
 
-> **AWR 范围说明**：本审计覆盖 DRL `scripts/` 全部 347 个自有脚本；AWR 只有其中 333 个平台获取子集，且 333 个全部被该审计覆盖。14 个 DRL-only 脚本（研究/写作/台账工具与 `sync_roots.py`）不在 AWR 中。AWR 的 `scripts/INDEX.md` 列出实际 333 个文件。
+> **2026-12-29 计数注记**：本文的 347/333 为 2026-12-27 审计快照。之后 DRL/AWR 各新增 `research_gate.py`、`research_closure_v3.py`、`research_closure_v4.py`（各 +3），2026-12-30 实际自有脚本为 **DRL 353 / AWR 337**（含随后新增的 Word 导出/受控工作台工具；审计快照计数仍为旧值）；本审计正文未重跑，历史覆盖数仍保留原值。
 
-
-> **2026-12-29 计数注记**：本文的 347/333 为 2026-12-27 审计快照。之后 DRL/AWR 各新增 `research_gate.py`、`research_closure_v3.py`、`research_closure_v4.py`（各 +3），当前 tracked 脚本为 **DRL 350 / AWR 336**；本审计正文未重跑，历史覆盖数仍保留原值。
+> **2026-12-30 清理注记**：已删除 Firecrawl Docker 栈、Lightpanda WSL、Camoufox 适配器、gallery-dl 外部可执行适配器、browser-use 源码残留及安装器模式。下文/ `groups/`/`CATALOG.md` 是历史快照；当前能力以 `RUNTIME_CRAWLER_GUIDE.md`、`../../references/crawler-toolchain.md` 与实际 `../../scripts/INDEX.md` 为准。
 
 ## 读文档前先记住五条判读纪律
 

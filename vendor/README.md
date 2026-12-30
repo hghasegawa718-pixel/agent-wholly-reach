@@ -1,104 +1,72 @@
-# vendor 依赖关系图（两个 skill 通用）
+# vendor 依赖关系图（DRL / AWR 自包含版；2026-12-30 清理）
 
-> 2026-12-14 重组；2026-12-26 增补 9 工具网页爬虫栈。本文件是 vendor 目录的唯一权威说明——**改 vendor 结构必须先改这里**。完整清单/调用见 [references/crawler-toolchain.md](../references/crawler-toolchain.md)。
+> 本文件是 vendor 结构的权威说明。运行期只使用随 skill 分发的 Python 包、Node 包与二进制；**不要求 Docker、WSL2、系统 Node、系统 gallery-dl、联网拉镜像或运行时安装**。工具清单见 [references/crawler-toolchain.md](../references/crawler-toolchain.md)。
 
-## 一、目录树
+## 一、目录（清理后的运行结构）
 
 ```
 vendor/
 ├── runtime/                        Python 运行时（放进 sys.path 或隔离子进程）
-│   ├── crawl4ai/Lib/site-packages/ 170 包：crawl4ai 0.9.6 + scrapper-tool 4.7.1
-│   │                              + browser-use 1.0.12 + camoucat 0.5 的完整依赖闭包
-│   │                              （numpy/pillow/pydantic/litellm/patchright/tiktoken…）
-│   ├── extract/Lib/site-packages/  20 包：trafilatura 2.4 + markdown-this + readability
-│   ├── scrapling/                 scrapling 0.5.1 本体 + playwright 1.64 + patchright
-│   ├── scrapy/Lib/site-packages/  Scrapy 2.20.0 隔离运行时（Twisted/lxml/parsel 等，子进程）
-│   ├── markitdown/Lib/site-packages/ MarkItDown 0.1.10 + docx/pptx/xlsx/pdf/outlook 转换依赖（子进程）
-│   ├── autoscraper/Lib/site-packages/ AutoScraper 1.1.14（仅包，复用 extract 的 requests/bs4/lxml）
-│   └── osint/                     sherlock + maigret + holehe + openosint（132 包，
-│                                  16 工具 + MCP；适配器自动注入 bin/PYTHONPATH）
-│                                  （顶层即 site-packages，无 Lib/ 包装）
-├── browser/                       浏览器二进制
-│   ├── chromium/                  Chromium 146（cloakbrowser 构建，chrome.exe 536MB）
-│   ├── lightpanda/                lightpanda-linux-x86_64（74MB ELF，WSL2 执行）
-│   └── camoucat/                  Camoufox Firefox（可选：research_camoufox.py --install）
+│   ├── crawl4ai/Lib/site-packages/ Crawl4AI 0.9.6 + scrapper-tool 4.7.1 等依赖闭包
+│   │                               （含 patchright、litellm 等；未使用的 browser-use/camoufox 仅可能作为传递依赖存在，不是活跃适配器）
+│   ├── extract/Lib/site-packages/  trafilatura + markdown-this + readability 等
+│   ├── scrapling/                 Scrapling 0.5.1 + playwright/patchright driver（含随包 node.exe）
+│   ├── scrapy/Lib/site-packages/  Scrapy 2.20.0 隔离运行时
+│   ├── markitdown/Lib/site-packages/ MarkItDown 0.1.10 + docx/pptx/xlsx/pdf/outlook
+│   ├── autoscraper/Lib/site-packages/ AutoScraper 1.1.14（复用 extract 依赖）
+│   └── osint/                     sherlock/maigret/holehe/openosint 等 OSINT runtime
+├── browser/
+│   └── chromium/                  Chromium（chrome.exe）供 Crawl4AI/浏览器档使用
 ├── node/
-│   ├── mdream/package/            mdream 2.2.1（JS 包 + win32-x64-msvc native binding）
-│   └── crawlee/                   Crawlee 4.0.2 npm 运行时（CheerioCrawler；Node ≥22.15）
-├── tools/                         通用 CLI 二进制（2026-12-26）
+│   ├── mdream/package/            mdream 2.2.1 + win32-x64-msvc native binding
+│   └── crawlee/                   Crawlee 4.0.2（CheerioCrawler）；复用 vendor 内 playwright driver 的 node.exe
+├── tools/
 │   └── curl-impersonate/          curl-impersonate 2.5.0 win x86_64 + curl_chrome*.bat
-│                                  （Windows 二进制来自 lexiforest/curl-impersonate；源码克隆为 lwthiker）
-├── deploy/firecrawl/              本地 Docker Compose 部署（firecrawl_local_stack.py 生成；仅 127.0.0.1:3002）
-├── upstream/                      9 个网页爬取 GitHub 仓库的 --depth 1 源码对照（firecrawl/crawl4ai/
-│                                  browser-use/crawlee/scrapy/markitdown/Scrapling/
-│                                  autoscraper/curl-impersonate；不直接导入）
-└── pw-browsers/                   playwright 布局 junction 层（crawl4ai 适配器首跑自建）
+├── pw-browsers/                   playwright/patchright 布局 junction（适配器首跑自建）
+└── upstream/                      可选源码对照（不直接导入；见下）
 ```
+
+**2026-12-30 已删除**：`browser/lightpanda/`（WSL2 ELF）、`deploy/firecrawl/`（Docker Compose）、`upstream/firecrawl/`、`upstream/browser-use/`（已废弃源码残骸）。对应适配器与安装模式同步移除，见 crawler-toolchain 文档。
 
 ## 二、适配器 ↔ vendor 依赖矩阵
 
-| 适配器（scripts/runtime/） | runtime/crawl4ai | runtime/extract | runtime/scrapling | browser/chromium | browser/lightpanda | node/mdream | 备注 |
-|---|---|---|---|---|---|---|---|
-| `research_extract.py` | — | ✅ | ✅(lxml) | — | — | — | 纯 Python 提取 |
-| `research_mdream.py` | — | — | —(node) | — | — | ✅ | 用 vendor 内 node.exe |
-| `research_scraptool.py` | ✅ | ✅ | ✅ | — | — | — | curl-cffi 指纹梯子 |
-| `research_crawl4ai.py` | ✅ | ✅ | ✅ | ✅ | — | — | CDP 模式，patchright 引擎 |
-| `research_browser_use.py` | ✅ | ✅ | ✅ | ✅ | — | — | 需 LLM key（NEED_SETUP 否则） |
-| `research_camoufox.py` | ✅ | ✅ | ✅ | — | — | — | 浏览器本体按需 `--install` |
-| `research_lightpanda.py` | — | — | — | — | ✅ | — | WSL2 + ELF |
-| `research_scrapy.py` | — | — | — | — | — | runtime/scrapy | Scrapy 2.20.0 隔离 Spider，HTML/HTTP |
-| `research_crawlee.py` (+`_runner.mjs`) | — | — | — | — | — | runtime/node/crawlee | crawlee 4.0.2 CheerioCrawler；Node ≥22.15 |
-| `research_markitdown.py` | — | — | — | — | — | runtime/markitdown | MarkItDown 0.1.10 文档→Markdown；无 JS |
-| `research_autoscraper.py` | — | ✅(deps) | — | — | — | runtime/autoscraper | AutoScraper 1.1.14 需样本/模型 |
-| `research_curl_impersonate.py` | — | — | — | — | — | tools/curl-impersonate | curl-impersonate 2.5.0 CLI 指纹；仅 HTTP |
-
-## 三、sys.path 契约（所有适配器必须遵守）
-
-1. **顺序**：`runtime/crawl4ai` → `runtime/extract` → `runtime/scrapling` → `runtime/scrapling`（顶层）
-2. **scrapling 特殊**：`vendor/runtime/scrapling` 直接加入（没有 `Lib/site-packages` 层）
-3. **playwright/patchright 唯一性**：
-   - `runtime/crawl4ai` 里**只有 patchright**（crawl4ai 0.9 默认引擎）
-   - `runtime/scrapling` 里是 `playwright 1.64 + patchright`
-   - **不要**在任一 runtime 里再放第二个 playwright（2026-12-14 删除了重复份，省 232MB）
-4. **chromium 解析顺序**（adapters 内置）：本 skill `vendor/browser/chromium` → 兄弟 skill 的 `vendor/browser/chromium`（AWR 单装时走 fallback）
-
-## 四、浏览器启动三条路径（按适配器）
-
-| 适配器 | 引擎 | 启动方式 |
+| 适配器（scripts/runtime/） | 运行依赖（全部随 skill） | 备注 |
 |---|---|---|
-| crawl4ai | patchright | `subprocess` 启动 chromium `--headless=new --remote-debugging-port=<随机>` → 轮询 `/json/version` → CDP 连接（**不用 headless-shell**） |
-| browser-use | patchright | `Browser(executable_path=chromium)` |
-| camoufox | camoucat | `camoucat fetch` 下载到 `browser/camoucat`，`CAMOUCAT_PATH` 指向它 |
-| lightpanda | WSL | `wsl -d <distro> -- /mnt/c/.../lightpanda fetch <url> --dump markdown`（冷启动自动重试一次） |
+| `research_extract.py` | runtime/extract | 纯 Python 正文提取 |
+| `research_mdream.py` | node/mdream + vendor 内 node.exe | 不依赖系统 Node；旧审计曾超时，使用前实测 |
+| `research_scraptool.py` | runtime/crawl4ai + extract + scrapling | curl_cffi TLS 指纹梯子 |
+| `research_crawl4ai.py` | runtime/crawl4ai + browser/chromium + pw-browsers | CDP JS 渲染→Markdown，无需 LLM key |
+| `research_scrapling.py` | runtime/scrapling（自动回退） | fast/js 等由随包 runtime；不要求外部 venv |
+| `research_browser_render.py` | runtime/scrapling/crawl4ai 中 Playwright/Patchright + chromium | 无头浏览器 |
+| `research_scrapy.py` | runtime/scrapy | 隔离 Spider；静态 HTML |
+| `research_crawlee.py` + runner | node/crawlee + vendor node.exe | CheerioCrawler；静态 HTML |
+| `research_markitdown.py` | runtime/markitdown | 文档→Markdown；非 JS 浏览器 |
+| `research_autoscraper.py` | runtime/autoscraper + runtime/extract | 需样本/模型 |
+| `research_curl_impersonate.py` | tools/curl-impersonate | 原生 curl 指纹；无 JS |
+| `research_media_full_read.py` / `research_video_ytdlp.py` | `assets/runtime-tools/{yt-dlp.exe,asr,ocr}` + `assets/agent-reach/runtime-tools` 内随包归档 | 不依赖系统 ffmpeg/ASR；OCR/ASR 只作辅助，`complete=false` |
+| `research_cloakbrowser.py` | skill `assets/agent-reach/` 自带 wheelhouse 与浏览器归档；`research_agent_reach_setup.py` 用 `--no-index` 离线安装并解包自带浏览器到 `~/.agent-reach/tools/cloakbrowser/venv` | 不要求系统预装；适配器默认查同一路径，`CLOAKBROWSER_PYTHON` 可覆盖 |
 
-## 五、精简记录（2026-12-14）
+已移除：Firecrawl（Docker）、Lightpanda（WSL2）、Camoufox 适配器（外部 2.4GB 下载）、gallery-dl（系统可执行文件）、browser-use（LLM key）。Crawl4AI 传递依赖目录内的包不删除，也不注册为独立能力。
 
-| 动作 | 节省 |
-|---|---|
-| 删 crawl4ai-runtime 内重复 playwright（保留 patchright） | 232MB（两 skill 合计） |
-| 删 AWR vendor/cloakbrowser-chromium（DRL fallback 接管） | 536MB |
-| 删 __pycache__/.chm/包内 tests+docs | 492MB |
-| live-receipts 证据压成 archive（移出 skill） | 2.8GB → 1.9GB zip |
-| 删 scrapper-runtime（与 crawl4ai-runtime 同闭包重复） | 1.4GB |
+## 三、sys.path / 浏览器契约
 
-## 六、加新工具的规则（防呆）
+1. 适配器自行把随包 runtime 加入 `sys.path` 或隔离子进程 `PYTHONPATH`；主进程无需全局安装。
+2. `runtime/crawl4ai` 与 `runtime/scrapling` 各自封装 patchright/playwright，不要互相覆盖版本；新适配器先测导入隔离。
+3. Chromium 解析顺序：本 skill `vendor/browser/chromium` → 兄弟 skill 的 path（共享部署时）；单装 AWR 时随包复制或 junction。
+4. Crawl4AI 用 `subprocess` 启 chromium `--remote-debugging-port` → `/json/version` → `mode=cdp`，不用 headless-shell。`pw-browsers` junction 缺失时由适配器重建。
+5. Node 包调用优先随包 `node.exe`；不要假设系统 PATH 有 Node/npm。
 
-1. **先查 Windows/Py3.14 wheel**：`cp314-cp314-win_amd64` 优先；`cp314t`（free-threaded）**在标准解释器上加载会炸**（numpy 实测），只有纯 Python 包可以容忍
-2. **依赖解析用 pip 闭包**：`pip install <pkg> --target <tmp> -i 清华镜像`（比手工剥洋葱快 10 倍；PyPI 官方源在本机 SSL 会间歇断流，脚本要带 8 次重试）
-3. **放哪**：
-   - 纯 Python 栈 → `runtime/<name>/Lib/site-packages`
-   - 浏览器二进制 → `browser/<name>`
-   - JS 包 → `node/<name>`
-4. **适配器必须**：`--health`（JSON）+ `--json`（信封）+ NEED_SETUP 提示（缺依赖时给一条可复制的安装命令）
-5. **同步 AWR**：适配器复制一份，runtime 目录复制一份（或 junction），`sync_roots.py --check` 必须 no drift
-6. **hash 锁定测试**：改适配器内容会让 tests 里的 sha256 断言失效——跑测试拿 `- expected/+ actual` 对，写回测试常量
+## 四、2026-12-30 精简与历史
 
+- 删除 Firecrawl 上游源码 36.2 MiB、Lightpanda 74.2 MiB、browser-use 源码 4.6 MiB、deploy/firecrawl 生成物；删除 5 个非自包含适配器脚本及 Firecrawl generic/查询路由。
+- `scripts/setup_crawler_runtimes.py` 仅做离线 7/7 自检，不再提供 `--install`；不下载、不 clone、不调 pip/npm/git。
+- **未删除** `runtime/crawl4ai` 依赖闭包中的 camoufox/camoucore 等第三方包，也未动 `%LOCALAPPDATA%` 用户缓存或 Docker 外部资产。
+- 历史精简记录（2026-12-14 去重、移 archive 等）保留在 git 历史及 `_adapter-audit`，不再把旧 `browser-use`/`lightpanda`/`camoufox` 当活跃工具。
 
-## 七、2026-12-26 网页爬虫栈增补（9 工具全覆盖）
+## 五、维护规则
 
-- 上游克隆：`vendor/upstream/<name>` 共 9 个（见 [references/crawler-toolchain.md](../references/crawler-toolchain.md) 的 commit/license/状态表）。
-- 新增适配器/服务脚本（均在 `scripts/runtime/`，由 `scripts/sync_roots.py` 同步到 AWR）：`research_scrapy.py`、`research_crawlee.py`+`research_crawlee_runner.mjs`、`research_markitdown.py`、`research_autoscraper.py`、`research_curl_impersonate.py`、`firecrawl_local_stack.py`；`research_deep_doc.py` 的 `markitdown_view` 已优先使用 vendored MarkItDown；既有 `research_firecrawl.py` 补 `--health`。
-- 已存在并复用、不重复安装：crawl4ai（0.9.6）、browser-use（1.0.12）、Scrapling（0.5.1）、curl_cffi（经 scrapper-tool/`research_scraptool.py`）。Firecrawl 由 REST 客户端 `research_firecrawl.py` + `scripts/runtime/firecrawl_local_stack.py` 管理本地 Docker 栈；2026-12-26 已启动并实测 `/v2/scrape` 返回 `example.com` Markdown（958 chars）。
-- AWR 本地新增 vendor 子目录用 junction 指向 DRL canonical（`upstream/`、`tools/`、`runtime/{scrapy,markitdown,autoscraper}`、`node/crawlee`），避免重复占盘；独立打包 AWR 时应复制这些目录或运行 `scripts/setup_crawler_runtimes.py --install`。
-- 校验：`python scripts/setup_crawler_runtimes.py --check`（8/8 OK）。
-- 上游完整 CLI 透传：`python scripts/runtime/research_upstream_cli.py --list`（Scrapy/MarkItDown/Scrapling/browser-use/Crawl4AI crwl/Crawlee CLI）。
+1. 新运行层必须随发布包自包含；不得新增 Docker/WSL/系统服务/外部大文件下载作为运行时前提。
+2. 纯 Python → `runtime/<name>/Lib/site-packages`；浏览器 → `browser/<name>`；JS → `node/<name>`；独立 CLI → `tools/<name>`。
+3. 适配器提供 `--health`、`--json`，缺依赖时明确报 `NEED_SETUP`，不得自动联网安装。
+4. AWR/DRL 共有适配器必须同时维护；改完运行 `python scripts/sync_roots.py --check`、`setup_crawler_runtimes.py --check --json` 与相关 pytest。
+5. 上游 `vendor/upstream/<name>`（清理后 crawl4ai/crawlee/scrapy/markitdown/Scrapling/autoscraper/curl-impersonate）仅供源码对照/许可证，不是运行依赖，也不是安装目标。

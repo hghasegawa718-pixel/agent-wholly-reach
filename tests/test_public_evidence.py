@@ -1973,54 +1973,6 @@ def test_topic_sources_registered():
         assert name in mod.SOURCES, name
 
 
-def test_firecrawl_adapter_uses_v2_and_is_optional():
-    """Self-hosted Firecrawl uses /v2/scrape (v1 returns 404). It is opt-in only.
-
-    Measured 2026-11-29 on a 5-container self-hosted stack:
-        example.com         200, 1.1s, 156 chars
-        wikipedia RAG       200, 2.0s, 86,052 chars
-        quotes.toscrape/js  200, 1.2s, 143 chars  (Crawl4AI gets 1,463)
-    """
-    import ast
-
-    from agent_wholly_reach.doctor import find_script
-
-    script = find_script("research_firecrawl.py")
-    assert script is not None
-    ast.parse(script.read_text(encoding="utf-8"))
-    src = script.read_text(encoding="utf-8")
-    assert "/v2/scrape" in src
-    assert "AGPL-3.0" in src
-    # it must never vendor source, only call the REST API
-    assert "urllib.request" in src
-
-    ga = find_script("research_generic_article.py")
-    assert ga is not None
-    ga_src = ga.read_text(encoding="utf-8")
-    assert "firecrawl_extract" in ga_src
-    # the 4th tier must be gated on the env var, not default-on
-    assert 'FIRECRAWL_URL' in ga_src
-    assert 'os.environ.get("FIRECRAWL_URL"' in ga_src or "FIRECRAWL_URL" in ga_src
-
-
-def test_firecrawl_is_a_fourth_tier_not_a_replacement():
-    """The default 3-tier chain must be intact; Firecrawl only runs after all three fail."""
-    from agent_wholly_reach.doctor import find_script
-
-    ga = find_script("research_generic_article.py")
-    assert ga is not None
-    lines = ga.read_text(encoding="utf-8").splitlines()
-    src = "\n".join(lines)
-    # all original tiers still present
-    assert "jina_extract" in src
-    assert "crawl4ai_extract" in src
-    assert "jina" in src and "crawl4ai" in src
-    # firecrawl appears inside the final failure branch, after crawl4ai
-    idx_c4 = src.find("crawl4ai_extract(args.url")
-    idx_fc = src.find("firecrawl_extract(args.url")
-    assert idx_c4 >= 0 and idx_fc > idx_c4, (idx_c4, idx_fc)
-
-
 def test_scrapling_adapter_is_optional_and_bsd3():
     """Scrapling (D4Vinci/Scrapling, BSD-3) adds TLS impersonation + CF solving.
 
@@ -2045,21 +1997,19 @@ def test_scrapling_adapter_is_optional_and_bsd3():
     assert "solve_cloudflare" in src
 
 
-def test_scrapling_is_an_optional_fifth_tier():
-    """The default chain stays dependency-free; Scrapling only runs when configured."""
+def test_scrapling_is_optional_without_firecrawl():
+    """Jina -> Crawl4AI -> Scrapling -> nodriver; removed external Firecrawl has no branch."""
     from agent_wholly_reach.doctor import find_script
 
     ga = find_script("research_generic_article.py")
     assert ga is not None
     src = ga.read_text(encoding="utf-8")
     assert "scrapling_extract" in src
-    assert 'SCRAPLING_PYTHON' in src
-    # 5 tiers in order
+    assert "firecrawl_extract" not in src and "FIRECRAWL_URL" not in src
     idx_jina = src.find("jina_extract(args.url")
     idx_c4 = src.find("crawl4ai_extract(args.url")
-    idx_fc = src.find("firecrawl_extract(args.url")
     idx_sc = src.find("scrapling_extract(args.url")
-    assert 0 <= idx_jina < idx_c4 < idx_fc < idx_sc, (idx_jina, idx_c4, idx_fc, idx_sc)
+    assert 0 <= idx_jina < idx_c4 < idx_sc, (idx_jina, idx_c4, idx_sc)
 
 
 def test_instagram_child_replies_use_body_field_and_parent_link():

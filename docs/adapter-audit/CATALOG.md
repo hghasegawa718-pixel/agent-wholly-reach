@@ -1,4 +1,6 @@
-# DRL/AWR 全量脚本审计目录（347/347）
+# DRL/AWR 全量脚本审计目录（2026-12-27 历史快照；2026-12-30 清理）
+
+> **2026-12-30 清理注记**：Firecrawl、Lightpanda、Camoufox、gallery-dl 的外部依赖适配器及 browser-use 源码残留已删除；本文件保留 2026-12-27 对其余工具的历史观测。当前运行时以 `RUNTIME_CRAWLER_GUIDE.md`、`references/crawler-toolchain.*` 和实际 `scripts/INDEX.md` 为准。
 
 > **2026-12-29 计数注记**：本目录的 347/347 与 333 是 2026-12-27 历史审计快照；当前 tracked 为 DRL 350 / AWR 336（各新增 3 个 gate/closure 工具）。
 
@@ -227,8 +229,6 @@
 | `scripts/adapters/misc/research_delivery_coverage.py` | E_misc_and_domestic_vertical | Optional explicit claim disposition checks; never semantic approval. |
 | `scripts/adapters/misc/research_domain_recon.py` | E_misc_and_domestic_vertical | Domain reconnaissance: subdomains, host/IP pairs and mail records, without an API key. |
 | `scripts/adapters/misc/research_feedgrab.py` | E_misc_and_domestic_vertical | Read any URL through feedgrab's CLI and normalise it into our receipt format. |
-| `scripts/adapters/misc/research_firecrawl.py` | E_misc_and_domestic_vertical | Firecrawl self-hosted adapter — optional 4th extraction layer via REST. |
-| `scripts/adapters/misc/research_gallery_dl.py` | E_misc_and_domestic_vertical | Read public gallery/post METADATA from 100+ sites via vendored gallery-dl. |
 | `scripts/adapters/misc/research_generic_article.py` | E_misc_and_domestic_vertical | Generic article extraction: any URL -> clean text, via trafilatura. |
 | `scripts/adapters/misc/research_gravatar.py` | E_misc_and_domestic_vertical | Email -> public profile via Gravatar, without disclosing the address. |
 | `scripts/adapters/misc/research_holehe.py` | E_misc_and_domestic_vertical | Email registration OSINT via holehe. |
@@ -341,11 +341,9 @@
 | `scripts/tools/research_state.py` | G_root_access_tools_engine | Cooperative research-state writer: prior-byte snapshots, ID preservation, key-stable appends. |
 | `scripts/tools/research_workbench.py` | G_root_access_tools_engine | Ensure a detached, loopback-only, read-only research workbench. |
 | `scripts/runtime/_safe_extract.py` | H_runtime | Safe, ZipSlip-checked, user-scoped archive extraction helper for research scripts. |
-| `scripts/runtime/firecrawl_local_stack.py` | H_runtime | Manage the optional local Firecrawl self-hosted API stack (Docker Compose, localhost:3002). |
 | `scripts/runtime/research_autoscraper.py` | H_runtime | AutoScraper adapter - learn lightweight HTML extraction rules from a few wanted samples. |
 | `scripts/runtime/research_boundary_refresh_1197.py` | H_runtime | One-shot interface-level boundaries observed in turn 1197. |
 | `scripts/runtime/research_browser_render.py` | H_runtime | Headless-browser renderer: the last rung for pages that ship no data in the HTML. |
-| `scripts/runtime/research_camoufox.py` | H_runtime | Camoufox/camoucat bridge: the Firefox-based anti-detect browser, optional tier. |
 | `scripts/runtime/research_cloakbrowser.py` | H_runtime | CloakBrowser adapter — stealth Chromium that passes bot detection. |
 | `scripts/runtime/research_crawl4ai.py` | H_runtime | Crawl4AI vendor tier: LLM-optimized Markdown extraction with a real browser. |
 | `scripts/runtime/research_crawlee.py` | H_runtime | Crawlee adapter - Node.js Crawlee 4 (CheerioCrawler) HTTP/HTML crawl, bounded same-domain follow. |
@@ -358,7 +356,6 @@
 | `scripts/runtime/research_fetch_fallback.py` | H_runtime | Fetch a page through a ladder of transports instead of giving up at the first wall. |
 | `scripts/runtime/research_fetch_shim.py` | H_runtime | One transport call that changes route inside itself instead of failing the adapter. |
 | `scripts/runtime/research_jina_reader.py` | H_runtime | Public Jina Reader transport with the official China mirror first. |
-| `scripts/runtime/research_lightpanda.py` | H_runtime | Lightpanda bridge: run the vendored Linux binary inside WSL2 and fetch pages |
 | `scripts/runtime/research_logged_browser.py` | H_runtime | Read a public or user-authorized page in the local persistent browser. |
 | `scripts/runtime/research_markitdown.py` | H_runtime | MarkItDown adapter - convert local documents or one URL to Markdown via Microsoft MarkItDown. |
 | `scripts/runtime/research_mdream.py` | H_runtime | mdream bridge: the fastest HTML->Markdown converter (Rust core, zero deps), |

@@ -56,7 +56,6 @@ BODY_READERS: dict[str, tuple[str, ...]] = {
     # listing it empty keeps the parent-domain walk from claiming a wrong adapter.
 
     "bilibili": ("bilibili_article", "bilibili_article_media", "bilibili_article_wbi_tree"),
-    "firecrawl": ("firecrawl",),
     "generic": ("generic_article",),
     "nodriver": ("nodriver",),
     "rsshub": ("rsshub_feed",),

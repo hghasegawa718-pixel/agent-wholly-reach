@@ -1,51 +1,9 @@
 {
  "schema": "drl-awr-crawler-toolchain-v1",
- "updated": "2026-12-26",
- "scope": "8 web-crawling projects (browser-use removed: requires LLM key; scrcpy excluded: Android screen mirroring, not web crawling)",
- "notes": "upstream/ holds full source snapshots; runtimes under vendor/runtime,node,tools are executable layers; adapters under scripts are wrapped once and synced to DRL/AWR. Internal SDKs/service entrypoints are not re-wrapped to avoid duplicates. Upstream-native CLIs for scrapy/markitdown/Scrapling/browser-use/crawl4ai/crawlee are exposed verbatim through scripts/runtime/research_upstream_cli.py (no duplicated crawl logic).",
+ "updated": "2026-12-30",
+ "scope": "7 self-contained web-crawling projects. Removed: Firecrawl (Docker), Lightpanda (WSL2), Camoufox (external ~2.4GB download), gallery-dl (system executable), browser-use (LLM key).",
+ "notes": "Only bundled Python/Node/runtime assets are used. No runtime download, clone, pip/npm install, Docker, WSL, or external service manager is part of this stack. Upstream clones are optional source references; executable runtimes live under vendor/runtime,node,tools.",
  "tools": [
-  {
-   "key": "firecrawl",
-   "repo": "firecrawl/firecrawl",
-   "commit": "f9f78beab42ab2d645514b072b978137822a5146",
-   "license": "AGPL-3.0",
-   "status": "integrated",
-   "runtime_mode": "local_docker_selfhost",
-   "runtime_paths": [
-    "vendor/deploy/firecrawl",
-    "vendor/upstream/firecrawl"
-   ],
-   "version": "ghcr.io/firecrawl/firecrawl:latest (prebuilt) + playwright/nuq-postgres; API on 127.0.0.1:3002",
-   "adapter": "scripts/adapters/misc/research_firecrawl.py",
-   "stack_manager": "scripts/runtime/firecrawl_local_stack.py",
-   "awr_alias": "firecrawl",
-   "upstream_entrypoints": [
-    {
-     "name": "apps/api (Node service)",
-     "handling": "service_runtime via firecrawl_local_stack.py"
-    },
-    {
-     "name": "apps/playwright-service-ts",
-     "handling": "service_runtime (container)"
-    },
-    {
-     "name": "apps/nuq-postgres",
-     "handling": "database container"
-    },
-    {
-     "name": "apps/local Rust single binary",
-     "handling": "alternative runtime not installed; Docker full stack chosen"
-    },
-    {
-     "name": "apps/*-sdk",
-     "handling": "not duplicated; plugin uses REST /v2/scrape directly"
-    },
-    {
-     "name": "npx firecrawl-cli",
-     "handling": "cloud/local CLI not vendored; adapter covers local API"
-    }
-   ]
-  },
   {
    "key": "crawl4ai",
    "repo": "unclecode/crawl4ai",
@@ -215,11 +173,17 @@
   }
  ],
  "upstream_cli_bridge": "scripts/runtime/research_upstream_cli.py",
- "last_audit_2026_12_27": {
+ "last_audit_2026_12_30": {
   "guide": "docs/adapter-audit/RUNTIME_CRAWLER_GUIDE.md",
-  "health_checker": "scripts/setup_crawler_runtimes.py --check",
-  "health": "9/9 OK",
-  "current_notes": "CloakBrowser live example.com ok; crawl4ai health ok; Scrapling fast live ok via vendor runtime; browser-use needs LLM key; Camoufox browser not installed; mdream offline timeout; fetch_fallback os import + browser_render --json compatibility fixed and synced.",
-  "browser_use": "removed per user request: requires LLM API key"
+  "health_checker": "scripts/setup_crawler_runtimes.py --check --json (read-only offline)",
+  "health": "7/7 OK",
+  "removed_external_runtimes": [
+   "firecrawl",
+   "lightpanda",
+   "camoufox",
+   "gallery-dl",
+   "browser-use"
+  ],
+  "notes": "Firecrawl Docker stack, Lightpanda WSL bridge, Camoufox downloader, gallery-dl external executable and dead browser-use source are removed from DRL/AWR. bundled crawl4ai dependencies such as camoufox/camoucore packages are retained."
  }
 }

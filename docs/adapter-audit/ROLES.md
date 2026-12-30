@@ -1,6 +1,6 @@
-# 工具职责与调用顺序（2026-12-27 整理）
+# 工具职责与调用顺序（2026-12-27 整理；2026-12-30 自包含清理）
 
-> 目标：先选对层，再谈反爬；**平台专用适配器优先，通用爬虫/隐身浏览器是后备，不是默认**。DRL 347 / AWR 333 脚本，runtime 42；无付费/API-key 脚本。
+> 目标：先选对层，再谈反爬；**平台专用适配器优先，通用爬虫/隐身浏览器是后备，不是默认**。历史基线 DRL 347 / AWR 333、runtime 42；2026-12-30 移除 Firecrawl/Lightpanda/Camoufox/gallery-dl 后无付费/API-key、无 Docker/WSL 运行时硬依赖。
 
 ## 1. 职务分层（由轻到重）
 
@@ -10,7 +10,7 @@
 | 2. 公开 HTTP/正文解析 | `research_fetch_shim.py`、`research_fetch_fallback.py`、`research_extract.py`、`research_mdream.py`、`research_public_reader.py`、`research_jina_reader.py` | 静态 HTML / 公开文章 / 需要自动换路（direct→json_state→jina→wayback→cors→browser） | `research_fetch_fallback` 有阶梯；必须看 `via/attempts`，不能把 Reader/索引自称 direct |
 | 3. TLS/HTTP2 指纹 | `research_scraptool.py`（curl-cffi 梯子）、`research_curl_impersonate.py`（真实 curl 指纹）、`research_scrapling.py --mode fast` | HTTP 层正常但平台按 TLS/HTTP2/UA 指纹拒绝；不需要 JS | 三者都不执行 JS；HTTP 200 薄页/挑战页不叫成功 |
 | 4. 无头 JS 渲染 | `research_browser_render.py`（先 `--check`）、`research_crawl4ai.py` | SPA/需要 JS 执行后的可见正文/Markdown；Crawl4AI 面向 Markdown 抽取 | CloakBrowser 前的一档；不要对静态页/JSON/RSS/文档启动浏览器 |
-| 5. 隐身浏览器 | **`research_cloakbrowser.py`**、`research_scrapling.py --mode js/stealth`、`research_camoufox.py`（当前 live 稳定性待查） | 平台专用适配器 + HTTP/TLS + 无头渲染均失败，且目标是公开页面、确实需要 stealth Chromium 指纹/强反爬渲染时；先用 `--check/health`，记录耗时约 16s/页和回执 | 默认/首选；静态页、JSON API、文档、批量抓取、登录墙/CAPTCHA、付费墙、已有专用适配器可用的页面；**不能承诺绕过所有反爬** |
+| 5. 隐身浏览器 | **`research_cloakbrowser.py`**（随包 assets runtime）、`research_scrapling.py --mode js/stealth` | 平台专用适配器 + HTTP/TLS + 无头渲染均失败，且目标是公开页面、确实需要 stealth Chromium 指纹/强反爬渲染时；先用 `--check/health`，记录耗时约 16s/页和回执 | 默认/首选；静态页、JSON API、文档、批量抓取、登录墙/CAPTCHA、付费墙、已有专用适配器可用的页面；**不能承诺绕过所有反爬** |
 | 6. 结构化批量 | `research_scrapy.py`、`research_crawlee.py`（+ runner） | 静态 HTML 的同域列表/规则爬取、需要 `--max-pages` 限额 | 不执行 JS；不替代单页平台适配器；不是全站无界抓取 |
 | 7. 样本规则学习 | `research_autoscraper.py --wanted ...` | 已有样本值/模型，页面是静态 HTML | 不能无样本自动发现；SPA/改版后会失效 |
 | 8. 文档/PDF/媒体 | `research_markitdown.py`、`research_pdf_text.py`/`research_pdf_layout.py`、`research_media_full_read.py`、`research_video_ytdlp.py` | 本地文档→Markdown；文本型 CID PDF；视频取证（帧/音轨/OCR 后必须视觉/听觉复核） | MarkItDown/AutoScraper 不是 JS 浏览器；视频 complete=false 不能当看完 |
@@ -43,14 +43,14 @@ python scripts/runtime/research_crawl4ai.py --health
 python scripts/runtime/research_cloakbrowser.py --url https://example.com --output-dir out/cloak --wait-ms 3000 --timeout 90
 ```
 - CloakBrowser **没有 `--json`**；读取 `out/cloak/*.json`/结果文件。
-- 同层备选：`research_scrapling.py --url ... --output-dir ... --mode js|stealth [--solve-cloudflare]`；`research_camoufox.py` 目前 health ok（AppData 浏览器缓存）但 live example.com 曾停挂，需复核后再当主档。
-- 平台专用 > 静态/HTTP > TLS 指纹 > 无头渲染 > **CloakBrowser/Scrapling stealth** > Camoufox（若可用）；每次升级记录前一层失败原因。
+- 同层备选：`research_scrapling.py --url ... --output-dir ... --mode js|stealth [--solve-cloudflare]`（使用随包 runtime；先实测当前环境）。
+- 平台专用 > 静态/HTTP > TLS 指纹 > 无头渲染 > **CloakBrowser/Scrapling stealth**；每次升级记录前一层失败原因。
 
 ## 3. 当前健康/边界快照
 
-- `python scripts/setup_crawler_runtimes.py --check` → **8/8 OK**（firecrawl、crawl4ai、crawlee、scrapy、markitdown、Scrapling、autoscraper、curl-impersonate）；browser-use 已因需 LLM key 删除。
-- LIVE：CloakBrowser example.com；Crawl4AI health/live；Scrapling `--mode fast` example.com；browser_render example；mdream 小 HTML/URL；scrapy/crawlee/curl-impersonate/scraptool/autoscraper/markitdown/lightpanda 等见 `RUNTIME_CRAWLER_GUIDE.md`。
-- 条件性：Camoufox health ok 但 live 曾挂起；`research_logged_browser.py`/`research_authorized_browser.py` 需用户授权 profile；Firecrawl 本地栈需 Docker；所有第三方索引/Reader/免费导出只能做 fallback 并明确标注。
+- `python scripts/setup_crawler_runtimes.py --check --json` → 当前预期 **7/7 OK，offline-check-only**（crawl4ai、crawlee、scrapy、markitdown、Scrapling、autoscraper、curl-impersonate）。
+- LIVE：CloakBrowser example.com；Crawl4AI health/live；Scrapling `--mode fast` example.com；browser_render example；mdream 小 HTML/URL；scrapy/crawlee/curl-impersonate/scraptool/autoscraper/markitdown 等历史回执见 `groups/`，当前限制见 `RUNTIME_CRAWLER_GUIDE.md`。
+- 条件性：`research_logged_browser.py`/`research_authorized_browser.py` 需用户授权 profile；Firecrawl 本地栈、Lightpanda、Camoufox、gallery-dl 已移除；所有第三方索引/Reader 免费导出只能做 fallback 并明确标注。
 - 全量审计/平台实测：`docs/adapter-audit/{README,CAPABILITY_MATRIX,ANTI_MISTAKES,PLATFORM_LIVE_MATRIX,VERIFICATION_GAPS,CATALOG}.md` 与 `groups/`。
 
 ## 4. 三句话防呆

@@ -1,9 +1,10 @@
 # scripts 索引（agent-wholly-reach）
-生成时间：2026-12-27 · 文件总数：**336**（.py/.mjs/.js；排除缓存/第三方）
-**AWR = 平台获取层（DRL 的子集 + gate 辅助）**；当前 336 个脚本（333 个平台获取/共享基础 + 3 个 gate/closure 工具），全部包含在 DRL 350 脚本中。
+生成时间：2026-12-30 · 文件总数：**337**（.py/.mjs/.js；排除缓存/第三方）
+**AWR = 平台获取层（DRL 的子集 + gate 辅助）**；当前 337 个自有脚本（共享适配器与 DRL 同步；已移除 Firecrawl/Lightpanda/Camoufox/gallery-dl）。
 ## 目录统计
 | 目录 | 数量 |
 |---|---:|
+| `_paths.py` | 1 |
 | `access/authorized_recipes.py` | 1 |
 | `access/research_access_doctor.py` | 1 |
 | `access/research_agent_reach.py` | 1 |
@@ -28,7 +29,7 @@
 | `adapters/jd` | 1 |
 | `adapters/kuaishou` | 8 |
 | `adapters/mafengwo` | 3 |
-| `adapters/misc` | 30 |
+| `adapters/misc` | 28 |
 | `adapters/qq` | 3 |
 | `adapters/reddit` | 14 |
 | `adapters/smzdm` | 3 |
@@ -44,6 +45,8 @@
 | `adapters/xueqiu` | 1 |
 | `adapters/youtube` | 8 |
 | `adapters/zhihu` | 10 |
+| `capture_fliggy_reviews_1774.mjs` | 1 |
+| `drl.py` | 1 |
 | `engine/research_ach.py` | 1 |
 | `engine/research_calc_sandbox.py` | 1 |
 | `engine/research_citation_snowball.py` | 1 |
@@ -59,13 +62,13 @@
 | `engine/research_primary_sources.py` | 1 |
 | `engine/research_provenance_trace.py` | 1 |
 | `engine/research_source_memory.py` | 1 |
-| `root` | 7 |
+| `research_qwen_native_writer.mjs` | 1 |
+| `research_qwen_web_guest.mjs` | 1 |
+| `research_weibo_sdk_replies.mjs` | 1 |
 | `runtime/_safe_extract.py` | 1 |
-| `runtime/firecrawl_local_stack.py` | 1 |
 | `runtime/research_autoscraper.py` | 1 |
 | `runtime/research_boundary_refresh_1197.py` | 1 |
 | `runtime/research_browser_render.py` | 1 |
-| `runtime/research_camoufox.py` | 1 |
 | `runtime/research_cloakbrowser.py` | 1 |
 | `runtime/research_crawl4ai.py` | 1 |
 | `runtime/research_crawlee.py` | 1 |
@@ -78,7 +81,6 @@
 | `runtime/research_fetch_fallback.py` | 1 |
 | `runtime/research_fetch_shim.py` | 1 |
 | `runtime/research_jina_reader.py` | 1 |
-| `runtime/research_lightpanda.py` | 1 |
 | `runtime/research_logged_browser.py` | 1 |
 | `runtime/research_markitdown.py` | 1 |
 | `runtime/research_mdream.py` | 1 |
@@ -102,14 +104,21 @@
 | `runtime/research_upstream_cli.py` | 1 |
 | `runtime/research_video_ytdlp.py` | 1 |
 | `runtime/research_yahoo_index.py` | 1 |
+| `setup_crawler_runtimes.py` | 1 |
 | `tools/research_acquisition_gap.py` | 1 |
+| `tools/research_closure_v3.py` | 1 |
+| `tools/research_closure_v4.py` | 1 |
 | `tools/research_crawlfeed.py` | 1 |
+| `tools/research_e2e_admission.py` | 1 |
 | `tools/research_frontier.py` | 1 |
+| `tools/research_gate.py` | 1 |
+| `tools/research_gateway.py` | 1 |
+| `tools/research_host_journal.py` | 1 |
+| `tools/research_lifecycle.py` | 1 |
+| `tools/research_rfc0005.py` | 1 |
+| `tools/research_rfc0006.py` | 1 |
 
 ## 全量脚本列表
-
-### root
-- `scripts/_paths.py`
 
 ### access
 - `scripts/access/authorized_recipes.py`
@@ -122,17 +131,13 @@
 - `scripts/access/research_unrestricted.py`
 - `scripts/access/research_wechat_channels_dataxapi_free.py`
 
-### adapters/amap
+### adapters
 - `scripts/adapters/amap/research_amap_review_gate.py`
 - `scripts/adapters/amap/research_amap_search_browser.py`
-
-### adapters/baidu
 - `scripts/adapters/baidu/research_baidu_map_comments.py`
 - `scripts/adapters/baidu/research_baidu_map_places.py`
 - `scripts/adapters/baidu/research_tieba_aiotieba.py`
 - `scripts/adapters/baidu/research_visible_tieba.py`
-
-### adapters/bilibili
 - `scripts/adapters/bilibili/research_bilibili_all_layers.py`
 - `scripts/adapters/bilibili/research_bilibili_article.py`
 - `scripts/adapters/bilibili/research_bilibili_article_media.py`
@@ -167,31 +172,21 @@
 - `scripts/adapters/bilibili/research_bilibili_wbi_typed_comments.py`
 - `scripts/adapters/bilibili/research_bilibili_wbi_union.py`
 - `scripts/adapters/bilibili/research_social_content.py`
-
-### adapters/bluesky
 - `scripts/adapters/bluesky/research_bluesky_public.py`
-
-### adapters/ctrip
 - `scripts/adapters/ctrip/research_ctrip_ask.py`
 - `scripts/adapters/ctrip/research_ctrip_ask_browser.py`
 - `scripts/adapters/ctrip/research_ctrip_comments.py`
 - `scripts/adapters/ctrip/research_ctrip_travel.py`
-
-### adapters/dianping
 - `scripts/adapters/dianping/research_dianping_rank.py`
 - `scripts/adapters/dianping/research_dianping_rank_pages.py`
 - `scripts/adapters/dianping/research_dianping_review_boundary.py`
 - `scripts/adapters/dianping/research_dianping_reviews_index.py`
 - `scripts/adapters/dianping/research_dianping_search.py`
 - `scripts/adapters/dianping/research_dianping_shop.py`
-
-### adapters/douban
 - `scripts/adapters/douban/research_douban_comment_replies.py`
 - `scripts/adapters/douban/research_douban_group_topic.py`
 - `scripts/adapters/douban/research_douban_rexxar_tree.py`
 - `scripts/adapters/douban/research_douban_topic_closure.py`
-
-### adapters/douyin
 - `scripts/adapters/douyin/research_douyin_abogus.py`
 - `scripts/adapters/douyin/research_douyin_browser_api.py`
 - `scripts/adapters/douyin/research_douyin_child_replies_sfkj.py`
@@ -206,8 +201,6 @@
 - `scripts/adapters/douyin/research_douyin_search.py`
 - `scripts/adapters/douyin/research_douyin_video.py`
 - `scripts/adapters/douyin/research_douyin_video_media.py`
-
-### adapters/facebook
 - `scripts/adapters/facebook/research_adlicio_comments.py`
 - `scripts/adapters/facebook/research_facebook_adlicio.py`
 - `scripts/adapters/facebook/research_facebook_cli.py`
@@ -215,15 +208,9 @@
 - `scripts/adapters/facebook/research_facebook_jina_comments.py`
 - `scripts/adapters/facebook/research_facebook_mobile_replies.py`
 - `scripts/adapters/facebook/research_facebook_permalink_comments.py`
-
-### adapters/fliggy
 - `scripts/adapters/fliggy/research_fliggy_detail.py`
 - `scripts/adapters/fliggy/research_fliggy_jina_detail.py`
-
-### adapters/github
 - `scripts/adapters/github/research_github.py`
-
-### adapters/instagram
 - `scripts/adapters/instagram/instagram_anon_pagination.mjs`
 - `scripts/adapters/instagram/research_instagram_adlicio.py`
 - `scripts/adapters/instagram/research_instagram_anon_comments.py`
@@ -242,11 +229,7 @@
 - `scripts/adapters/instagram/research_instagram_ssr_comments.py`
 - `scripts/adapters/instagram/research_instagram_toolzer_union.py`
 - `scripts/adapters/instagram/research_instagram_video_media.py`
-
-### adapters/jd
 - `scripts/adapters/jd/research_jd_comment_gate.py`
-
-### adapters/kuaishou
 - `scripts/adapters/kuaishou/research_kuaishou_amagi_comments.py`
 - `scripts/adapters/kuaishou/research_kuaishou_comment_closure.py`
 - `scripts/adapters/kuaishou/research_kuaishou_comment_union.py`
@@ -255,20 +238,14 @@
 - `scripts/adapters/kuaishou/research_kuaishou_sub_gate.py`
 - `scripts/adapters/kuaishou/research_kuaishou_tesla_tree.py`
 - `scripts/adapters/kuaishou/research_kuaishou_video_media.py`
-
-### adapters/mafengwo
 - `scripts/adapters/mafengwo/research_mafengwo_poi_comments.py`
 - `scripts/adapters/mafengwo/research_mafengwo_weng.py`
 - `scripts/adapters/mafengwo/research_mafengwo_wxapp_closure_1775.py`
-
-### adapters/misc
 - `scripts/adapters/misc/egress_manager.py`
 - `scripts/adapters/misc/research_anonymous_boundary.py`
 - `scripts/adapters/misc/research_anonymous_boundary_refresh_1213.py`
 - `scripts/adapters/misc/research_domain_recon.py`
 - `scripts/adapters/misc/research_feedgrab.py`
-- `scripts/adapters/misc/research_firecrawl.py`
-- `scripts/adapters/misc/research_gallery_dl.py`
 - `scripts/adapters/misc/research_generic_article.py`
 - `scripts/adapters/misc/research_gravatar.py`
 - `scripts/adapters/misc/research_holehe.py`
@@ -292,13 +269,9 @@
 - `scripts/adapters/misc/research_visible_social.py`
 - `scripts/adapters/misc/research_wayback.py`
 - `scripts/adapters/misc/research_wmn.py`
-
-### adapters/qq
 - `scripts/adapters/qq/research_qq_channel.py`
 - `scripts/adapters/qq/research_qq_channel_comments.py`
 - `scripts/adapters/qq/research_qq_channel_replies.py`
-
-### adapters/reddit
 - `scripts/adapters/reddit/research_adlicio_reddit_search.py`
 - `scripts/adapters/reddit/research_reddit_adlicio.py`
 - `scripts/adapters/reddit/research_reddit_archive.py`
@@ -313,16 +286,10 @@
 - `scripts/adapters/reddit/research_reddit_redlib_jina.py`
 - `scripts/adapters/reddit/research_reddit_video_media.py`
 - `scripts/adapters/reddit/research_redlib_cursor.py`
-
-### adapters/smzdm
 - `scripts/adapters/smzdm/research_smzdm_article.py`
 - `scripts/adapters/smzdm/research_smzdm_comments.py`
 - `scripts/adapters/smzdm/research_smzdm_search.py`
-
-### adapters/sohu
 - `scripts/adapters/sohu/research_sohu_author_feed.py`
-
-### adapters/tiktok
 - `scripts/adapters/tiktok/research_tiktok_adlicio.py`
 - `scripts/adapters/tiktok/research_tiktok_cli.py`
 - `scripts/adapters/tiktok/research_tiktok_cli_meta.py`
@@ -331,8 +298,6 @@
 - `scripts/adapters/tiktok/research_tiktok_region_gate.py`
 - `scripts/adapters/tiktok/research_tiktok_signed_comments.py`
 - `scripts/adapters/tiktok/research_tiktok_signed_media.py`
-
-### adapters/tumblr
 - `scripts/adapters/tumblr/research_tumblr_bare_embed_boundary.py`
 - `scripts/adapters/tumblr/research_tumblr_canonical_notes.py`
 - `scripts/adapters/tumblr/research_tumblr_notes.py`
@@ -345,11 +310,7 @@
 - `scripts/adapters/tumblr/research_tumblr_resolve.py`
 - `scripts/adapters/tumblr/research_tumblr_thread.py`
 - `scripts/adapters/tumblr/research_visible_tumblr.py`
-
-### adapters/v2ex
 - `scripts/adapters/v2ex/research_v2ex.py`
-
-### adapters/wechat
 - `scripts/adapters/wechat/research_sogou_wechat.py`
 - `scripts/adapters/wechat/research_wechat_channels.py`
 - `scripts/adapters/wechat/research_wechat_channels_preview_api.py`
@@ -365,8 +326,6 @@
 - `scripts/adapters/wechat/research_wechat_search.py`
 - `scripts/adapters/wechat/research_wechat_search_baidu.py`
 - `scripts/adapters/wechat/research_wechat_search_multi.py`
-
-### adapters/weibo
 - `scripts/adapters/weibo/research_weibo_comments.py`
 - `scripts/adapters/weibo/research_weibo_jina_hotflow.py`
 - `scripts/adapters/weibo/research_weibo_light.py`
@@ -377,8 +336,6 @@
 - `scripts/adapters/weibo/research_weibo_session_deep.py`
 - `scripts/adapters/weibo/research_weibo_video_media.py`
 - `scripts/adapters/weibo/research_weibo_visitor_boundary.py`
-
-### adapters/x
 - `scripts/adapters/x/research_anon_tweet.py`
 - `scripts/adapters/x/research_nitter_instances.py`
 - `scripts/adapters/x/research_nitter_public.py`
@@ -395,8 +352,6 @@
 - `scripts/adapters/x/research_x_twitterviewer.py`
 - `scripts/adapters/x/research_x_video_media.py`
 - `scripts/adapters/x/research_x_xcrap.py`
-
-### adapters/xhs
 - `scripts/adapters/xhs/research_xhs_api.py`
 - `scripts/adapters/xhs/research_xhs_browser.py`
 - `scripts/adapters/xhs/research_xhs_comment_boundary.py`
@@ -409,17 +364,11 @@
 - `scripts/adapters/xhs/research_xhs_search.py`
 - `scripts/adapters/xhs/research_xhs_ssr_note.py`
 - `scripts/adapters/xhs/research_xhs_ssr_state.py`
-
-### adapters/xianyu
 - `scripts/adapters/xianyu/research_xianyu_item_mtop.py`
 - `scripts/adapters/xianyu/research_xianyu_mcp.py`
 - `scripts/adapters/xianyu/research_xianyu_recommend.mjs`
 - `scripts/adapters/xianyu/research_xianyu_recommend.py`
-
-### adapters/xueqiu
 - `scripts/adapters/xueqiu/research_xueqiu.py`
-
-### adapters/youtube
 - `scripts/adapters/youtube/research_visible_youtube.py`
 - `scripts/adapters/youtube/research_youtube_comments_api.py`
 - `scripts/adapters/youtube/research_youtube_invidious_direct_tree.py`
@@ -428,8 +377,6 @@
 - `scripts/adapters/youtube/research_youtube_piped_tree.py`
 - `scripts/adapters/youtube/research_youtube_subtitle.py`
 - `scripts/adapters/youtube/research_youtube_transcript.py`
-
-### adapters/zhihu
 - `scripts/adapters/zhihu/research_zhihu_answer_comments.py`
 - `scripts/adapters/zhihu/research_zhihu_article_comments.py`
 - `scripts/adapters/zhihu/research_zhihu_article_cursor_comments.py`
@@ -440,10 +387,6 @@
 - `scripts/adapters/zhihu/research_zhihu_salt_market.py`
 - `scripts/adapters/zhihu/research_zhihu_search.py`
 - `scripts/adapters/zhihu/research_zhihu_tardis.py`
-
-### root
-- `scripts/capture_fliggy_reviews_1774.mjs`
-- `scripts/drl.py`
 
 ### engine
 - `scripts/engine/research_ach.py`
@@ -463,17 +406,19 @@
 - `scripts/engine/research_source_memory.py`
 
 ### root
+- `scripts/_paths.py`
+- `scripts/capture_fliggy_reviews_1774.mjs`
+- `scripts/drl.py`
 - `scripts/research_qwen_native_writer.mjs`
 - `scripts/research_qwen_web_guest.mjs`
 - `scripts/research_weibo_sdk_replies.mjs`
+- `scripts/setup_crawler_runtimes.py`
 
 ### runtime
 - `scripts/runtime/_safe_extract.py`
-- `scripts/runtime/firecrawl_local_stack.py`
 - `scripts/runtime/research_autoscraper.py`
 - `scripts/runtime/research_boundary_refresh_1197.py`
 - `scripts/runtime/research_browser_render.py`
-- `scripts/runtime/research_camoufox.py`
 - `scripts/runtime/research_cloakbrowser.py`
 - `scripts/runtime/research_crawl4ai.py`
 - `scripts/runtime/research_crawlee.py`
@@ -486,7 +431,6 @@
 - `scripts/runtime/research_fetch_fallback.py`
 - `scripts/runtime/research_fetch_shim.py`
 - `scripts/runtime/research_jina_reader.py`
-- `scripts/runtime/research_lightpanda.py`
 - `scripts/runtime/research_logged_browser.py`
 - `scripts/runtime/research_markitdown.py`
 - `scripts/runtime/research_mdream.py`
@@ -511,10 +455,16 @@
 - `scripts/runtime/research_video_ytdlp.py`
 - `scripts/runtime/research_yahoo_index.py`
 
-### root
-- `scripts/setup_crawler_runtimes.py`
-
 ### tools
 - `scripts/tools/research_acquisition_gap.py`
+- `scripts/tools/research_closure_v3.py`
+- `scripts/tools/research_closure_v4.py`
 - `scripts/tools/research_crawlfeed.py`
+- `scripts/tools/research_e2e_admission.py`
 - `scripts/tools/research_frontier.py`
+- `scripts/tools/research_gate.py`
+- `scripts/tools/research_gateway.py`
+- `scripts/tools/research_host_journal.py`
+- `scripts/tools/research_lifecycle.py`
+- `scripts/tools/research_rfc0005.py`
+- `scripts/tools/research_rfc0006.py`

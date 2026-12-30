@@ -1,6 +1,8 @@
-# 平台能力矩阵（2026-12-27 全量审计摘要）
+# 平台能力矩阵（2026-12-27 审计摘要；2026-12-30 清理注记）
 
-> 爬虫/浏览器/抓取的专项整合（CloakBrowser、Crawl4AI、Scrapling、Scrapy、Crawlee、Camoufox、curl-impersonate、Firecrawl、MarkItDown 等 42 runtime 脚本）见 [`RUNTIME_CRAWLER_GUIDE.md`](RUNTIME_CRAWLER_GUIDE.md)。
+> 本页为历史观测摘要；已删除 Firecrawl、Lightpanda、Camoufox、gallery-dl，当前工具与版本以 `RUNTIME_CRAWLER_GUIDE.md` 为准。
+
+> 爬虫/浏览器/抓取的专项整合（CloakBrowser、Crawl4AI、Scrapling、Scrapy、Crawlee、curl-impersonate、MarkItDown 等随包 runtime；Firecrawl/Lightpanda/Camoufox 已移除）见 [`RUNTIME_CRAWLER_GUIDE.md`](RUNTIME_CRAWLER_GUIDE.md)。
 
 > 只列本轮审计实际看到的验证路径/边界；完整每脚本字段与回执见 `groups/*.md`。`LIVE` 表示公开只读调用成功/有业务响应；`CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST` 只证明可加载或离线可跑，不代表上游业务成功。
 

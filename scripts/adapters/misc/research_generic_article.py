@@ -382,33 +382,6 @@ def nodriver_extract(url: str, proxy: str, timeout: int) -> tuple[str, str]:
         return html, f"nodriver {data.get('chars', 0)} chars"
 
 
-def firecrawl_extract(url: str, timeout: int) -> tuple[str, str]:
-    """Optional 4th tier via a self-hosted Firecrawl REST API.
-
-    Returns (markdown, note). Only used when FIRECRAWL_URL is set in the environment;
-    otherwise it is a no-op, so the default 3-tier chain is untouched.
-    """
-    import os
-    base = os.environ.get("FIRECRAWL_URL", "").strip()
-    if not base:
-        return "", "firecrawl not configured (FIRECRAWL_URL unset)"
-    try:
-        import json
-        import urllib.request
-        body = json.dumps({"url": url, "formats": ["markdown"]}).encode()
-        req = urllib.request.Request(
-            base.rstrip("/") + "/v2/scrape", data=body,
-            headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            doc = json.loads(r.read(1_000_000).decode("utf-8", "replace"))
-        if not doc.get("success"):
-            return "", str(doc.get("error") or doc.get("code") or "firecrawl failed")[:120]
-        md = str((doc.get("data") or {}).get("markdown") or "")
-        return md, f"firecrawl {len(md)} chars"
-    except Exception as e:
-        return "", f"firecrawl {type(e).__name__}: {str(e)[:60]}"
-
-
 def jina_extract(url: str, proxy: str, timeout: int) -> tuple[str, str]:
     """Read a page through r.jina.ai. Returns (text, note).
 
@@ -606,36 +579,28 @@ def main(argv: list[str] | None = None) -> int:
                 extractor_used = "crawl4ai"
                 note = f"{prefix}; jina: {jnote}; browser recovered {len(md)}"
             else:
-                # optional 4th tier: self-hosted Firecrawl, only if configured
-                fc_text, fc_note = firecrawl_extract(args.url, args.timeout)
-                if fc_text and len(fc_text) >= args.min_chars:
-                    text = fc_text
-                    extractor_used = "firecrawl"
-                    note = f"{prefix}; jina: {jnote}; browser: {js_note}; firecrawl recovered {len(fc_text)}"
+                # optional 4th tier: Scrapling stealth (TLS/JS), only if configured
+                sc_text, sc_note = scrapling_extract(args.url, args.timeout, proxy=args.proxy)
+                if sc_text and len(sc_text) >= args.min_chars:
+                    text = sc_text
+                    extractor_used = "scrapling"
+                    note = (f"{prefix}; jina: {jnote}; browser: {js_note}; "
+                            f"scrapling recovered {len(sc_text)}")
                 else:
-                    # optional 5th tier: Scrapling stealth (TLS/JS), only if configured
-                    sc_text, sc_note = scrapling_extract(args.url, args.timeout, proxy=args.proxy)
-                    if sc_text and len(sc_text) >= args.min_chars:
-                        text = sc_text
-                        extractor_used = "scrapling"
-                        note = (f"{prefix}; jina: {jnote}; browser: {js_note}; "
-                                f"firecrawl: {fc_note}; scrapling recovered {len(sc_text)}")
-                    else:
-                        # optional 6th tier: real browser via nodriver (AGPL,
-                        # subprocess-isolated, opt-in via AWR_NODRIVER=1).
-                        nd_html, nd_note = nodriver_extract(args.url, args.proxy, args.timeout)
-                        if nd_html and len(nd_html) >= args.min_chars:
-                            ntxt, nmeta = stdlib_extract(nd_html, min_chars=args.min_chars)
-                            if len(ntxt) >= args.min_chars:
-                                text = ntxt
-                                extractor_used = "nodriver"
-                                note = (f"{prefix}; scrapling: {sc_note}; "
-                                        f"nodriver recovered {len(ntxt)} chars")
-                        if extractor_used != "nodriver":
-                            note = (f"{prefix} after all extractors "
-                                    f"(jina: {jnote}; browser: {js_note}; "
-                                    f"firecrawl: {fc_note}; scrapling: {sc_note}; "
-                                    f"nodriver: {nd_note})")
+                    # optional 5th tier: real browser via nodriver (AGPL,
+                    # subprocess-isolated, opt-in via AWR_NODRIVER=1).
+                    nd_html, nd_note = nodriver_extract(args.url, args.proxy, args.timeout)
+                    if nd_html and len(nd_html) >= args.min_chars:
+                        ntxt, nmeta = stdlib_extract(nd_html, min_chars=args.min_chars)
+                        if len(ntxt) >= args.min_chars:
+                            text = ntxt
+                            extractor_used = "nodriver"
+                            note = (f"{prefix}; scrapling: {sc_note}; "
+                                    f"nodriver recovered {len(ntxt)} chars")
+                    if extractor_used != "nodriver":
+                        note = (f"{prefix} after all extractors "
+                                f"(jina: {jnote}; browser: {js_note}; "
+                                f"scrapling: {sc_note}; nodriver: {nd_note})")
 
     if len(text) >= args.min_chars:
         import hashlib

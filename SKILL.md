@@ -115,9 +115,9 @@ python awr.py domain "example.com"
 文章类 `items[].text` 默认是预览，全文路径在 `items[].text_full_file`。
 重复请求会命中用户目录缓存（`%LOCALAPPDATA%\agent-wholly-reach\cache` / `~/.cache/agent-wholly-reach`，信封带 `cache_hit: true`），`--no-cache` 可绕过。
 
-## 通用爬虫工具矩阵（2026-12-26；8 个网页爬取 GitHub 项目已拉取）
+## 通用爬虫工具矩阵（自包含 7 工具；外部服务/安装依赖已移除）
 
-- 调用：`python awr.py run scrapy <url> --json`、`run crawlee <url> --json`、`run markitdown --file <doc> --json`、`run autoscraper --url <url> --wanted "<text>" --json`、`run curl_impersonate <url> --json`、`run firecrawl --health`。各适配器 `--health`/`--json`，静态 HTML 框架不执行 JS；需要浏览器渲染请走 crawl4ai/Scrapling/CloakBrowser。
+- 调用：`python awr.py run scrapy <url> --json`、`run crawlee <url> --json`、`run markitdown --file <doc> --json`、`run autoscraper --url <url> --wanted "<text>" --json`、`run curl_impersonate <url> --json`。各适配器 `--health`/`--json`，静态 HTML 框架不执行 JS；需要浏览器渲染请走 crawl4ai/Scrapling/CloakBrowser。
 - 完整 commit/许可证/分层/命令见 [references/crawler-toolchain.md](references/crawler-toolchain.md)，vendor 结构见 `vendor/README.md`，自检 `python scripts/setup_crawler_runtimes.py --check`。
 
 
@@ -315,7 +315,7 @@ comment lane 取评论/回复/弹幕。评论是舆情语料，不是可有可�
 
 | 平台 | 适配器 |
 |---|---|
-| 通用网页 | `generic_article` · `firecrawl` · `nodriver` · `rsshub_feed` |
+| 通用网页 | `generic_article` · `nodriver` · `rsshub_feed` |
 | B站 | `bilibili_article` · `bilibili_article_media` · `bilibili_article_wbi_tree` |
 | 知乎问题页 | `zhihu_question`（stealth 浏览器）· `zhihu_question_answer_corpus` |
 | 知乎专栏 | `zhuanlan.zhihu.com` 走通用阶梯 |
@@ -404,7 +404,7 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
 
 
 
-## 抓取九档决策链（拿到任何 URL 先读这段）
+## 抓取七档决策链（拿到任何 URL 先读这段）
 
 > 目标：**用最低成本拿到最高保真内容**。每档有明确的触发条件和升级信号，禁止跳档乱试。
 
@@ -415,10 +415,8 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
 | 3 | **trafilatura** | `research_extract.py <url>` | 要「正文级」提取（去导航/广告/页脚） | 403/Cloudflare 页 |
 | 4 | **curl-cffi 梯子** | `research_scraptool.py <url>` | 有 TLS/UA 指纹风控（403/412） | 需要执行 JS |
 | 5 | **crawl4ai** | `research_crawl4ai.py <url>` | 页面必须 JS 渲染（SPA/懒加载） | 被指纹识别/挑战页 |
-| 6 | **lightpanda** | `research_lightpanda.py <url>` | 轻量 JS 渲染（省 10x 内存，WSL2） | 挑战页/需要持久会话 |
-| 7 | **cloakbrowser** | `scripts/access/research_authorized_browser.py` | 重反检测（登录墙前最后一档） | 需要交互操作 |
-| 8 | **camoufox** | `research_camoufox.py <url>` | Chromium 指纹被拉黑，换 Firefox 指纹 | 需要多步交互/推理 |
-| 9 | **OSINT 侦探** | `scripts/adapters/misc/research_openosint.py username|email|shodan <t>` | 需要跨站身份/邮箱/IP 情报 | 深度画像→`research_maigret.py` |
+| 6 | **cloakbrowser** | `scripts/access/research_authorized_browser.py` | 重反检测（登录墙前最后一档） | 需要交互操作 |
+| 7 | **OSINT 侦探** | `scripts/adapters/misc/research_openosint.py username|email|shodan <t>` | 需要跨站身份/邮箱/IP 情报 | 深度画像→`research_maigret.py` |
 
 **每档统一信封**：`--json` 输出 `{"ok": bool, "content"/"markdown": str, "error": str|null}`。
 **NEED_SETUP 不是失败**——是「这档没配好」，按提示装完重试同档，或降一档继续。
@@ -427,8 +425,6 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
 
 | 提示 | 一条命令修复 |
 |---|---|
-| `lightpanda: WSL 未安装` | 管理员 PowerShell：`wsl --install`（重启后自动可用） |
-| `camoufox 浏览器本体未安装` | `python scripts/runtime/research_camoufox.py --install`（2.4GB） |
 | `vendored chromium not found` | 从另一 skill 复制 `vendor/browser/chromium`（AWR 单装时） |
 | `mdream: node/mdream 缺失` | 重新解包插件（vendor/node/mdream + playwright driver 的 node.exe） |
 | `junction creation failed` | 删 `vendor/pw-browsers` 整个目录后重跑（适配器自动重建） |
@@ -437,8 +433,6 @@ tiktok 单页 50 条；x.com 单页 20 条。拿到 3 个答案≠适配器坏�
 
 ```bash
 python scripts/runtime/research_extract.py --html -   # 管道自测：有输出=第 2/3 档正常
-python scripts/runtime/research_lightpanda.py --health   # WSL 链路状态
-python scripts/runtime/research_camoufox.py --health     # camoufox 状态
 python scripts/runtime/research_crawl4ai.py --health     # chromium+patchright 状态
 ```
 
@@ -460,7 +454,7 @@ python scripts/runtime/research_crawl4ai.py --health     # chromium+patchright �
 ```
 vendor/
 ├── runtime/{crawl4ai,extract,scrapling}   三个 Python 栈（sys.path 顺序见 vendor/README.md）
-├── browser/{chromium,lightpanda,camoucat}  浏览器二进制
+├── browser/chromium                      浏览器二进制
 ├── node/mdream/                           JS 包（用 vendor 内 node.exe 跑）
 └── pw-browsers/                           playwright junction 层（自建）
 ```

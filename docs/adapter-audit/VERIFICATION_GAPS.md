@@ -2,6 +2,8 @@
 
 > 目的：回答“还有哪些没有实测/审计”。本文件从 8 组报告中筛出清理前首轮没有 LIVE 记录的 94 个脚本，逐项补测或说明为什么不适合 LIVE；按用户要求删除 18 个付费/凭据/需要 API key 的脚本，并复核恢复此前误删的 8 个平台适配器、新增 1 个共享 Yahoo 索引 helper 后，当前 DRL=347、AWR=333；下表保留剩余项（分类/补测仍适用）。不是把未 LIVE 的脚本当作坏掉。原始逐脚本回执仍在 `_adapter-audit/receipts/`；本轮补测原始输出在 `_adapter-audit/verification_supplement/`。
 
+> **2026-12-30 清理注记**：本页是 2026-12-27 验证缺口历史回执。其后 Firecrawl（Docker）、Lightpanda（WSL2）、Camoufox、gallery-dl、browser-use 残骸及 setup --install 已删除，不再属于当前可用能力；当前状态看 `RUNTIME_CRAWLER_GUIDE.md`。
+
 ## 0. 结论
 
 - 清理前首轮全量审计覆盖 364 脚本，其中 270 个含 LIVE 证据、94 个首轮只有 CLI_HELP/COMPILE/IMPORT/OFFLINE_TEST/只做门禁；清理 18 个付费/凭据/需要 API key 的脚本、恢复 8 个误删平台适配器、新增 1 个 helper 后当前为 347（DRL）/333（AWR），剩余项下表逐项说明。

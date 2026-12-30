@@ -1,5 +1,5 @@
 {
- "count": 118,
+ "count": 117,
  "by_required_signature": {
   "none": [
    "access_doctor",
@@ -60,7 +60,6 @@
    "ctrip_comments",
    "douban_group_topic",
    "fetcher_sh",
-   "gallery_dl",
    "jd_alt_probe2_16240",
    "jd_alt_probe_16240",
    "nitter_instance_probe_1200",
@@ -802,27 +801,6 @@
    "required": [],
    "all_args": [],
    "doc": "Optional source-duty review over existing runtime gaps/notes/leads/actions. No new queue, fetching, automatic source dis"
-  },
-  {
-   "adapter": "gallery_dl",
-   "platform": "gallery",
-   "required": [
-    "--output-dir"
-   ],
-   "all_args": [
-    "--cookies-from-browser",
-    "--debug",
-    "--download",
-    "--list-presets",
-    "--max",
-    "--output-dir",
-    "--preset",
-    "--proxy",
-    "--query",
-    "--timeout",
-    "--url"
-   ],
-   "doc": "Read public gallery/post METADATA from 100+ sites via vendored gallery-dl. gallery-dl (mikf, 20k star, PyPI, GPL-2.0) is"
   },
   {
    "adapter": "gate_runtime_1792",
