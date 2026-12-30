@@ -58,6 +58,10 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
             st0=json.loads(sp0.read_text(encoding="utf-8"))
             if not st0.get("gateway_task_id"): errors.append("CASE_NOT_GATEWAY_OPENED")
         except Exception: pass
+    try:
+        if not any((task/"manuscript").glob("drafts/v*/article.md")) and any(task.parent.glob("*report*.md")):
+            errors.append("REPORT_OUTSIDE_MANAGED_MANUSCRIPT")
+    except Exception: pass
     hj=task/"receipts"/"host-journal.jsonl"
     host_events=[]
     if not hj.is_file(): errors.append("HOST_JOURNAL_MISSING")
