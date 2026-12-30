@@ -148,6 +148,69 @@ def final_guard(text, task_dir=None):
         if not sealed: errors.append(f"UNSEALED_DELIVERY_LINK:{raw}")
     return {"ok":not errors,"errors":errors,"links":links,"enforcement_level":"advisory" if errors else "host-enforced","delivery_status":"unattested_draft" if errors else "sealed"}
 
+def _manifest_for(task_dir):
+    D=Path(task_dir); mp=D/'deliverables/lifecycle-manifest.json'
+    if not mp.is_file(): return None
+    try:
+        m=json.loads(mp.read_text(encoding='utf-8')); ap=Path(str(m.get('artifact_path') or ''))
+        if ap.is_file() and hashlib.sha256(ap.read_bytes()).hexdigest()==str(m.get('artifact_sha256') or '').lower(): return m
+    except Exception: pass
+    return None
+
+def _is_sealed_link(task_dir, raw):
+    D=Path(task_dir); p=Path(raw).expanduser()
+    if not p.is_absolute(): p=D/p
+    m=_manifest_for(D)
+    if not m or not p.is_file(): return False
+    return p.resolve()==Path(str(m.get('artifact_path') or '')).resolve() and hashlib.sha256(p.read_bytes()).hexdigest()==str(m.get('artifact_sha256') or '').lower()
+
+def submit_final(task_dir, text):
+    def run():
+        errors=[]; D=Path(task_dir)
+        fg=final_guard(text,D); errors += list(fg.get('errors') or [])
+        m=_manifest_for(D)
+        if not m: errors.append('LIFECYCLE_SEAL_MISSING')
+        accepted=not errors
+        return {"ok":accepted,"accepted":accepted,"errors":errors,"text_sha256":hashlib.sha256(str(text).encode()).hexdigest(),"manifest_sha256":hashlib.sha256((D/'deliverables/lifecycle-manifest.json').read_bytes()).hexdigest() if m else None,"enforcement_level":"gateway-enforced" if accepted else "advisory","delivery_status":"sealed" if accepted else "unattested_draft"}
+    return _wrap("submit_final",{"task_dir":str(task_dir),"text_sha256":hashlib.sha256(str(text).encode()).hexdigest()},run)
+
+def sanitize_final(task_dir, text):
+    def run():
+        D=Path(task_dir); removed=[]; 
+        def repl(m):
+            label=m.group(1); raw=m.group(2).strip()
+            if re.search(r"\.(md|markdown)$",raw,re.I) and not _is_sealed_link(D,raw):
+                removed.append(raw); return f"{label}（未封签链接已移除）"
+            return m.group(0)
+        sanitized=re.sub(r"\[([^\]]+)\]\(<?([^)>]+)>?\)",repl,str(text))
+        return {"ok":True,"sanitized_text":sanitized,"removed_links":removed,"defense_in_depth":True,"enforcement_level":"advisory","delivery_status":"unattested_draft" if removed else "sealed"}
+    return _wrap("sanitize_final",{"task_dir":str(task_dir),"text_sha256":hashlib.sha256(str(text).encode()).hexdigest()},run)
+
+def output_guard_plan(adapter="generic", hooks=None, can_block_present=False, can_block_final=False, can_force_final_tool=False, can_proxy_output=False, can_ui_sanitize=False, can_post_scan=False):
+    hooks=hooks or []; available=[]; missing=[]
+    hookset={str(h).lower() for h in hooks}
+    p0=bool(can_block_final or (hookset & {"stop","subagent_stop","output_guardrail","output_guardrails","pre_send","presend","final_response"}))
+    if p0: available.append("P0_host_presend_hook")
+    else: missing.append("P0_host_presend_hook")
+    if can_force_final_tool: available.append("P1_gateway_submit_final")
+    else: missing.append("P1_gateway_submit_final")
+    if can_proxy_output: available.append("P2_external_output_proxy")
+    else: missing.append("P2_external_output_proxy")
+    if can_ui_sanitize: available.append("P3_ui_renderer_or_endpoint_dlp")
+    else: missing.append("P3_ui_renderer_or_endpoint_dlp")
+    if can_post_scan: available.append("P4_post_emission_scanner")
+    else: missing.append("P4_post_emission_scanner")
+    selected=None; final_level="advisory"; accepted_capable=False
+    if p0: selected="P0_host_presend_hook"; final_level="host-enforced"; accepted_capable=True
+    elif can_force_final_tool: selected="P1_gateway_submit_final"; final_level="gateway-enforced"; accepted_capable=True
+    elif can_proxy_output: selected="P2_external_output_proxy"; final_level="gateway-enforced"; accepted_capable=True
+    elif can_ui_sanitize: selected="P3_ui_renderer_or_endpoint_dlp"; final_level="advisory"; accepted_capable=False
+    elif can_post_scan: selected="P4_post_emission_scanner"; final_level="advisory"; accepted_capable=False
+    else: selected="none"; final_level="advisory"; accepted_capable=False
+    method_level="host-enforced" if (can_block_present and hookset & {"present","session_event"}) else "advisory"
+    res={"ok":True,"adapter":adapter,"hooks":hooks,"available_layers":available,"missing_layers":missing,"selected_layer":selected,"final_channel_enforcement":final_level,"method_channel_enforcement":method_level,"accepted_capable":accepted_capable,"delivery_status":"sealed" if accepted_capable else "unattested_draft","fallback_order":["P0_host_presend_hook","P1_gateway_submit_final","P2_external_output_proxy","P3_ui_renderer_or_endpoint_dlp","P4_post_emission_scanner"]}
+    return _wrap("output_guard_plan",{"adapter":adapter,"hooks":hooks,"can_block_present":can_block_present,"can_block_final":can_block_final,"can_force_final_tool":can_force_final_tool,"can_proxy_output":can_proxy_output,"can_ui_sanitize":can_ui_sanitize,"can_post_scan":can_post_scan},lambda:res)
+
 def verify_receipts():
     rp=_receipts_path(); errors=[]; prev="0"*64
     if not rp.is_file(): return {"ok":False,"errors":["RECEIPTS_MISSING"]}
@@ -173,11 +236,14 @@ def dispatch(method: str, params: dict):
     if method in ("gateway.verify_receipts","verify_receipts"): return verify_receipts()
     if method in ("gateway.task_open","task_open"): return task_open(**params)
     if method in ("gateway.final_guard","final_guard"): return final_guard(**params)
+    if method in ("gateway.submit_final","submit_final"): return submit_final(**params)
+    if method in ("gateway.sanitize_final","sanitize_final"): return sanitize_final(**params)
+    if method in ("gateway.output_guard_plan","output_guard_plan"): return output_guard_plan(**params)
     if method in ("gateway.issue_lease","issue_lease"): return issue_lease(**params)
     if method in ("gateway.verify_lease","verify_lease"): return verify_lease(**params)
     return {"ok":False,"errors":[f"UNKNOWN_METHOD:{method}"]}
 
-MCP_TOOLS=["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit","capabilities","verify_receipts","issue_lease","verify_lease"]
+MCP_TOOLS=["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit","capabilities","verify_receipts","issue_lease","verify_lease","task_open","final_guard","submit_final","sanitize_final","output_guard_plan"]
 
 def serve_mcp():
     for line in sys.stdin:
@@ -211,7 +277,7 @@ def main(argv=None)->int:
     ap=argparse.ArgumentParser(description="RFC-0011 External DRL Trust Gateway (CLI + JSON-RPC stdio)")
     sub=ap.add_subparsers(dest="cmd",required=True)
     ap.add_argument("--rpc",action="store_true",help=argparse.SUPPRESS)
-    for name in ["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit","task_open","final_guard"]:
+    for name in ["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit","task_open","final_guard","submit_final","sanitize_final"]:
         p=sub.add_parser(name)
         p.add_argument("--task-dir",required=True)
         if name=="status" or name=="admit": p.add_argument("--sessions-dir")
@@ -221,8 +287,9 @@ def main(argv=None)->int:
         if name=="seal": p.add_argument("--final-md"); p.add_argument("--lease-token")
         if name=="present_verify": p.add_argument("--path",required=True); p.add_argument("--lease-token")
         if name=="task_open": p.add_argument("--question",required=True); p.add_argument("--title"); p.add_argument("--mode",default="academic-tech"); p.add_argument("--as-of")
-        if name=="final_guard": p.add_argument("--text")
+        if name in ("final_guard","submit_final","sanitize_final"): p.add_argument("--text",required=True)
     c=sub.add_parser("capabilities"); c.add_argument("--adapter",default="generic"); c.add_argument("--hooks",default=""); c.add_argument("--can-block-present",action="store_true")
+    og=sub.add_parser("output_guard_plan"); og.add_argument("--adapter",default="generic"); og.add_argument("--hooks",default=""); og.add_argument("--can-block-present",action="store_true"); og.add_argument("--can-block-final",action="store_true"); og.add_argument("--can-force-final-tool",action="store_true"); og.add_argument("--can-proxy-output",action="store_true"); og.add_argument("--can-ui-sanitize",action="store_true"); og.add_argument("--can-post-scan",action="store_true")
     sub.add_parser("verify_receipts"); sub.add_parser("serve_jsonrpc"); sub.add_parser("mcp")
     ns=ap.parse_args(argv)
     if ns.cmd=="serve_jsonrpc": return serve_jsonrpc()
@@ -230,6 +297,7 @@ def main(argv=None)->int:
     d=vars(ns); cmd=d.pop("cmd"); d.pop("rpc",None)
     if cmd=="capabilities": res=capabilities(adapter=d.get("adapter","generic"),hooks=[x for x in str(d.get("hooks","")).split(",") if x],can_block_present=d.get("can_block_present",False))
     elif cmd=="verify_receipts": res=verify_receipts()
+    elif cmd=="output_guard_plan": res=output_guard_plan(adapter=d.get("adapter","generic"),hooks=[x for x in str(d.get("hooks","")).split(",") if x],can_block_present=d.get("can_block_present",False),can_block_final=d.get("can_block_final",False),can_force_final_tool=d.get("can_force_final_tool",False),can_proxy_output=d.get("can_proxy_output",False),can_ui_sanitize=d.get("can_ui_sanitize",False),can_post_scan=d.get("can_post_scan",False))
     else:
         if cmd in ("prompt_issue","reviewer_event","reread"): d["round_id"]=d.pop("round",None)
         res=dispatch(cmd,d)
