@@ -52,6 +52,12 @@ def record_reread(task: Path, round_id: str, receipt: Path) -> dict:
 
 def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
     task=Path(task_dir); errors=[]; evs=_events(task); audits=sorted(list(task.glob("red-team-audit-r*.json"))+list((task/"receipts").glob("red-team-audit-r*.json")))
+    sp0=task/"research-state.json"
+    if sp0.is_file() and not (task/"deliverables"/"lifecycle-manifest.json").is_file():
+        try:
+            st0=json.loads(sp0.read_text(encoding="utf-8"))
+            if not st0.get("gateway_task_id"): errors.append("CASE_NOT_GATEWAY_OPENED")
+        except Exception: pass
     hj=task/"receipts"/"host-journal.jsonl"
     host_events=[]
     if not hj.is_file(): errors.append("HOST_JOURNAL_MISSING")
