@@ -33,6 +33,11 @@ def record_reviewer(task: Path, round_id: str, audit: Path, session_id: str, pro
     if any(e.get("event")=="audit_delivered" and e.get("round")==round_id for e in evs): errors.append("AUDIT_EVENT_ALREADY_EXISTS")
     if errors: return {"ok":False,"errors":errors}
     a=load(audit); rc=a.get("review_context") or {}; pe=prompts[-1]
+    try:
+        ptext=Path(str(pe.get("prompt_file") or "")).read_text(encoding="utf-8",errors="ignore")
+        if re.search(r"上一轮|前一轮|修订稿|仍存在|prior findings|prior audit|red-team-audit-r",ptext,re.I) and rc.get("blind") is True:
+            errors.append("PRIOR_FINDINGS_PROMPT_REQUIRES_BLIND_FALSE")
+    except Exception: pass
     if str(rc.get("subagent_session_id") or "")!=session_id: errors.append("SESSION_ID_MISMATCH")
     if str(rc.get("prompt_sha256") or "")!=pe.get("prompt_sha256"): errors.append("PROMPT_SHA_MISMATCH")
     if str((a.get("audited_manuscript") or {}).get("manuscript_sha256") or "").lower()!=pe.get("article_sha256"): errors.append("AUDIT_ARTICLE_SHA_MISMATCH")
