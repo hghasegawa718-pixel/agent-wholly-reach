@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RFC-0011 External DRL Trust Gateway: portable JSON-RPC/CLI core with external hash-chained receipts."""
 from __future__ import annotations
-import argparse, base64, hashlib, hmac, json, os, sys, time, shlex, subprocess
+import argparse, base64, hashlib, hmac, json, os, sys, time, shlex, subprocess, re, uuid
 from pathlib import Path
 import research_lifecycle as lc
 import research_e2e_admission as adm
@@ -118,6 +118,36 @@ def capabilities(adapter="generic", hooks=None, can_block_present=None):
     res={"ok":True,"adapter":adapter,"hooks":hooks,"can_block_present":block,"enforcement_level":level,"e2e_evidence":"none"}
     return _wrap("capabilities",locals(),lambda:res)
 
+def task_open(task_dir, question, title="", mode="academic-tech", as_of=None):
+    def run():
+        D=Path(task_dir); sp=D/'research-state.json'
+        if sp.exists(): return {"ok":False,"errors":["TASK_ALREADY_EXISTS"]}
+        (D/'receipts').mkdir(parents=True,exist_ok=True); (D/'manuscript/drafts/v0001').mkdir(parents=True,exist_ok=True)
+        tid=uuid.uuid4().hex
+        state={"version":1,"schema":"research-state-v1","gateway_task_id":tid,"task":{"question":question,"title":title or question[:60],"mode":mode,"as_of":as_of,"phase":"researching"},"questions":[],"sources":[],"claims":[],"actions":[],"open_gaps":[],"delivery":{"status":"draft"}}
+        sp.write_text(json.dumps(state,ensure_ascii=False,indent=2),encoding='utf-8')
+        art=D/'manuscript/drafts/v0001/article.md'; art.write_text(f"# {title or 'Untitled DRL Task'}\n\n<!-- managed manuscript; write via gateway/ managed manuscript only -->\n\n## 参考文献\n\n[1] Source [S001]\n",encoding='utf-8')
+        (D/'manuscript/plan.json').write_text(json.dumps({"revision":1,"assemblies":[]},ensure_ascii=False,indent=2),encoding='utf-8')
+        return {"ok":True,"task_id":tid,"task_dir":str(D.resolve()),"article":str(art.resolve()),"gateway_task_opened":True}
+    return _wrap("task_open",{"task_dir":str(task_dir),"question":question,"title":title,"mode":mode,"as_of":as_of},run)
+
+def final_guard(text, task_dir=None):
+    errors=[]; links=[]; D=Path(task_dir) if task_dir else None
+    for m in re.finditer(r"\[[^\]]+\]\(<?([^)>]+)>?\)",str(text)):
+        raw=m.group(1).strip(); links.append(raw)
+        if not re.search(r"\.(md|markdown)$",raw,re.I): continue
+        p=Path(raw).expanduser()
+        if not p.is_absolute() and D is not None: p=(D/p)
+        if not p.is_file(): errors.append(f"DELIVERY_LINK_TARGET_MISSING:{raw}"); continue
+        sealed=False
+        if D is not None and (D/'deliverables/lifecycle-manifest.json').is_file():
+            try:
+                mf=json.loads((D/'deliverables/lifecycle-manifest.json').read_text(encoding='utf-8')); ap=Path(str(mf.get('artifact_path') or ''))
+                if ap.is_file() and p.resolve()==ap.resolve() and hashlib.sha256(p.read_bytes()).hexdigest()==str(mf.get('artifact_sha256') or '').lower(): sealed=True
+            except Exception: pass
+        if not sealed: errors.append(f"UNSEALED_DELIVERY_LINK:{raw}")
+    return {"ok":not errors,"errors":errors,"links":links,"enforcement_level":"advisory" if errors else "host-enforced","delivery_status":"unattested_draft" if errors else "sealed"}
+
 def verify_receipts():
     rp=_receipts_path(); errors=[]; prev="0"*64
     if not rp.is_file(): return {"ok":False,"errors":["RECEIPTS_MISSING"]}
@@ -141,6 +171,8 @@ def dispatch(method: str, params: dict):
     if method in ("gateway.admit","admit"): return admit(**params)
     if method in ("gateway.capabilities","capabilities"): return capabilities(**params)
     if method in ("gateway.verify_receipts","verify_receipts"): return verify_receipts()
+    if method in ("gateway.task_open","task_open"): return task_open(**params)
+    if method in ("gateway.final_guard","final_guard"): return final_guard(**params)
     if method in ("gateway.issue_lease","issue_lease"): return issue_lease(**params)
     if method in ("gateway.verify_lease","verify_lease"): return verify_lease(**params)
     return {"ok":False,"errors":[f"UNKNOWN_METHOD:{method}"]}
@@ -179,7 +211,7 @@ def main(argv=None)->int:
     ap=argparse.ArgumentParser(description="RFC-0011 External DRL Trust Gateway (CLI + JSON-RPC stdio)")
     sub=ap.add_subparsers(dest="cmd",required=True)
     ap.add_argument("--rpc",action="store_true",help=argparse.SUPPRESS)
-    for name in ["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit"]:
+    for name in ["status","prompt_issue","reviewer_event","reread","seal","present_verify","admit","task_open","final_guard"]:
         p=sub.add_parser(name)
         p.add_argument("--task-dir",required=True)
         if name=="status" or name=="admit": p.add_argument("--sessions-dir")
@@ -188,6 +220,8 @@ def main(argv=None)->int:
         if name=="reread": p.add_argument("--round",required=True); p.add_argument("--receipt",required=True)
         if name=="seal": p.add_argument("--final-md"); p.add_argument("--lease-token")
         if name=="present_verify": p.add_argument("--path",required=True); p.add_argument("--lease-token")
+        if name=="task_open": p.add_argument("--question",required=True); p.add_argument("--title"); p.add_argument("--mode",default="academic-tech"); p.add_argument("--as-of")
+        if name=="final_guard": p.add_argument("--text")
     c=sub.add_parser("capabilities"); c.add_argument("--adapter",default="generic"); c.add_argument("--hooks",default=""); c.add_argument("--can-block-present",action="store_true")
     sub.add_parser("verify_receipts"); sub.add_parser("serve_jsonrpc"); sub.add_parser("mcp")
     ns=ap.parse_args(argv)
