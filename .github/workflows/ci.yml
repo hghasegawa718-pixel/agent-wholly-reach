@@ -37,6 +37,12 @@ jobs:
           print("AST and JSON manifests verified OK")
           PY
 
+      - name: Full script contracts and generated catalogue
+        run: |
+          python -B capabilities/plan.py audit
+          python -B capabilities/plan.py catalog --catalog-check
+          python -B -m pytest --disable-plugin-autoload -p no:cacheprovider -q tests/test_capability_plan.py tests/test_crawler_recommendations.py
+
       - name: CLI smoke checks
         env:
           AWR_NETWORK: "0"

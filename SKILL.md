@@ -33,7 +33,23 @@ AWR 可直接用 Python 运行，无需安装 DRL 或启动 MCP 服务。以本�
 
 > 当前脚本范围看 `python capabilities/plan.py audit`；历史审计在 `docs/adapter-audit/`，不以旧数量或历史成功率代表当前能力。下列按需规则优先于旧的无条件调用说明。
 
+### 完整脚本分类与路由工作流
+
+全量脚本由 `capabilities/registry.json` 逐路径登记，`capabilities/SCRIPT_CATALOG.md` 自动生成完整索引。`candidate` 才进入 `next_steps`；`manual/review/diagnostic` 分别为审卡、边界和故障说明；`support/internal/maintenance` 必须由父入口、控制器或维护流程调用。不要根据文件名批量点脚本。
+
+运行顺序：`audit` → `list` → 按 `platform/object/need/have` 调 `plan` → 缺输入时补已观察事实 → 查看第一候选的 `input_modes/outputs/dependencies/exclude_facts/failure_branches` → 执行对应业务入口 → 留原始回执 → 按 `verify` 检查 → 用 `check` 计算仍未满足 need。`first/choices` 是推荐，不是执行日志；`next_steps` 只放无上游缺口、未被排除的候选，并把同脚本的多项需求折成一项。相同 `exclusive_group` 同批只执行首选；替代路径仅在前一路明确失败且未触发 boundary 时重规划。
+
+- `waiting_input` 补对应模式的输入；`manual_gap` 留缺口；`blocked_by_facts` 停止该对象的网络 lane；`recheck_required` 先核代码版本、合同和回执。输入缺失不得靠猜，空结果不得外推全量，partial 不得标 complete。
+- boundary 事实（登录/验证码/拒绝/限流/付费墙等）阻止联网候选；`local_only=true` 的本地解析、统计、比较、合并可对已保存的原件继续处理，但输出不证明远端来源。
+- `exclusive_group` 是同一对象、同一 need 的替代器选择；不同来源的独立证据不互斥。可见候选需求按 DAG 分批；合并器必须绑定上游 receipt 和相同 object ID，不能把 partial 合并说成完整。
+- `outputs` 与 `verify` 是产物要求；CLI help、health、exit 0、公共索引命中和完整字段都不等于业务取证通过。访问或运行失败用逐卡 failure branch 记录，不自动扩预算、换身份或把失败记成 0。
+- 新增/重命名/删除脚本、更新合同、修改能力代码后依次运行 `python -B capabilities/plan.py audit`、`python -B capabilities/plan.py catalog --catalog-check`、本仓测试及 `python -B scripts/sync_roots.py --check`（AWR 在可用 DRL 根下运行）。共享脚本先统一源并同步，再显式更新两仓各自 registry 的哈希。
+
 ### 每轮按证据缺口选型（离线计划，不是执行证明）
+
+**先规划、再执行，不逐个询问脚本。** 先把目标标成平台、对象、证据需求、输入现状、访问边界和范围/请求预算。以 `plan` 输出的第一候选为单对象最小路线；除非各 lane 独立或一个候选能合并多个 need，不把全部替代器同时发起。公开搜索任务在无边界时并行互补“通用搜索”和“平台原生搜索”；结果去重后逐条回源，索引命中不算正文。已知 401/403/429、验证码、登录墙或付费墙后，受阻对象设对应 `--have` 边界事实并结束其网络 lane；不靠换浏览器/代理/身份继续访问。无边界时，通用页按输入分流：已保存 HTML → `extract` 正文或 `mdream` Markdown；显式 URL 清单 + 预算 → `public_fetch_batch`（逐 URL 记结果）；一个公开入口 + 同域链接 + 页数预算 → Crawlee 静态遍历，Crawlee 未装而 Scrapy 可用才用 Scrapy；只有证据表明正文须 JS 执行且普通浏览器就绪时 → Crawl4AI 单页渲染；字段抽取 → AutoScraper（显式 URL + 示例值学习规则，或 URL + 已保存模型复用）。先查 `show` 中 `input_modes`/`dependencies`，确认运行时。`page-budget` 不等于硬网络请求上限；要求计入全部重试/跳转时加 `hard-request-cap` 并保留缺口。具体逐脚本合同见 [全量脚本索引](SCRIPT_CATALOG.md)；角色、顺序、输出合并、失败分支见 [调度合同](capabilities/README.md)。
+
+**通用边界事实**：`access-denied`、`http-401`、`http-403`、`http-429`、`captcha`、`login-required`、`rate-limited`、`paywall` 阻止候选继续联网。边界只阻止依赖新网络的候选；有 `local_only=true` 的输入检查、解析、分析、比较和归档仍可对已有原件执行，输出不得宣称远端已重新验证。
 
 **本地物证交接**：`python awr.py artifact package.json --need comments --object-url URL` 生成回执。支持 `comments`、`roots`、`replies`、`subtitles`、`frames`、`audio`。可用 `--verify-receipt-sha256` 和 `--package-out` 从既有评论分析回执转换出物证包。DRL 在 `investigate.plan.sources[].local_needs` 中声明所需类型，使用主角色 `artifact_submit(task_id, batch_id, object_url, need, raw_b64, receipt)` 递交。工作台重读原件并复算观察值，`ground` 和 `review_request` 再检查。`scope=local` 表示来源为调用者提交的本地材料；公网正文由工作台独立获取。
 
