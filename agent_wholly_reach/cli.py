@@ -4497,6 +4497,14 @@ def _cmd_boundaries(args) -> int:
 
 def _cmd_analyze(args) -> int:
     """One-shot workflow: URL or JSONL/JSON -> normalized comments.jsonl -> quantitative analytics + brief.md."""
+    if getattr(args, 'verify_receipt_sha256', None) is not None:
+        from .local_evidence import verify
+        return emit(verify(args.target, args.verify_receipt_sha256))
+    if getattr(args, 'require_evidence', None):
+        from .local_evidence import analyze
+        result = analyze(args.target, args.out, args.require_evidence, args.timeout)
+        if getattr(args,'save',''): formatters.save_output(args.save,json.dumps(result,ensure_ascii=False,indent=2))
+        return emit(result)
     analytics_script = find_script("research_comment_analytics.py")
     if analytics_script is None:
         return emit({"ok": False, "schema": "awr-analyze-v1",
@@ -4812,8 +4820,13 @@ def main(argv=None) -> int:
                     help="also refresh the measured platform reachability matrix "
                          "('all' or a comma-separated platform list)")
     sub.add_parser("locate", help="locate deep-research-loop and AWR directories")
+    from . import artifact_cli
+    artifact_cli.register(sub)
     an = sub.add_parser("analyze", help="one-shot URL/JSONL comment analytics + Markdown brief")
     an.add_argument("target", help="public URL or local .jsonl/.json file")
+    evidence_mode = an.add_mutually_exclusive_group()
+    evidence_mode.add_argument("--verify-receipt-sha256", help="verify receipt.json and recorded local artifacts against a previously saved digest")
+    evidence_mode.add_argument("--require-evidence", nargs="+", metavar="NEED", help="verify local JSONL sample against the capability plan; returns JSON")
     an.add_argument("--out", default="", help="output directory (default: temp dir)")
     an.add_argument("--max", type=int, default=500, help="max comments fetched when target is a URL")
     an.add_argument("--deep", action="store_true")
@@ -5065,6 +5078,9 @@ def main(argv=None) -> int:
 
     if args.cmd == "locate":
         return _cmd_locate(args)
+
+    if args.cmd == "artifact":
+        return artifact_cli.run(args)
 
     if args.cmd == "analyze":
         return _cmd_analyze(args)

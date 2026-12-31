@@ -35,6 +35,10 @@ AWR 可直接用 Python 运行，无需安装 DRL 或启动 MCP 服务。以本�
 
 ### 每轮按证据缺口选型（离线计划，不是执行证明）
 
+**本地物证交接**：`python awr.py artifact package.json --need comments --object-url URL` 生成回执。支持 `comments`、`roots`、`replies`、`subtitles`、`frames`、`audio`。可用 `--verify-receipt-sha256` 和 `--package-out` 从既有评论分析回执转换出物证包。DRL 在 `investigate.plan.sources[].local_needs` 中声明所需类型，使用主角色 `artifact_submit(task_id, batch_id, object_url, need, raw_b64, receipt)` 递交。工作台重读原件并复算观察值，`ground` 和 `review_request` 再检查。`scope=local` 表示来源为调用者提交的本地材料；公网正文由工作台独立获取。
+
+**本地评论样本需留证时**：`python awr.py analyze comments.jsonl --out results --require-evidence sample`。输入逐行含稳定 `id` 与非空 `text`，同一平台 ID 的内容冲突须先核对。单独保存 `receipt_sha256`；用 `python awr.py analyze <回执路径> --verify-receipt-sha256 <原摘要>` 复核。`execution` 是分析进程信息，`coverage` 是规划器字段检查，`partial` 限本地语料；不能证明平台采集、全量或送审通过。
+
 1. 先完成本轮规则回读。把目标拆成平台、对象类型、证据类型、时间范围和预算。每一项单独验收，不因某一路成功而关闭其他需求。
 2. 以技能根为工作目录。先 `python capabilities/plan.py list` 查看可选需求；再按对象运行 `python capabilities/plan.py plan --platform bilibili --object video --need roots danmaku --have url cid`（示例）。只传已有输入的**类型名**，不传实际地址、身份或凭据。将结果纳入本轮 `tool_plan`，详见[调度合同](capabilities/README.md)。
 3. `candidate` 只表示该项有匹配候选。按 `next_steps` 安排本批，勿把全部 `first` 当成可并行任务；`check` 后按 `blocked_by` 补上游。互补来源并行，依赖上游回执的合并、统计后置。同类已满足即停，交叉验证仍须独立来源。`waiting_input` 先补输入，`manual_gap` 显示未覆盖，`recheck_required` 先复核版本和业务合同。历史帮助、健康检查、索引命中都不是本轮原件。

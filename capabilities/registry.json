@@ -23,6 +23,46 @@
       ]
     },
     {
+      "path": "agent_wholly_reach/artifact_cli.py",
+      "scope": "package",
+      "role": "support",
+      "purpose": "将本地物证包或已核验的评论回执送入确定性检查",
+      "trigger": "artifact 命令或受控工作台接纳本地物证时调用",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "重新核对对象标签、需求、原件字节及观察值。",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "sha256": "00738d707ad13c83809202b87e57f4f615ada7e7fdda9542eaaab87992bc6a3b"
+    },
+    {
+      "path": "agent_wholly_reach/artifact_evidence.py",
+      "scope": "package",
+      "role": "support",
+      "purpose": "按评论、字幕、像素和 PCM 内容重新解析物证字节",
+      "trigger": "artifact 命令或受控工作台接纳本地物证时调用",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "重新核对对象标签、需求、原件字节及观察值。",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "sha256": "22de2c361e03ae50323c7fc470f79d78ad57d5377cfe8c83c4e26a58e9f1f1c6"
+    },
+    {
       "path": "agent_wholly_reach/auth.py",
       "sha256": "a86861a84764adbac296336cc3438b2b53275fd409ad41f7c0978b035e7943b5",
       "scope": "package",
@@ -84,7 +124,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "7a996ebc129bb5e0fc120680cdf47916b920e258c552be454585052f172376cd",
+      "sha256": "8176aaa9f2e02c1dbca34d6c0c2da9599b3141051d909080fd3f083b31a03393",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -221,6 +261,26 @@
       "facets": [
         "support"
       ]
+    },
+    {
+      "path": "agent_wholly_reach/local_evidence.py",
+      "scope": "package",
+      "role": "support",
+      "purpose": "以本地评论原件和统计产物核验 sample 需求",
+      "trigger": "analyze --require-evidence；仅限本地 JSONL",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "核对脚本、输入和统计产物摘要，以及去重数和实际导出行数。",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "sha256": "984010a5a0ef3ad58db226cf0f6a648bec3d136a95e7f4232d64c1e268839b56"
     },
     {
       "path": "agent_wholly_reach/locate.py",
