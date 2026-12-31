@@ -35,8 +35,7 @@ def find_tool() -> Path | None:
     if os.environ.get("XHS_PUBLIC_SCRAPER_DIR"):
         cands.append(Path(os.environ["XHS_PUBLIC_SCRAPER_DIR"]).expanduser())
     cands += [Path.home() / ".agent-reach" / "tools" / "xhs-public-scraper",
-              Path.cwd() / "_boundary-fix-tools" / "xhs-public-scraper",
-              Path.home() / "Documents" / "deepseek-harness" / "default-workspace" / "_boundary-fix-tools" / "xhs-public-scraper"]
+              Path.cwd() / "_boundary-fix-tools" / "xhs-public-scraper"]
     for c in cands:
         if (c / "xhs_public.py").is_file():
             return c / "xhs_public.py"

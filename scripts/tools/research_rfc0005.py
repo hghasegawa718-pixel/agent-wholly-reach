@@ -4,7 +4,11 @@ from __future__ import annotations
 import argparse, hashlib, json, re, time
 from pathlib import Path
 
-UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+if __package__:
+    from .research_harness import stable_id
+else:
+    from research_harness import stable_id
+
 HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 def load(p: Path):
@@ -19,8 +23,8 @@ def validate_audit_strict(audit_path: Path, roles_path: Path | None = None) -> d
         errors.append("AUDITED_COMPOSITE_MISSING")
     for k in ("reviewer_id","subagent_session_id","independent","blind","prior_audit_access","reviewer_continuation_of","prompt_sha256","roles_sha256","fresh_refetch"):
         if k not in rc: errors.append(f"REVIEW_CONTEXT_MISSING:{k}")
-    sid=str(rc.get("subagent_session_id") or "")
-    if not UUID_RE.fullmatch(sid): errors.append("SUBAGENT_SESSION_ID_NOT_UUID")
+    sid = rc.get("subagent_session_id")
+    if not stable_id(sid) or sid == rc.get("reviewer_id"): errors.append("SUBAGENT_SESSION_ID_NOT_UUID")
     for k in ("prompt_sha256","roles_sha256"):
         if rc.get(k) and not HEX64.fullmatch(str(rc[k])): errors.append(f"REVIEW_HASH_INVALID:{k}")
     if roles_path is not None and rc.get("roles_sha256") != sha(roles_path):
@@ -47,7 +51,9 @@ def append_handoff(task_dir: Path, audit_path: Path, reviewer_id: str, session_i
     if hp.exists():
         existing=[json.loads(l) for l in hp.read_text(encoding="utf-8").splitlines() if l.strip()]
     if any(x.get("round")==rd for x in existing): errors.append("HANDOFF_ALREADY_EXISTS")
-    if not UUID_RE.fullmatch(session_id): errors.append("SESSION_ID_NOT_UUID")
+    if not stable_id(session_id) or session_id == reviewer_id: errors.append("SESSION_ID_NOT_UUID")
+    if (a.get('review_context') or {}).get('subagent_session_id') != session_id:
+        errors.append('SESSION_ID_MISMATCH')
     if errors: return {"ok":False,"errors":errors}
     rec={"schema":"drl-reviewer-handoff-v1","round":rd,"reviewer_id":reviewer_id,"subagent_session_id":session_id,"delivery_sha256":sha(audit_path),"audit":str(audit_path),"transcript_sha256":sha(transcript_path) if transcript_path and transcript_path.exists() else None,"recorded_at":time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     hp.parent.mkdir(parents=True,exist_ok=True)

@@ -11,33 +11,9 @@ REQUIRED_DRL = "1.6.395"
 
 
 def script_roots() -> list[Path]:
-    """Ordered candidate roots for research scripts.
-
-    The DRL skill directory is preferred, but the packaged ``scripts/`` folder is
-    a real fallback: deleted credential-only adapters previously shipped
-    only with this package.  Returning a list instead of one path prevents the
-    "channel exists but script is unreachable" class of failure.
-    """
-    roots: list[Path] = []
-    explicit = os.environ.get("DEEP_RESEARCH_LOOP_SKILL_DIR")
-    if explicit:
-        roots.append(Path(explicit).expanduser() / "scripts")
-    pkg_root = Path(__file__).resolve().parents[1]
-    sibling_drl = pkg_root.parent / "deep-research-loop" / "scripts"
-    if sibling_drl.is_dir():
-        roots.append(sibling_drl)
-    roots.append(Path.home() / ".agents" / "skills" / "deep-research-loop" / "scripts")
-    roots.append(Path.home() / ".codex" / "skills" / "deep-research-loop" / "scripts")
-    roots.append(Path.home() / ".gemini" / "config" / "plugins" / "deep-research-loop" / "skills" / "deep-research-loop" / "scripts")
-    roots.append(pkg_root / "scripts")
-    seen: set[str] = set()
-    unique: list[Path] = []
-    for root in roots:
-        key = str(root).lower()
-        if key not in seen:
-            seen.add(key)
-            unique.append(root)
-    return unique
+    """Use the same ordering as locate and channels --check."""
+    from . import locate
+    return locate.script_roots()
 
 
 def plugin_scripts_root() -> Path:
@@ -90,7 +66,9 @@ def _drl_version() -> str:
             data = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
         except (OSError, json.JSONDecodeError):
             continue
-        version = data.get("version") if isinstance(data, dict) else None
+        if not isinstance(data, dict) or data.get('name') != 'deep-research-loop':
+            continue
+        version = data.get('version')
         if isinstance(version, str) and version:
             return version
     return ""
@@ -119,8 +97,8 @@ def checks() -> list[dict]:
         {"name": "research scripts", "ok": bool(existing),
          "detail": "; ".join(str(r) for r in roots)},
         {"name": "python", "ok": True, "detail": "host Python interpreter"},
-        {"name": "deep-research-loop version", "ok": minimum_ok,
-         "detail": f"actual={drl_version or 'unknown'} minimum={REQUIRED_DRL}"},
+        {"name": "deep-research-loop version", "ok": minimum_ok, "optional": True,
+         "detail": f"OPTIONAL: companion only; actual={drl_version or 'unknown'} minimum={REQUIRED_DRL}"},
         {"name": "node", **_tool("node", ["--version"])},
         {"name": "ffmpeg", **_tool("ffmpeg", ["-version"])},
         {"name": "yt-dlp", **_tool("yt-dlp", ["--version"])},

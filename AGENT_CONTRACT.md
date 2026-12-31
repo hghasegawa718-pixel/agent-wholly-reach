@@ -58,7 +58,7 @@ agent 可只读 JSON 的 status，退出码供 shell 编排。
 | `platforms` | `awr-platforms-v1` | — | 全部支持的 30+ 社媒平台与 3.0 一手源/定量领域 |
 | `route` | `awr-route-v1` | — | 指定平台按五层访问阶梯（anonymous→official_api→authorized_session→user_client_bridge→licensed_service）排序的路线 |
 | `boundaries` | `awr-boundaries-v1` | — | 逐边界实时就绪矩阵（调用 `research_access_doctor.py`） |
-| `locate` | `awr-locate-v1` | — | 本机 `deep-research-loop` 与 AWR 目录定位结果 |
+| `locate` | `awr-locate-v1` | — | `found` 仅表示找到可选 DRL；`scripts_root` 为实际脚本根，`using_bundled_scripts` 表示使用随包脚本，`standalone_ready` 表示随包入口与脚本目录存在。离线逐脚本核验用 `channels --check` |
 | `analyze` | `awr-analyze-v1` | `analysis` | 一键将 URL 或 `.jsonl`/`.json` 转为 `comments.jsonl` 并跑定量分析与 `brief.md` |
 | `check` | `awr-check-v1` | — | channel, script, platform, ok（脚本可运行性 live probe） |
 | `doctor` | `awr-doctor-v1` | — | checks[]: name, ok, optional?, detail |

@@ -5112,8 +5112,9 @@ def main(argv=None) -> int:
                                 else "direct (no proxy configured)"),
                      "note": "a blocked egress shows up as UNREACHABLE_*/EGRESS_BLOCKED, "
                              "not as PLATFORM_BLOCKED"})
-        ok = all(r["ok"] for r in rows if r["name"] in
-                 ("research scripts", "python", "deep-research-loop version"))
+        # A companion DRL install is optional when the acquisition scripts are bundled.
+        core = {r['name']: r['ok'] for r in rows if not r.get('optional')}
+        ok = all(core.get(name, False) for name in ('research scripts', 'python'))
         optional_missing = [r["name"] for r in rows
                             if r.get("optional") and not r["ok"]]
         summary = ("core environment OK" if ok else "core environment has problems")

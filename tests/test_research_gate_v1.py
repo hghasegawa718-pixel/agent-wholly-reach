@@ -103,11 +103,14 @@ def test_findings_lifecycle_requires_new_receipt_file_and_auditor_confirmation(t
     receipt = tmp_path / "verification.json"
     receipt.write_text('{"checked":true}\n', encoding="utf-8")
     changed = tmp_path / "article.md"
-    with pytest.raises(ValueError, match="AUDITOR_CONFIRMATION_REQUIRED"):
+    # RFC-0002: a legacy bool confirmation is forbidden; confirmation must be an explicit audit mapping.
+    with pytest.raises(ValueError, match="AUDITOR_CONFIRMATION_AUDIT_REQUIRED_NOT_BOOL"):
         rg.close_finding(tmp_path, "R1-01", "r2", receipt, [changed], False)
+    confirm = tmp_path / "red-team-audit-r2.json"
+    confirm.write_text(json.dumps({"round": "r2", "verdict": "pass", "findings": [], "resolves": ["R1-01"]}), encoding="utf-8")
     with pytest.raises(ValueError, match="VERIFICATION_RECEIPT_MISSING"):
-        rg.close_finding(tmp_path, "R1-01", "r2", None, [changed], True)
-    rg._write_json(rg._findings_path(tmp_path), rg.close_finding(tmp_path, "R1-01", "r2", receipt, [changed], True))
+        rg.close_finding(tmp_path, "R1-01", "r2", None, [changed], False, confirmation_audit=confirm)
+    rg._write_json(rg._findings_path(tmp_path), rg.close_finding(tmp_path, "R1-01", "r2", receipt, [changed], False, confirmation_audit=confirm))
     assert rg.check_findings(tmp_path)["ok"] is True
     # changing the linked artifact invalidates the closure
     changed.write_text("changed without new audit\n", encoding="utf-8")

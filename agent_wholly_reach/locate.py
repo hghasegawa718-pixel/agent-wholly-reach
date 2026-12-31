@@ -33,6 +33,8 @@ def candidates() -> list[tuple[str, Path]]:
             rows.append(("sibling-plugin", sib_plugin))
     except IndexError:
         pass
+    # Discovery of a companion is independent from the script root in use.
+    rows.append(("claude-skill", home / ".claude" / "skills" / SKILL))
     # Agents / Codex skill installs
     rows.append(("agents-skill", home / ".agents" / "skills" / SKILL))
     rows.append(("codex-skill", codex_path))
@@ -46,19 +48,31 @@ def skill_dir() -> Path | None:
     return None
 
 
+def script_roots() -> list[Path]:
+    """Resolve explicit overrides, packaged scripts, then optional companion roots."""
+    roots = []
+    for variable in ('AWR_SKILL_DIR', 'DEEP_RESEARCH_LOOP_SKILL_DIR'):
+        value = os.environ.get(variable, '').strip()
+        if value:
+            roots.append(Path(value).expanduser() / 'scripts')
+    roots.append(Path(__file__).resolve().parents[1] / 'scripts')
+    roots.extend(path / 'scripts' for source, path in candidates()
+                 if not source.startswith('env:') and (path / 'SKILL.md').is_file())
+    return list(dict.fromkeys(roots))
+
+
 def scripts_root() -> Path | None:
-    d = skill_dir()
-    if d is not None:
-        return d / "scripts"
-    # Standalone fallback: bundled AWR scripts directory
-    own = Path(__file__).resolve().parents[1] / "scripts"
-    return own if own.is_dir() else None
+    return next((root for root in script_roots() if root.is_dir()), None)
 
 
 def located() -> dict:
     d = skill_dir()
     own = Path(__file__).resolve().parents[1]
+    root = scripts_root()
     return {
+        'scripts_root': str(root) if root else None,
+        'standalone_ready': (own / 'scripts').is_dir() and (own / 'awr.py').is_file(),
+        'using_bundled_scripts': root is not None and root.resolve() == (own / 'scripts').resolve(),
         "found": bool(d),
         "skill_dir": str(d) if d else None,
         "awr_dir": str(own),

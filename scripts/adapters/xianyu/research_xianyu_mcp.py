@@ -40,7 +40,6 @@ def find_mcp_dir() -> str:
     cands += [
         Path.home() / ".agent-reach" / "tools" / "xianyu-mcp",
         Path.cwd() / "_boundary-fix-tools" / "xianyu-mcp",
-        Path.home() / "Documents" / "deepseek-harness" / "default-workspace" / "_boundary-fix-tools" / "xianyu-mcp",
     ]
     for c in cands:
         if (c / "src" / "index.ts").is_file() and (c / "node_modules" / "@modelcontextprotocol" / "sdk").exists():

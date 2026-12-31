@@ -3,36 +3,23 @@
 from __future__ import annotations
 import argparse, json
 from pathlib import Path
-import research_lifecycle as lc
+if __package__:
+    from . import research_lifecycle as lc
+else:
+    import research_lifecycle as lc
 
-def admission(task_dir: Path, sessions_dir: Path | None=None) -> dict:
-    task=Path(task_dir); errors=[]
-    hj=task/"receipts"/"host-journal.jsonl"
-    host_events=[]
-    if not hj.is_file():
-        errors.append("HOST_JOURNAL_MISSING")
-    else:
-        for line in hj.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                try: host_events.append(json.loads(line))
-                except Exception: errors.append("HOST_JOURNAL_PARSE_FAILED")
-    types=[e.get("event") for e in host_events]
-    for need in ("prompt_published","reviewer_spawned","reviewer_prompt_consumed","reviewer_file_written","present_requested"):
-        if need not in types: errors.append(f"HOST_EVENT_MISSING:{need}")
-    # ordering: prompt_published before reviewer_spawned per round
-    for e in [x for x in host_events if x.get("event")=="reviewer_spawned"]:
-        rd=e.get("round")
-        if rd is None: continue
-        ps=[x for x in host_events if x.get("event")=="prompt_published" and x.get("round")==rd]
-        if not any(x.get("seq",0) < e.get("seq",0) or x.get("time","") <= e.get("time","") for x in ps):
-            errors.append(f"PROMPT_NOT_BEFORE_SPAWN:{rd}")
-    v=lc.verify(task,sessions_dir)
-    errors += ["LIFECYCLE:"+x for x in v.get("errors") or []]
-    sealed=bool(v.get("sealed"))
-    if not sealed: errors.append("SEAL_MISSING")
-    enf="host-enforced" if hj.is_file() else "advisory"
-    accepted=not errors and enf=="host-enforced" and sealed
-    return {"ok":accepted,"accepted":accepted,"enforcement_level":enf,"e2e_evidence":"real-run" if hj.is_file() else "none","delivery_status":"sealed" if accepted else ("unattested_draft" if enf=="advisory" else "draft"),"errors":errors,"lifecycle":v}
+
+def admission(task_dir: Path, sessions_dir: Path | None = None) -> dict:
+    # One verifier and one journal snapshot; no independent promotion by file presence.
+    v = lc.verify(Path(task_dir), sessions_dir)
+    errors = list(v['errors'])
+    if not v['sealed']:
+        errors.append('SEAL_MISSING')
+    accepted = v['accepted'] and not errors
+    return {'ok': accepted, 'accepted': accepted, 'enforcement_level': v['enforcement_level'],
+            'e2e_evidence': v['e2e_evidence'], 'delivery_status': v['delivery_status'],
+            'errors': errors, 'lifecycle': v}
+
 
 def main(argv=None)->int:
     ap=argparse.ArgumentParser(description="RFC-0010 Real E2E Admission")

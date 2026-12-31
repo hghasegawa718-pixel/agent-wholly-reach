@@ -212,7 +212,7 @@ def build_redteam_prompt(question: str, article: Path, receipts: Path, schema: P
         "missing_crucial_tests、review_context。\n"
         "输出路径必须是 red-team-audit-rN.json；你必须把 canonical JSON 写入该路径，"
         "不得只返回聊天意见；允许只读主稿/证据，但必须写自己的 audit JSON。\n"
-        "review_context 必须写真实 subagent_session_id(UUID)、roles_sha256(ROLES.md)、"
+        "review_context 必须写真实 subagent_session_id(独立审稿会话的稳定 ID)、roles_sha256(ROLES.md)、"
         "prompt_sha256、fresh_refetch(performed/scope)，以及 independent/blind/prior_audit_access/"
         "reviewer_continuation_of。\n"
         "不得引用本轮主代理未提供的历史审计来缩小审查范围；"
@@ -555,6 +555,29 @@ def _rfc0005_audit_checks(task_dir: Path, audit_path: Path, audit: dict) -> list
     return errors
 
 
+def validate_host_prompt(prompt_path: Path, audit_path: Path | None = None) -> dict:
+    """Keep RFC-0006 schema/hash checks; apply the active runtime's identity syntax."""
+    if __package__:
+        from . import research_rfc0006 as r6, research_harness as harness
+    else:
+        import research_rfc0006 as r6
+        import research_harness as harness
+    result = r6.validate_prompt(prompt_path, audit_path)
+    if audit_path is None or not audit_path.is_file() or any(
+            error.startswith('AUDIT_PARSE_FAILED') for error in result['errors']):
+        return result
+    ctx = _load_json(audit_path).get('review_context') or {}
+    sid = ctx.get('subagent_session_id')
+    # Do not alter the audit or drop unrelated validation errors.
+    if harness.stable_id(sid) and sid != ctx.get('reviewer_id'):
+        errors = [err for err in result['errors'] if err != 'AUDIT_SESSION_NOT_UUID']
+    else:
+        errors = list(result['errors'])
+        if 'AUDIT_SESSION_NOT_UUID' not in errors:
+            errors.append('AUDIT_SESSION_INVALID')
+    return {**result, 'ok': not errors, 'errors': errors}
+
+
 def _rfc0006_core_errors(task_dir: Path, audit_path: Path) -> list[str]:
     """RFC-0006 checks for handoff-enabled new cases: canonical/managed/post-review/reread/coverage."""
     errors: list[str] = []
@@ -581,7 +604,7 @@ def _rfc0006_core_errors(task_dir: Path, audit_path: Path) -> list[str]:
         if m:
             pp = task_dir / f"redteam-prompt-r{m.group(1)}.txt"
             if pp.is_file():
-                pv = r6.validate_prompt(pp, audit_path)
+                pv = validate_host_prompt(pp, audit_path)
                 errors.extend("PROMPT:" + e for e in pv.get("errors") or [])
     except Exception as e:
         errors.append(f"RFC0006_CHECK_FAILED:{type(e).__name__}")
@@ -625,7 +648,9 @@ def _find_final_audit(task_dir: Path) -> Path | None:
             audits.append((str(a.get("round") or p.stem), p))
         except Exception:
             continue
-    return sorted(audits, key=lambda x: x[0])[-1][1] if audits else None
+    def round_number(row):
+        return int(row[0][1:]) if re.fullmatch(r'R[0-9]{1,9}', row[0]) else -1
+    return max(audits, key=round_number)[1] if audits else None
 
 
 def build_closure_status(task_dir: Path, *, grounding_path: Path | None = None,
@@ -1271,6 +1296,9 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--receipt", required=True)
     rc.add_argument("--skill", default=str(DEFAULT_SKILL))
 
+    validate = sub.add_parser('redteam-prompt-validate')
+    validate.add_argument('--prompt', required=True, type=Path)
+    validate.add_argument('--audit', type=Path)
     rp = sub.add_parser("redteam-prompt")
     rp.add_argument("--round", default="R1")
     rp.add_argument("--question", required=True)
@@ -1378,6 +1406,10 @@ def main(argv: list[str] | None = None) -> int:
             res = check_reread_receipt(Path(ns.receipt), Path(ns.skill))
             _print(res)
             return 0 if res["ok"] else 1
+        if ns.command == 'redteam-prompt-validate':
+            result = validate_host_prompt(ns.prompt, ns.audit)
+            _print(result)
+            return 0 if result['ok'] else 1
         if ns.command == "redteam-prompt":
             text = build_redteam_prompt(ns.question, Path(ns.article), Path(ns.receipts),
                                         Path(ns.schema), Path(ns.output), ns.round)

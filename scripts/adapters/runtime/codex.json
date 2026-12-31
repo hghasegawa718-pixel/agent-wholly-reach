@@ -1,0 +1,22 @@
+{
+  "schema": "drl-harness-profile-v1",
+  "name": "codex",
+  "harness": "codex",
+  "journal_schema": "codex",
+  "channels": {
+    "task_open": "mcp__drl__task_open",
+    "article_write": "mcp__drl__article_write",
+    "status": "mcp__drl__status",
+    "ground": "mcp__drl__ground",
+    "review_request": "mcp__drl__review_request",
+    "review_bind": "mcp__drl__review_bind",
+    "publish": "mcp__drl__publish",
+    "review_read": "mcp__drlrev__review_read",
+    "review_submit": "mcp__drlrev__review_submit",
+    "review_start": "spawn_agent",
+    "binding_source": "codex-host-bind",
+    "next": "Use an isolated spawn_agent with the issued prompt. Unless a trusted host hook binds the ticket, use mcp__drl__review_bind with the real reviewer session ID before reading the snapshot or submitting. If unavailable, leave the review pending."
+  },
+  "enforcement_level": "advisory",
+  "e2e_evidence": "none"
+}

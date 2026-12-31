@@ -17,6 +17,12 @@ python awr.py route --platform xiaohongshu --need comments  # 查看五层访问
 python awr.py run sec_filings --ticker AAPL --output-dir out # 一手源 / 3.0 引擎直跑
 ```
 
+## 独立运行（CLI、Claude Code、Codex）
+
+AWR 可直接用 Python 运行，无需安装 DRL 或启动 MCP 服务。以本技能根目录为基准，从任意目录运行 `python /path/to/agent-wholly-reach/awr.py locate`；检查 `standalone_ready`、`using_bundled_scripts` 和 `scripts_root`。`found` 仅表示发现可选的 DRL，值为 false 不是独立运行失败。`route --platform weibo --need comments` 和 `channels --check --access-mode anonymous` 为离线自检；前者列出路由，后者检查脚本是否随包安装，不证明联网成功。
+
+脚本优先级：显式 `AWR_SKILL_DIR` → 显式 `DEEP_RESEARCH_LOOP_SKILL_DIR` → 随包 `scripts/` → 可选配套 DRL。两个变量指向技能根目录，不是 `scripts/`。使用 Claude Code 时部署在 `.claude/skills/agent-wholly-reach/`，Codex 项目可用 `.agents/skills/agent-wholly-reach/`；均保留 `awr.py`、`agent_wholly_reach/`、`scripts/` 和所用适配器的资源。单独执行 CLI 不依赖以上目录名。
+
 ## 范围与通用 enforcement 降级（harness 无关）
 - **AWR 只做证据获取层**：产出原始回执/正文/评论/视频帧等证据，不自行做研究结论、不自行判定红队 pass/closure、不产出最终研究 accepted。需要研究/核验/成稿时转 DRL。
 - **AWR 不是交付 guard**：AWR 没有 gateway present guard 时，其输出只能是证据/草稿，不得标 `accepted`、`host-enforced` 或 `fail-closed`。若与 DRL 同用，最终交付的 `enforcement_level` 由 DRL gateway/宿主 adapter 决定（`host-enforced | gateway-enforced | advisory`），AWR 不提升等级。

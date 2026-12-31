@@ -1,0 +1,22 @@
+{
+  "schema": "drl-harness-profile-v1",
+  "name": "generic-mcp",
+  "harness": "generic-mcp",
+  "journal_schema": "generic",
+  "channels": {
+    "task_open": "mcp__drl__task_open",
+    "article_write": "mcp__drl__article_write",
+    "status": "mcp__drl__status",
+    "ground": "mcp__drl__ground",
+    "review_request": "mcp__drl__review_request",
+    "review_bind": "mcp__drl__review_bind",
+    "publish": "mcp__drl__publish",
+    "review_read": "mcp__drlrev__review_read",
+    "review_submit": "mcp__drlrev__review_submit",
+    "review_start": "independent reviewer process",
+    "binding_source": "generic-mcp-host-bind",
+    "next": "Send the issued prompt to a separate reviewer process. Do not search journals. Confirm a binding or use mcp__drl__review_bind with the real reviewer session ID before reading or submitting. Without a binding, leave the ticket pending."
+  },
+  "enforcement_level": "advisory",
+  "e2e_evidence": "none"
+}

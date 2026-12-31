@@ -4,6 +4,21 @@ from __future__ import annotations
 import argparse, hashlib, json, re, time, datetime
 from pathlib import Path
 
+if __package__:
+    from . import research_host_evidence as evidence, research_harness as harness
+else:
+    import research_host_evidence as evidence
+    import research_harness as harness
+
+
+def _audits(task):
+    paths = [p for directory in (task, task/'receipts') for p in directory.glob('red-team-audit-r*.json')]
+    def order(p):
+        match = re.fullmatch(r'red-team-audit-r([0-9]{1,9})', p.stem)
+        return int(match[1]) if match else -1
+    return sorted(paths, key=order)
+
+
 def load(p: Path):
     return json.loads(Path(p).read_text(encoding="utf-8-sig"))
 def sha(p: Path):
@@ -34,10 +49,22 @@ def record_reviewer(task: Path, round_id: str, audit: Path, session_id: str, pro
     if errors: return {"ok":False,"errors":errors}
     a=load(audit); rc=a.get("review_context") or {}; pe=prompts[-1]
     try:
-        ptext=Path(str(pe.get("prompt_file") or "")).read_text(encoding="utf-8",errors="ignore")
-        if re.search(r"上一轮|前一轮|修订稿|仍存在|prior findings|prior audit|red-team-audit-r",ptext,re.I) and rc.get("blind") is True:
-            errors.append("PRIOR_FINDINGS_PROMPT_REQUIRES_BLIND_FALSE")
-    except Exception: pass
+        prompt = Path(pe['prompt_file']).read_bytes()
+        if hashlib.sha256(prompt).hexdigest() != pe['prompt_sha256']:
+            errors.append('PROMPT_FILE_CHANGED')
+        ptext = prompt.decode('utf-8-sig')
+        # A canonical prompt must name its own output and may show the rN pattern.
+        # Neither is evidence of a previous review.
+        current = re.fullmatch(r'R([0-9]{1,9})', round_id)
+        refs = re.findall(r'red-team-audit-r([0-9]{1,9})\b', ptext, re.I)
+        earlier = current and any(int(n) < int(current[1]) for n in refs)
+        if rc.get('blind') is True and (earlier or re.search(
+                r'上一轮|前一轮|修订稿|仍存在|prior findings|prior audit', ptext, re.I)):
+            errors.append('PRIOR_FINDINGS_PROMPT_REQUIRES_BLIND_FALSE')
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError):
+        errors.append('PROMPT_FILE_INVALID')
+    if a.get('round') != round_id:
+        errors.append('AUDIT_ROUND_MISMATCH')
     if str(rc.get("subagent_session_id") or "")!=session_id: errors.append("SESSION_ID_MISMATCH")
     if str(rc.get("prompt_sha256") or "")!=pe.get("prompt_sha256"): errors.append("PROMPT_SHA_MISMATCH")
     if str((a.get("audited_manuscript") or {}).get("manuscript_sha256") or "").lower()!=pe.get("article_sha256"): errors.append("AUDIT_ARTICLE_SHA_MISMATCH")
@@ -51,48 +78,78 @@ def record_reread(task: Path, round_id: str, receipt: Path) -> dict:
     _append(task,ev); return {"ok":True,"errors":[],"event":ev}
 
 def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
-    task=Path(task_dir); errors=[]; evs=_events(task); audits=sorted(list(task.glob("red-team-audit-r*.json"))+list((task/"receipts").glob("red-team-audit-r*.json")))
-    sp0=task/"research-state.json"
-    if sp0.is_file() and not (task/"deliverables"/"lifecycle-manifest.json").is_file():
-        try:
-            st0=json.loads(sp0.read_text(encoding="utf-8"))
-            if not st0.get("gateway_task_id"): errors.append("CASE_NOT_GATEWAY_OPENED")
-        except Exception: pass
+    task = Path(task_dir).resolve()
+    errors = []
+    audits = _audits(task)
+    bindings = {}
+    task_id = None
+    try:
+        task_id = load(task / 'research-state.json').get('gateway_task_id')
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not task_id:
+        errors.append('CASE_NOT_GATEWAY_OPENED')
+    evs, events_hash = [], None
+    try:
+        raw = _evpath(task).read_bytes() if _evpath(task).is_file() else b''
+        events_hash = hashlib.sha256(raw).hexdigest() if raw else None
+        evs = [json.loads(line) for line in raw.decode('utf-8-sig').splitlines() if line.strip()]
+        if not all(isinstance(e, dict) and isinstance(e.get('round'), str) and e.get('event') in ('prompt_issued', 'audit_delivered', 'reread') for e in evs):
+            raise ValueError('invalid event')
+    except (ValueError, OSError, RecursionError):
+        evs = []
+        errors.append('LIFECYCLE_EVENTS_INVALID')
     try:
         if not any((task/"manuscript").glob("drafts/v*/article.md")) and any(task.parent.glob("*report*.md")):
             errors.append("REPORT_OUTSIDE_MANAGED_MANUSCRIPT")
     except Exception: pass
-    hj=task/"receipts"/"host-journal.jsonl"
-    host_events=[]
-    if not hj.is_file(): errors.append("HOST_JOURNAL_MISSING")
-    else:
-        try: host_events=[json.loads(l) for l in hj.read_text(encoding="utf-8").splitlines() if l.strip()]
-        except Exception: errors.append("HOST_JOURNAL_PARSE_FAILED")
     if not evs: errors.append("LIFECYCLE_EVENTS_MISSING")
     prompt_rounds={e.get("round"):e for e in evs if e.get("event")=="prompt_issued"}
     delivered={e.get("round"):e for e in evs if e.get("event")=="audit_delivered"}
     rereads={e.get("round") for e in evs if e.get("event")=="reread"}
+    for e in evs:
+        if e['event'] == 'reread':
+            try:
+                receipt = Path(e['receipt']).resolve(strict=True)
+                if not receipt.is_relative_to(task) or sha(receipt) != e['receipt_sha256']:
+                    errors.append('REREAD_RECEIPT_CHANGED:' + e['round'])
+            except (KeyError, OSError, TypeError, ValueError, RuntimeError):
+                errors.append('REREAD_RECEIPT_INVALID:' + e['round'])
     if not audits: errors.append("AUDIT_MISSING")
     final=None
     for p in audits:
-        try: a=load(p)
-        except Exception: errors.append(f"AUDIT_PARSE_FAILED:{p.name}"); continue
-        rd=str(a.get("round") or p.stem); final=(p,a)
-        rc0=a.get("review_context") or {}
-        if host_events:
-            sidh=str(rc0.get("subagent_session_id") or ""); bn=p.name.lower()
-            if not any(e.get("event")=="reviewer_spawned" and str(e.get("reviewer_session_id") or "")==sidh for e in host_events): errors.append(f"HOST_REVIEWER_SPAWN_MISSING:{rd}")
-            if not any(e.get("event")=="reviewer_prompt_consumed" and str(e.get("reviewer_session_id") or "")==sidh and str(e.get("round") or "")==rd for e in host_events): errors.append(f"HOST_PROMPT_CONSUMED_MISSING:{rd}")
-            if not any(e.get("event")=="reviewer_file_written" and str(e.get("reviewer_session_id") or "")==sidh and str(e.get("round") or "")==rd and Path(str(e.get("path") or "")).name.lower()==bn for e in host_events): errors.append(f"HOST_REVIEWER_FILE_WRITE_MISSING:{rd}")
+        try:
+            a = load(p)
+            rc0 = a['review_context']
+            if not isinstance(rc0, dict) or not isinstance(a.get('audited_manuscript'), dict):
+                raise ValueError('audit context')
+        except (OSError, ValueError, KeyError, TypeError):
+            errors.append(f'AUDIT_PARSE_FAILED:{p.name}')
+            continue
+        rd = str(a.get('round') or '')
+        if not re.fullmatch(r'R[0-9]{1,9}', rd) or p.stem != 'red-team-audit-r' + rd[1:] or rd in bindings:
+            errors.append(f'AUDIT_ROUND_INVALID:{p.name}')
+            continue
+        final = (p, a)
         ev=delivered.get(rd)
         if not ev: errors.append(f"AUDIT_EVENT_MISSING:{rd}"); continue
         if ev.get("delivery_sha256")!=sha(p): errors.append(f"AUDIT_MUTATED:{rd}")
-        if sessions_dir is not None:
-            sid0=str(rc0.get("subagent_session_id") or "")
-            if not (Path(sessions_dir)/sid0).is_dir(): errors.append(f"REVIEWER_SESSION_NOT_FOUND:{sid0}")
+        sid = rc0.get('subagent_session_id')
+        if not harness.stable_id(sid) or sid != ev.get('subagent_session_id'):
+            errors.append(f'SESSION_ID_MISMATCH:{rd}')
+        elif sessions_dir is not None:
+            root = Path(sessions_dir).resolve()
+            candidate = (root / sid).resolve()
+            if candidate.parent != root or not candidate.is_dir():
+                errors.append(f'REVIEWER_SESSION_NOT_FOUND:{sid}')
         pe=prompt_rounds.get(rd)
         if not pe: errors.append(f"PROMPT_EVENT_MISSING:{rd}")
         else:
+            bindings[rd] = {'session_id': sid, 'prompt': Path(str(pe.get('prompt_file') or '')).resolve(),
+                            'prompt_sha256': pe.get('prompt_sha256'), 'audit': p.resolve(), 'audit_sha256': sha(p)}
+            if (a['audited_manuscript'].get('manuscript_sha256') != pe.get('article_sha256')
+                    or rc0.get('prompt_sha256') != pe.get('prompt_sha256')):
+                errors.append(f'AUDIT_BINDING_MISMATCH:{rd}')
             if ev.get("prompt_sha256")!=pe.get("prompt_sha256"): errors.append(f"PROMPT_SHA_MISMATCH:{rd}")
             if ev.get("article_sha256")!=pe.get("article_sha256"): errors.append(f"ARTICLE_SHA_MISMATCH:{rd}")
             try:
@@ -101,8 +158,14 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
             except Exception: pass
         nxt=int(re.search(r"(\d+)$",rd).group(1))+1 if re.search(r"(\d+)$",rd) else None
         if nxt is not None and not ({str(nxt), f"R{nxt}"} & {str(x) for x in rereads}): errors.append(f"REREAD_AFTER_AUDIT_MISSING:{rd}->R{nxt}")
+    if (set(bindings) != set(delivered) or set(bindings) != set(prompt_rounds)
+            or len(delivered) != sum(e.get('event') == 'audit_delivered' for e in evs)
+            or len(prompt_rounds) != sum(e.get('event') == 'prompt_issued' for e in evs)):
+        errors.append('LIFECYCLE_ROUND_SET_MISMATCH')
     if final:
         p,a=final; rc=a.get("review_context") or {}
+        if a.get('verdict') != 'pass':
+            errors.append('FINAL_VERDICT_NOT_PASS')
         if a.get("verdict")=="pass":
             if not (rc.get("independent") is True and rc.get("blind") is True and rc.get("prior_audit_access") in (False,None,"none") and rc.get("reviewer_continuation_of") in (None,"")):
                 errors.append("FINAL_PASS_NOT_INDEPENDENT")
@@ -110,13 +173,23 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
         lp=task/"findings-ledger.json"
         if not lp.is_file(): errors.append("FINDINGS_LEDGER_MISSING")
         else:
-            led=load(lp); fs=led.get("findings") or []; open_ids=[f.get("id") for f in fs if f.get("status")!="closed"]
+            try:
+                led = load(lp)
+                if not isinstance(led.get('rounds'), list) or not isinstance(led.get('findings'), list):
+                    raise ValueError('ledger fields')
+                open_ids = [f.get('id') for f in led['findings'] if f.get('status') != 'closed']
+            except (OSError, TypeError, ValueError, AttributeError, RecursionError):
+                errors.append('FINDINGS_LEDGER_INVALID')
+                led, open_ids = {}, []
             rd=str(a.get("round") or "")
             if rd not in [str(x) for x in led.get("rounds") or []]: errors.append(f"LEDGER_MISSING_AUDIT_ROUND:{rd}")
             if a.get("verdict")=="pass" and open_ids: errors.append(f"FINAL_PASS_WITH_OPEN_FINDINGS:{len(open_ids)}")
         # managed/preflight via rfc0006 if available
         try:
-            import research_rfc0006 as r6
+            if __package__:
+                from . import research_rfc0006 as r6
+            else:
+                import research_rfc0006 as r6
             mm=r6.managed_manuscript(task)
             errors += ["MANAGED:"+e for e in mm.get("errors") or []]
             rp=task/"manuscript/result.json"; md=None
@@ -133,38 +206,82 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
             if name=="grounding":
                 if not list(task.glob("receipts/grounding*.json")): errors.append("CLOSURE_MISSING:grounding")
             elif not (task/needle).is_file(): errors.append(f"CLOSURE_MISSING:{name}")
-    # manifest state (seal)
-    disp=task/"deliverables/lifecycle-manifest.json"
-    sealed=False; manifest_sha=None
+    disp = task / 'deliverables/lifecycle-manifest.json'
+    sealed = False
+    manifest_sha = artifact = None
     if disp.is_file():
         try:
-            m=load(disp); dp=Path(str(m.get("artifact_path") or "")); sealed=True
-            if not dp.is_file(): errors.append("SEAL_ARTIFACT_MISSING"); sealed=False
-            elif sha(dp)!=str(m.get("artifact_sha256") or "").lower(): errors.append("SEAL_ARTIFACT_SHA_MISMATCH"); sealed=False
-            manifest_sha=sha(disp)
-        except Exception as e: errors.append(f"SEAL_PARSE_FAILED:{type(e).__name__}"); sealed=False
-    enf="host-enforced" if hj.is_file() else "advisory"
-    dstatus="sealed" if sealed and not errors else ("unattested_draft" if enf=="advisory" else "draft")
-    return {"ok":not errors and sealed,"errors":errors,"audit_rounds":len(audits),"sealed":sealed,"manifest_sha256":manifest_sha,"events_sha256":sha(_evpath(task)) if _evpath(task).is_file() else None,"enforcement_level":enf,"delivery_status":dstatus,"next":"seal" if not errors and not sealed else "verify"}
+            if disp.resolve(strict=True) != disp:
+                raise ValueError('redirected manifest')
+            raw_manifest = disp.read_bytes()
+            m = json.loads(raw_manifest)
+            manifest_sha = hashlib.sha256(raw_manifest).hexdigest()
+            artifact = Path(m['artifact_path']).resolve(strict=True)
+            sealed = (final is not None and m.get('schema') == 'research-lifecycle-seal-v1'
+                      and m.get('sealed_by') == 'research_lifecycle.seal' and m.get('task_dir') == str(task)
+                      and artifact.parent == task/'deliverables' and m.get('events_sha256') == events_hash
+                      and m.get('artifact_sha256') == sha(artifact) == final[1]['audited_manuscript']['manuscript_sha256']
+                      and m.get('final_audit_sha256') == sha(final[0]) and m.get('final_audit') == str(final[0].resolve())
+                      and m.get('ledger_sha256') == sha(task/'findings-ledger.json')
+                      and m.get('closure_sha256') == sha(task/'closure-attestation.json')
+                      and m.get('status_sha256') == sha(task/'status.json'))
+            if not sealed:
+                errors.append('SEAL_BINDING_MISMATCH')
+        except (OSError, ValueError, TypeError, KeyError, RuntimeError, AttributeError):
+            errors.append('SEAL_INVALID')
+    level, proof_errors = evidence.verify(task, task_id, bindings, events_hash, manifest_sha, artifact)
+    errors.extend(proof_errors)
+    if not errors:
+        if __package__:
+            from . import research_gateway as gateway
+        else:
+            import research_gateway as gateway
+        opened = {'ok': True, 'task_id': task_id, 'task_dir': str(task), 'gateway_task_opened': True,
+                  'article': str((task/'manuscript/drafts/v0001/article.md').resolve())}
+        required = [('task_open', gateway._sha(opened))]
+        for event in evs:
+            action = {'prompt_issued':'prompt_issue', 'audit_delivered':'reviewer_event', 'reread':'reread'}.get(event['event'])
+            if action:
+                required.append((action, gateway._sha({'ok': True, 'errors': [], 'event': event})))
+        if sealed:
+            required.append(('seal', gateway._sha(_seal_result(disp, artifact, m, manifest_sha))))
+        errors.extend(gateway.verify_receipts(required=required)['errors'])
+    accepted = bool(sealed and not errors and level != 'advisory')
+    return {'ok': accepted, 'accepted': accepted, 'errors': errors, 'audit_rounds': len(audits), 'sealed': sealed,
+            'manifest_sha256': manifest_sha, 'events_sha256': events_hash,
+            'enforcement_level': level if accepted else 'advisory',
+            'delivery_status': 'sealed' if accepted else 'unattested_draft',
+            'e2e_evidence': 'signed-delivery' if accepted else 'none',
+            'next': 'seal' if not errors and not sealed else 'verify'}
+
+
+def _seal_result(mp, target, manifest, digest):
+    return {'ok': True, 'errors': [], 'state': 'sealed', 'manifest': str(mp.resolve()),
+            'artifact': str(target.resolve()), 'artifact_sha256': manifest['artifact_sha256'], 'manifest_sha256': digest}
+
 
 def seal(task_dir: Path, final_md: Path | None=None) -> dict:
     task=Path(task_dir); v=verify(task); errors=list(v.get("errors") or [])
-    if errors or not v.get("sealed"):
-        # verify returns sealed true only if manifest exists; for sealing we want allow when only SEAL missing
-        pass
-    # recompute base errors without seal errors by verify before manifest
-    if (task/"deliverables/lifecycle-manifest.json").exists(): errors=[e for e in errors if not e.startswith("SEAL_")]
+    if v.get('sealed'):
+        errors.append('ALREADY_SEALED')
     if errors: return {"ok":False,"errors":errors,"state":"blocked"}
-    audits=sorted(list(task.glob("red-team-audit-r*.json"))+list((task/"receipts").glob("red-team-audit-r*.json"))); final=audits[-1]; md=Path(final_md) if final_md else None
+    final = _audits(task)[-1]
+    md = Path(final_md) if final_md else None
     if md is None:
         rp=task/"manuscript/result.json"
         md=Path(str(load(rp).get("artifact_path") or "")) if rp.is_file() else None
     if md is None or not md.is_file(): return {"ok":False,"errors":["FINAL_MD_MISSING"],"state":"blocked"}
     mdir=task/"deliverables"; mdir.mkdir(parents=True,exist_ok=True); target=mdir/final_md.name if final_md else mdir/"final-article.md"
-    if md.resolve()!=target.resolve(): target.write_bytes(md.read_bytes())
+    data = md.read_bytes()
+    if hashlib.sha256(data).hexdigest() != load(final)['audited_manuscript']['manuscript_sha256']:
+        return {'ok': False, 'errors': ['FINAL_ARTIFACT_UNREVIEWED'], 'state': 'blocked'}
+    if target.resolve().parent != task.resolve() / 'deliverables' or target.name.lower() == 'lifecycle-manifest.json':
+        return {'ok': False, 'errors': ['DELIVERY_PATH_INVALID'], 'state': 'blocked'}
+    if md.resolve() != target.resolve():
+        target.write_bytes(data)
     manifest={"schema":"research-lifecycle-seal-v1","created_at":_now(),"task_dir":str(task.resolve()),"artifact_path":str(target.resolve()),"artifact_sha256":sha(target),"source_artifact":str(md.resolve()),"events_sha256":v.get("events_sha256"),"ledger_sha256":sha(task/"findings-ledger.json"),"closure_sha256":sha(task/"closure-attestation.json"),"status_sha256":sha(task/"status.json"),"final_audit":str(final.resolve()),"final_audit_sha256":sha(final),"sealed_by":"research_lifecycle.seal"}
     mp=mdir/"lifecycle-manifest.json"; mp.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    return {"ok":True,"errors":[],"state":"sealed","manifest":str(mp.resolve()),"artifact":str(target.resolve()),"artifact_sha256":manifest["artifact_sha256"],"manifest_sha256":sha(mp)}
+    return _seal_result(mp, target, manifest, sha(mp))
 
 def verify_path(task_dir: Path, path: Path) -> dict:
     task=Path(task_dir); mp=task/"deliverables/lifecycle-manifest.json"
@@ -172,10 +289,9 @@ def verify_path(task_dir: Path, path: Path) -> dict:
     m=load(mp); p=Path(path)
     if not p.is_file(): return {"ok":False,"errors":["DELIVERABLE_MISSING"]}
     errors=[]
-    if str(p.resolve())!=str(Path(m.get("artifact_path") or "").resolve()) and sha(p)!=m.get("artifact_sha256"):
+    if str(p.resolve())!=str(Path(m.get("artifact_path") or "").resolve()):
         errors.append("DELIVERABLE_NOT_SEALED")
     if sha(p)!=m.get("artifact_sha256"): errors.append("DELIVERABLE_SHA_MISMATCH")
-    if sha(mp)!=sha(mp): pass
     return {"ok":not errors,"errors":errors,"artifact_sha256":m.get("artifact_sha256"),"manifest_sha256":sha(mp)}
 
 def main(argv=None)->int:

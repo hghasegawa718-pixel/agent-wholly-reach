@@ -13,10 +13,55 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import hashlib
+import io
 import json
+import math
 import re
-import sys
 from pathlib import Path
+
+if __package__:
+    from . import research_host_journal as journal
+else:  # Direct invocation, including scripts/drl.py closure ...
+    import research_host_journal as journal
+
+# Case-insensitive aliases. Callers may override individual groups via tool_map
+# without changing the process-wide defaults or the decoder for other hosts.
+TOOL_MAP = {
+    "shell": ("pwsh", "powershell", "bash", "shell", "exec_command", "shell_command", "run_command", "terminal"),
+    "retrieval": ("web_search", "web_fetch", "WebSearch", "WebFetch", "web_search_call", "web_run", "search_web", "web.run"),
+    "retrieval_commands": ("awr.py find", "awr.py get", "awr.py search", "awr.py route", "awr.py analyze", "awr.py run",
+                           "research_awr", "research_awr.py", "searxng", "agent-wholly-reach find", "agent-wholly-reach get",
+                           "drl.py websearch", "drl.py fetch"),
+    "reread": ("reread", "drl_reread", "gateway_reread"),
+    "reread_commands": ("gate reread", "gateway reread", "lifecycle reread"),
+    "read": ("read", "read_file", "open_file", "grep", "glob", "search_files", "edit", "apply_patch"),
+    "write": ("write", "write_file", "create_file"),
+    "prior_words": ("prior round", "prior audit", "earlier audit", "previous audit", "前轮审计", "上一轮"),
+}
+
+
+def _tool_map(overrides):
+    if overrides is not None and not isinstance(overrides, dict):
+        raise ValueError("tool map must be a JSON object")
+    groups = {**TOOL_MAP, **(overrides or {})}
+    for group, aliases in groups.items():
+        if (group not in TOOL_MAP or not isinstance(aliases, (list, tuple, set)) or not aliases
+                or not all(isinstance(x, str) and x.strip() for x in aliases)):
+            raise ValueError(f"Invalid tool map group {group!r}: expected a nonempty array of aliases")
+    return {key: {alias.strip().casefold() for alias in aliases} for key, aliases in groups.items()}
+
+
+def _parse_tool_map(value):
+    """Accept a JSON object inline, or a path to a UTF-8 JSON object."""
+    try:
+        text = value if value.lstrip().startswith(('{', '[')) else Path(value).read_text(encoding="utf-8-sig")
+        overrides = json.loads(text)
+        if not isinstance(overrides, dict):
+            raise ValueError("tool map must be a JSON object")
+        _tool_map(overrides)
+        return overrides
+    except (OSError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 VALID_ACCESS = {"fulltext_via_search", "inaccessible", "metadata_only", "opened", "snippet_only", "snippet_verified"}
@@ -32,38 +77,54 @@ def sha_file(p: Path) -> str:
 
 
 def _iter_jsonl(path: Path):
-    raw = path.read_bytes()
-    text = None
-    if path.suffix == ".zstd":
+    if path.suffix in (".zstd", ".zst"):
         try:
             import zstandard as zstd
-            import io
-            with path.open("rb") as fh:
-                text = io.TextIOWrapper(zstd.ZstdDecompressor().stream_reader(fh), encoding="utf-8", errors="replace").read()
-        except Exception:
+        except ImportError:
+            return
+        try:
+            with path.open("rb") as fh, zstd.ZstdDecompressor().stream_reader(fh) as reader:
+                yield from journal.read_records(io.TextIOWrapper(reader, encoding="utf-8-sig", errors="replace"))
+        except zstd.ZstdError:
             return
     else:
-        text = raw.decode("utf-8", errors="replace")
-    for line in text.splitlines():
+        with path.open(encoding="utf-8-sig", errors="replace") as stream:
+            yield from journal.read_records(stream)
+
+
+def _tool_calls(session_path: Path, transcript_schema: str = "auto"):
+    """Retain source times and names; count each correlated Claude call once."""
+    seen = set()
+    for item in journal.iter_transcript(_iter_jsonl(session_path), transcript_schema):
+        if not item["name"]:
+            continue
+        if item["call_id"]:
+            key = (item["sid"], str(item["call_id"]))
+            if key in seen:
+                continue
+            seen.add(key)
+        yield item["name"], item["args"], item["time"]
+
+
+def _epoch_ms(value):
+    """Compare ISO-8601 and Unix s/ms/µs/ns timestamps to a receipt's mtime."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
         try:
-            yield json.loads(line)
-        except Exception:
-            continue
-
-
-def _tool_calls(session_path: Path):
-    for o in _iter_jsonl(session_path):
-        if o.get("type") != "tool/call":
-            continue
-        d = o.get("data") or {}
-        name = d.get("name") or d.get("toolName") or ""
-        args = d.get("arguments") or d.get("input") or d.get("args") or {}
-        if isinstance(args, str):
-            try:
-                args = json.loads(args)
-            except Exception:
-                args = {"raw": args}
-        yield name, args, o.get("time")
+            dt = _dt.datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=_dt.timezone.utc)
+            return dt.timestamp() * 1000
+        except (ValueError, OSError, OverflowError):
+            return None
+    if not math.isfinite(number) or isinstance(value, bool):
+        return None
+    if abs(number) < 1e11:
+        return number * 1000
+    if abs(number) >= 1e17:
+        return number / 1e6
+    return number / 1000 if abs(number) >= 1e14 else number
 
 
 def _round_num(value) -> int:
@@ -71,26 +132,28 @@ def _round_num(value) -> int:
     return int(m.group(1)) if m else 0
 
 
-def scan_session_prior_audit_access(session_path: Path, round_id: str) -> dict:
-    """Look for actual read/pwsh references to audits from earlier rounds."""
+def scan_session_prior_audit_access(session_path: Path, round_id: str, transcript_schema: str = "auto",
+                                    *, tool_map: dict | None = None) -> dict:
+    """Report references to earlier audits in read and command tools, not output text."""
     cur = _round_num(round_id)
+    tools = _tool_map(tool_map)
+    readers = (tools["read"] | tools["shell"]) - tools["write"]
     hits = []
-    for name, args, ts in _tool_calls(session_path):
+    for name, args, ts in _tool_calls(session_path, transcript_schema):
+        if name.casefold() not in readers:
+            continue
         txt = json.dumps(args, ensure_ascii=False)
-        low = txt.lower()
-        prior_words = any(w in low for w in ("prior round", "prior audit", "earlier audit", "previous audit", "前轮审计", "上一轮"))
+        low = txt.casefold()
+        prior_words = any(w in low for w in tools["prior_words"])
         refs = [int(x) for x in re.findall(r"red-team-audit-r(\d+)", txt, re.I)]
         older = [x for x in refs if cur and x < cur]
-        # A read/write to its own audit (rN) is not prior access.
         if prior_words or older:
-            # description-only temp script reads count; ignore writing own audit JSON
-            if name == "write" and "red-team-audit-r" in low and not prior_words:
-                continue
             hits.append({"name": name, "time": ts, "older_audits": older, "prior_words": prior_words, "snippet": txt[:300]})
     return {"ok": not hits, "prior_audit_access": bool(hits), "hits": hits}
 
 
-def validate_independence(audit: dict, session_path: Path | None = None) -> dict:
+def validate_independence(audit: dict, session_path: Path | None = None, transcript_schema: str = "auto",
+                          *, tool_map: dict | None = None) -> dict:
     errors = []
     ctx = audit.get("review_context") if isinstance(audit.get("review_context"), dict) else {}
     review_id = ctx.get("reviewer_id")
@@ -115,36 +178,64 @@ def validate_independence(audit: dict, session_path: Path | None = None) -> dict
         errors.append("PROMPT_SHA256_MISSING")
     scan = None
     if session_path is not None and session_path.is_file() and not errors:
-        scan = scan_session_prior_audit_access(session_path, str(audit.get("round") or ""))
+        scan = scan_session_prior_audit_access(session_path, str(audit.get("round") or ""),
+                                               transcript_schema, tool_map=tool_map)
         if scan["prior_audit_access"] and (independent is True or blind is True):
             errors.append("INDEPENDENCE_CLAIM_CONTRADICTS_SESSION_HISTORY")
     return {"ok": not errors, "errors": errors, "session_scan": scan}
 
 
-def check_reread_timing(session_path: Path, receipt_path: Path | None = None) -> dict:
+def _command_text(args):
+    """Descriptions, results and arbitrary metadata are not shell commands."""
+    for key in ("command", "cmd", "argv", "script", "raw"):
+        value = args.get(key)
+        if isinstance(value, list):
+            value = " ".join(str(x) for x in value)
+        if isinstance(value, str) and value.strip():
+            return " ".join(value.casefold().split())
+    return ""
+
+
+def _matches_command(command, aliases):
+    return bool(command) and any(re.search(r"(?<![\w.-])" + re.escape(alias) + r"(?![\w.-])", command)
+                                 for alias in aliases)
+
+
+def check_reread_timing(session_path: Path, receipt_path: Path | None = None,
+                        transcript_schema: str = "auto", *, tool_map: dict | None = None) -> dict:
+    """Compare first retrieval request to the first *completed* reread, in log order."""
+    tools = _tool_map(tool_map)
+    first_retrieval = reread = None
     errors = []
-    calls = list(_tool_calls(session_path))
-    first_retrieval = None
-    reread = None
-    for i, (name, args, ts) in enumerate(calls):
-        txt = json.dumps(args, ensure_ascii=False)
-        low = txt.lower()
-        if first_retrieval is None and (name in ("web_search", "web_fetch") or
-                                        (name == "pwsh" and any(k in low for k in ("awr.py find", "awr.py get", "research_awr", "searxng")))):
-            first_retrieval = (i, name, ts)
-        if reread is None and name == "pwsh" and "gate reread" in low and "--help" not in low:
-            reread = (i, name, ts)
+    rows = journal.iter_transcript(_iter_jsonl(session_path), transcript_schema)
+    for i, item in enumerate(row for row in rows if row["name"]):
+        name = item["name"].casefold()
+        command = _command_text(item["args"]) if name in tools["shell"] else ""
+        event = (i, item["name"], item["time"])
+        if first_retrieval is None and (name in tools["retrieval"] or
+                                         _matches_command(command, tools["retrieval_commands"])):
+            first_retrieval = event
+        if reread is not None or item["phase"] != "complete":
+            continue
+        if name not in tools["reread"] and not _matches_command(command, tools["reread_commands"]):
+            continue
+        if (re.search(r"(?:^|\s)(?:--help|-h)(?:\s|$)", command)
+                or re.match(r"^(?:echo|printf|write-(?:output|host))\s", command)
+                or item["args"].get("help") is True):
+            continue
+        reread = event
     if reread is None:
         errors.append("REREAD_NOT_FOUND_IN_SESSION")
-    if first_retrieval is not None and reread is not None and reread[0] > first_retrieval[0]:
+    if first_retrieval is not None and reread is not None and reread[0] >= first_retrieval[0]:
         errors.append("REREAD_NOT_PRECEDING_FIRST_RETRIEVAL")
     if receipt_path is not None:
         if not receipt_path.is_file():
             errors.append("REREAD_RECEIPT_MISSING")
         elif reread is not None and reread[2] is not None:
-            # Tool-call event time must not be after receipt mtime by more than 5 min.
-            mtime_ms = receipt_path.stat().st_mtime * 1000
-            if reread[2] > mtime_ms + 300000:
+            ts = _epoch_ms(reread[2])
+            if ts is None:
+                errors.append("REREAD_TOOL_CALL_TIME_INVALID")
+            elif ts > receipt_path.stat().st_mtime * 1000 + 300000:
                 errors.append("REREAD_TOOL_CALL_AFTER_RECEIPT_MTIME")
     return {"ok": not errors, "errors": errors, "first_retrieval": first_retrieval, "reread": reread}
 
@@ -358,7 +449,8 @@ def check_final_report_text(report: str, final_status: dict) -> dict:
 def check_closure_delivery_v3(task_dir: Path, audit_path: Path, attestation_path: Path,
                               grounding_path: Path, result_path: Path, final_md: Path,
                               *, session_path: Path | None = None, manifest_path: Path | None = None,
-                              report_path: Path | None = None, grade: str = "bounded") -> dict:
+                              report_path: Path | None = None, grade: str = "bounded",
+                              transcript_schema: str = "auto", tool_map: dict | None = None) -> dict:
     """Joint RFC-0003 closure delivery gate."""
     import sys as _sys
     _sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -366,7 +458,7 @@ def check_closure_delivery_v3(task_dir: Path, audit_path: Path, attestation_path
     errors = []
     audit = json.loads(audit_path.read_text(encoding="utf-8-sig")) if audit_path.is_file() else {}
     red = rg.validate_audit(audit, audit_path=audit_path, task_dir=task_dir, ignore_settled_findings_ledger=True)
-    ind = validate_independence(audit, session_path)
+    ind = validate_independence(audit, session_path, transcript_schema, tool_map=tool_map)
     try:
         att = rg.check_closure_attestation(task_dir, attestation_path)
     except Exception as exc:
@@ -392,7 +484,7 @@ def check_closure_delivery_v3(task_dir: Path, audit_path: Path, attestation_path
             errors.extend(f"MANIFEST:{e}" for e in manifest.get("errors") or [])
     report = None
     if report_path is not None:
-        status = {"delivery_grade": grade, "red_team_independence": ("independent" if ind.get("ok") and not ind.get("session_scan", {}).get("prior_audit_access") else "self_recheck"),
+        status = {"delivery_grade": grade, "red_team_independence": ("independent" if ind.get("ok") and not (ind.get("session_scan") or {}).get("prior_audit_access") else "self_recheck"),
                   "grounding_hard_pass": gr.get("hard_pass"), "grounding_strict_pass": gr.get("strict_pass"),
                   "quality_status": (json.loads(result_path.read_text(encoding="utf-8")).get("quality_status") if result_path.is_file() else None)}
         report = check_final_report_text(report_path.read_text(encoding="utf-8"), status)
@@ -415,12 +507,18 @@ def main(argv=None) -> int:
     cm = sub.add_parser("manifest-check"); cm.add_argument("--manifest", required=True); cm.add_argument("--task-dir", required=True)
     fr = sub.add_parser("report-check"); fr.add_argument("--report-file", required=True); fr.add_argument("--final-status", required=True)
     cd = sub.add_parser("closure-delivery"); cd.add_argument("--task-dir", required=True); cd.add_argument("--audit", required=True); cd.add_argument("--attestation", required=True); cd.add_argument("--grounding", required=True); cd.add_argument("--result", required=True); cd.add_argument("--final-md", required=True); cd.add_argument("--session"); cd.add_argument("--manifest"); cd.add_argument("--report"); cd.add_argument("--grade", default="bounded")
+    for parser in (a, r, cd):
+        parser.add_argument("--transcript-schema", type=journal.schema_name, choices=journal.SCHEMAS, default="auto")
+        parser.add_argument("--tool-map", type=_parse_tool_map, metavar="JSON_OR_PATH",
+                            help="Override alias groups with JSON arrays: " + ", ".join(TOOL_MAP))
     ns = ap.parse_args(argv)
     if ns.cmd == "independence":
         audit = json.loads(Path(ns.audit).read_text(encoding="utf-8-sig"))
-        res = validate_independence(audit, Path(ns.session) if ns.session else None)
+        res = validate_independence(audit, Path(ns.session) if ns.session else None,
+                                    ns.transcript_schema, tool_map=ns.tool_map)
     elif ns.cmd == "reread-timing":
-        res = check_reread_timing(Path(ns.session), Path(ns.receipt) if ns.receipt else None)
+        res = check_reread_timing(Path(ns.session), Path(ns.receipt) if ns.receipt else None,
+                                  ns.transcript_schema, tool_map=ns.tool_map)
     elif ns.cmd == "grounding":
         res = check_final_grounding(Path(ns.final_md), Path(ns.grounding), Path(ns.result) if ns.result else None)
     elif ns.cmd == "state":
@@ -438,7 +536,8 @@ def main(argv=None) -> int:
     elif ns.cmd == "closure-delivery":
         res = check_closure_delivery_v3(Path(ns.task_dir), Path(ns.audit), Path(ns.attestation), Path(ns.grounding), Path(ns.result), Path(ns.final_md),
                                         session_path=Path(ns.session) if ns.session else None, manifest_path=Path(ns.manifest) if ns.manifest else None,
-                                        report_path=Path(ns.report) if ns.report else None, grade=ns.grade)
+                                        report_path=Path(ns.report) if ns.report else None, grade=ns.grade,
+                                        transcript_schema=ns.transcript_schema, tool_map=ns.tool_map)
     else:
         res = check_evidence_manifest_v3(Path(ns.manifest), Path(ns.root) if ns.root else None)
     print(json.dumps(res, ensure_ascii=False, indent=2))
