@@ -131,7 +131,12 @@ def observe(raw: bytes, need: str, object_url: str) -> dict:
         _check(type(row) is dict and row.get('object_url') == object_url, 'ROW_OBJECT_MISMATCH')
         if need in ('roots', 'replies', 'comments'):
             required = {'object_url', 'id', 'text'}
-            _check(required <= row.keys() <= required | {'platform', 'kind', 'parent_id'}, 'INVALID_COMMENT_FIELDS')
+            optional = {'platform', 'kind', 'parent_id'}
+            if need == 'comments':
+                optional.add('likes')
+            _check(required <= row.keys() <= required | optional, 'INVALID_COMMENT_FIELDS')
+            if 'likes' in row:
+                _check(type(row['likes']) is int and 0 <= row['likes'] <= 10**12, 'INVALID_COMMENT_LIKES')
             rid = _string(row['id'], 1024)
             platform = _string(row.get('platform', 'unknown'), 128)
             kind = row.get('kind', 'comment')

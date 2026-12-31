@@ -3493,7 +3493,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：重新核对对象标签、需求、原件字节及观察值。；`not_tested`；SHA-256 `22de2c361e03ae50323c7fc470f79d78ad57d5377cfe8c83c4e26a58e9f1f1c6`。
+- **验收 / history**：重新核对对象标签、需求、原件字节及观察值。；`not_tested`；SHA-256 `c63e2b2c59ad4b5f4833b52cefbe60a6b6570018a028a2cd3aa826f024273851`。
 
 ### `agent_wholly_reach/auth.py`
 
