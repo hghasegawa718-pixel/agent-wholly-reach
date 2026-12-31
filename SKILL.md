@@ -31,7 +31,15 @@ AWR 可直接用 Python 运行，无需安装 DRL 或启动 MCP 服务。以本�
 
 ## 每轮执行流程与分支处置（Agent 主规则，2026-12-27）
 
-> 这是 Agent 的执行主规则；逐脚本细节在 `docs/adapter-audit/`。README 仅面向人类的使用说明，不作为执行依据。规模：DRL **348** / AWR **334** 脚本，runtime **41**，通用爬虫栈 **8/8 OK**，无付费/API-key 适配器。
+> 当前脚本范围看 `python capabilities/plan.py audit`；历史审计在 `docs/adapter-audit/`，不以旧数量或历史成功率代表当前能力。下列按需规则优先于旧的无条件调用说明。
+
+### 每轮按证据缺口选型（离线计划，不是执行证明）
+
+1. 先完成本轮规则回读。把目标拆成平台、对象类型、证据类型、时间范围和预算。每一项单独验收，不因某一路成功而关闭其他需求。
+2. 以技能根为工作目录。先 `python capabilities/plan.py list` 查看可选需求；再按对象运行 `python capabilities/plan.py plan --platform bilibili --object video --need roots danmaku --have url cid`（示例）。只传已有输入的**类型名**，不传实际地址、身份或凭据。将结果纳入本轮 `tool_plan`，详见[调度合同](capabilities/README.md)。
+3. `candidate` 只表示该项有匹配候选。按 `next_steps` 安排本批，勿把全部 `first` 当成可并行任务；`check` 后按 `blocked_by` 补上游。互补来源并行，依赖上游回执的合并、统计后置。同类已满足即停，交叉验证仍须独立来源。`waiting_input` 先补输入，`manual_gap` 显示未覆盖，`recheck_required` 先复核版本和业务合同。历史帮助、健康检查、索引命中都不是本轮原件。
+4. 记录目标、脚本版本、来源、定位、实际数量、范围、停止原因和缺口。使用 `check` 做字段预检；未命中、截断、登录或验证页面不可写成零条或全部完成。访问受限时停止该路径，不自动切换会话、身份或规避验证。规划器不执行脚本、不授予权限、不放行交付。
+5. AWR 只返回证据及边界。原文、评论、推荐、归档和媒体分开交接，不作 DRL 送审与交付判断。
 
 ### 第 0 步：每轮开工前先回读 SKILL.md（硬闸门，R0 / R+N / 红队后 R+1 全部适用）
 
@@ -61,7 +69,7 @@ AWR 可直接用 Python 运行，无需安装 DRL 或启动 MCP 服务。以本�
 | 0 评论 / 空列表 | 查 `total_hint/has_more/complete/stop_reason/via`；换有公开数据的样本（如抖音用有评论视频） | 不要因单样本零结果判死适配器 |
 | 搜索结果少 / 为空 | 看是否走了 360→Yahoo/索引 fallback；保留 `source/via`；必要时换关键词/平台原生搜索 | 不要把第三方索引/推荐流当平台全量 |
 | 写操作 / 本地改状态 | 复制到隔离目录、备份、算前后 hash/ledger、再验证写入 | 不要直接改唯一源；不要无回执写入 |
-| AWR 找不到某能力 | 查 `CAPABILITY_MATRIX.md`；14 个 DRL-only 研究/写作/台账工具不在 AWR | 不要把“AWR 没有”当成整套实现不存在 |
+| AWR 找不到某能力 | 查 `CAPABILITY_MATRIX.md`；以当前两仓能力登记为准，DRL 专用工具不在 AWR | 不要把“AWR 没有”当成整套实现不存在 |
 | 研究初稿/结论是否可信（仅 DRL case） | **DRL：先写完整长文 → 独立红队通读全文 → 对每个 BLOCKER/MODERATE/MINOR_EVIDENCE/EDITORIAL 及“模糊/论证不清”点开启新一轮 R+1 实质调查（回源、补原件、复算、反证）→ 重写 → 再开新一轮红队；直到 canonical `verdict=pass`、blocking findings 全部关闭、closure/status/closure-delivery 全部 ok，且 open EDITORIAL/限制已披露才可交付** | **只改措辞、缩句、删 findings 视为未修复**；不要拿旧 `pass`、packet、摘要或自评代替红队；无红队可用/待补证写 `red_team_pending`/`blocked` |
 | **豆瓣小组 403 `need_permission` / 登录跳转** | **先验出口 IP**：curl 200 且 JSON 有 `title/content` 才跑；否则切手机热点/住宅宽带/干净代理；干净 IP 仍 403 再考虑授权会话 | **不要连续重试、不要当空结果、不要用机房/VPS/免费代理或只换 UA/CloakBrowser** |
 
@@ -562,7 +570,7 @@ python awr.py run detective sources --query wayback   # 平台/资源地图：�
 | `SKILL.md` | 本文件：用法 + 防呆 | 你 |
 | `AGENT_CONTRACT.md` | 返回信封契约（schema/item_kind/缓存） | 你（读结果前看） |
 | `agent_wholly_reach/` | **主包**：cli / url_router / bypass_kernel / registry / channels / evidence | 运行时 |
-| `scripts/` | 336 个脚本（DRL 的 scripts 是唯一源，sync_roots 同步过来） | 路由按名 subprocess 调用 |
+| `scripts/` | 随包脚本，数量以当前登记为准 | 路由按名 subprocess 调用 |
 | `tests/` | 1072 个离线测试（`pytest --collect-only -q` 收集口径；不联网） | 改代码后跑 |
 | `references/` | 证据/边界/历史报告 | 排查时看 |
 | `assets/` | 运行时工具 + live-receipts 历史凭证快照（打包时排除） | 运行时 |
