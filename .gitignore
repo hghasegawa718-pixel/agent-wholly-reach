@@ -12,7 +12,11 @@ vendor-*.zip
 # Large binary assets (browser bundles, toolchains) — Release-only
 assets/agent-reach/browser/*.zip
 assets/agent-reach/runtime-tools/*.zip
-assets/runtime-tools/
+# The standalone yt-dlp executable and its provenance stay in each skill.
+assets/runtime-tools/*
+!assets/runtime-tools/yt-dlp.exe
+!assets/runtime-tools/yt-dlp-LICENSE.txt
+!assets/runtime-tools/SHA2-256SUMS
 assets/live-receipts-*/
 pw-browsers/
 .vr/

@@ -18,6 +18,8 @@ python capabilities/plan.py plan --platform generic --finding number --gap F2 --
 
 同一条计划只描述同一研究对象。系列步骤用一致的 `object_id`，子步骤 `input_receipts` 数组引用 `depends_on` 各项的回执。多窗口 `merge` 要有 `inputs` 份不同输入回执，不能把合并结果当输入；局部样本不允许被下游标成完整。完整分页将真实终止理由规范化为 `exhausted`、`end`、`no_more` 或 `last_page`；`timeout` 等不算已到末页。数据不足先补输入并重算计划，`--have` 本身不是回执。单独分析已有语料用 `--need sample --have corpus`；若指定多窗口，先检查合并步骤。
 
+运行时事实：`list.runtime_facts` 仅列本仓已存在的内置运行时。本仓 `assets/runtime-tools/yt-dlp.exe` 存在时自动满足 `yt-dlp` 输入，无需手传 `--have yt-dlp`；缺失或换成非 Windows 环境时不再自动满足，不能借用另一仓库或宣称视频搜索就绪。
+
 ## 每轮动作
 
 - 明确对象和目标范围。`--need` 可多选。`--have` 是已具备的**输入种类**，不是实际值、命令行参数、文件或网址。缺输入先运行不带 `--have` 的同一查询，查看 `missing` 和 `objects`。平台专用优于通用；有独立贡献的需求可以并行。`first` 是优先复核的候选，不是脚本运行许可。不同分支分别验收，同类满足后停止。

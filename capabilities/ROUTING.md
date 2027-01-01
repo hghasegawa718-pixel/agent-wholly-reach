@@ -43,6 +43,8 @@ python -B capabilities/plan.py route --text 'YouTube 视频评论和楼中楼' -
 
 ## 四、本仓平台名称和需求索引
 
+本仓存在 `assets/runtime-tools/yt-dlp.exe` 时，规划器自动将 `yt-dlp` 加入内置能力事实；YouTube 搜索只需 `--have query`，输出无需伪造已下载文件。删除或破坏该文件后该事实消失，计划回到等待 `yt-dlp`，不会跨仓借用。
+
 以下为本次登记快照。仅列平台专属候选的需求，非实时可用性声明；其他通用需求由 `*` 卡按输入筛选。
 
 | 规范名 | 其他写法或域名 | 平台候选需求 |

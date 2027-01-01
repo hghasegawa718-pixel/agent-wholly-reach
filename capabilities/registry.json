@@ -361,7 +361,7 @@
     },
     {
       "path": "agent_wholly_reach/doctor.py",
-      "sha256": "5f3cbc6d5d9dec8a6bed428eae6e6fe071ba13eb47903e7c7291123a41cb0652",
+      "sha256": "d7b7fc51c7d41164b46a13ca66ada0ef19122b24a03b9be0e57aef64ebd95c56",
       "scope": "package",
       "role": "support",
       "purpose": "Local readiness checks without reading secrets.",
@@ -1585,7 +1585,7 @@
     },
     {
       "path": "capabilities/plan.py",
-      "sha256": "47be3ca67d7b91d92c3302214e926d6d6444852cc82ca3d6c60f250eb9d3c8c6",
+      "sha256": "ebe00ad403f8349d2cea895b2f1e091cd93aacf939d8ae367f5bd529e513c461",
       "scope": "package",
       "role": "maintenance",
       "purpose": "Offline capability routing. Never imports or starts the scripts being inspected.",
@@ -20907,7 +20907,7 @@
     },
     {
       "path": "scripts/adapters/youtube/research_youtube_video.py",
-      "sha256": "31b428ccc12c626dfd5f59fea161fd369d1f671998b1ea2a06edb637ba499294",
+      "sha256": "40b8bde23ff7537545b8f03cf94c0d5ed9308f4196098d563d18a4821a0a9d07",
       "scope": "youtube",
       "role": "candidate",
       "purpose": "youtube 公开视频详情与单轨字幕；yt-dlp 搜索",
@@ -20986,7 +20986,7 @@
           "scripts/runtime/research_public_json.py"
         ],
         "optional": [
-          "yt-dlp (search only)"
+          "yt-dlp (bundled; PATH fallback; search only)"
         ]
       },
       "exclusive_group": null,

@@ -74,18 +74,21 @@ def _drl_version() -> str:
     return ""
 
 
-def _tool(name: str, args: list[str]) -> dict:
-    path = shutil.which(name)
+def _tool(name: str, args: list[str], *, bundled=()) -> dict:
+    bundled_path = next((Path(item) for item in bundled if Path(item).is_file()), None)
+    path = str(bundled_path) if bundled_path else shutil.which(name)
     if not path:
-        return {"name": name, "ok": False, "detail": "not on PATH"}
+        return {"name": name, "ok": False, "detail": "not on PATH or bundled", "source": "missing"}
     try:
         proc = subprocess.run([path, *args], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=15)
         first = (proc.stdout or proc.stderr or "").strip().splitlines()
         return {"name": name, "ok": proc.returncode == 0,
+                "source": "bundled" if bundled_path else "PATH",
                 "detail": (first[0] if first else path)[:120]}
     except (OSError, subprocess.TimeoutExpired):
-        return {"name": name, "ok": False, "detail": "probe failed"}
+        return {"name": name, "ok": False, "detail": "probe failed",
+                "source": "bundled" if bundled_path else "PATH"}
 
 
 def checks() -> list[dict]:
@@ -93,6 +96,8 @@ def checks() -> list[dict]:
     existing = [r for r in roots if r.is_dir()]
     drl_version = _drl_version()
     minimum_ok = bool(drl_version) and _version_tuple(drl_version) >= _version_tuple(REQUIRED_DRL)
+    bundled_ytdlp = [root.parent / "assets" / "runtime-tools" / (
+        "yt-dlp.exe" if os.name == "nt" else "yt-dlp") for root in existing]
     rows = [
         {"name": "research scripts", "ok": bool(existing),
          "detail": "; ".join(str(r) for r in roots)},
@@ -101,7 +106,7 @@ def checks() -> list[dict]:
          "detail": f"OPTIONAL: companion only; actual={drl_version or 'unknown'} minimum={REQUIRED_DRL}"},
         {"name": "node", **_tool("node", ["--version"])},
         {"name": "ffmpeg", **_tool("ffmpeg", ["-version"])},
-        {"name": "yt-dlp", **_tool("yt-dlp", ["--version"])},
+        {"name": "yt-dlp", **_tool("yt-dlp", ["--version"], bundled=bundled_ytdlp)},
         {"name": "OPENROUTER_API_KEY", "ok": bool(os.environ.get("OPENROUTER_API_KEY")),
          "optional": True,
          "detail": "OPTIONAL: only for the openrouter LLM-assisted adapter; core reading "

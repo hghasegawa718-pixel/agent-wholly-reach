@@ -135,7 +135,12 @@ def _iso_date(value):
 def search(query, limit, timeout):
     if not query or len(query) > 500 or re.search(r'[\x00-\x1f]', query):
         raise Stop('BAD_INPUT')
-    exe = shutil.which('yt-dlp')
+    # Prefer the standalone binary copied into this skill. Only if no bundled
+    # binary is available use an explicitly configured runtime or PATH.
+    from research_video_ytdlp import default_ytdlp_executable
+    exe = default_ytdlp_executable()
+    if exe == 'yt-dlp':
+        exe = shutil.which('yt-dlp')
     if not exe or Path(exe).suffix.lower() in ('.bat', '.cmd'):
         raise Stop('NEED_SETUP')
     cmd = [exe, '--ignore-config', '--no-plugin-dirs', '--no-playlist', '--flat-playlist',

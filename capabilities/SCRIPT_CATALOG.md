@@ -974,10 +974,10 @@
 - **职责与触发**：youtube 公开视频详情与单轨字幕；yt-dlp 搜索；按所需动作匹配输入：--url；--action subtitle --url；--action search --query
 - **Needs / input modes**：`read,metadata,captions,subtitle,search,discovery`；--url[url]；--action subtitle --url[url]；--action search --query[query,yt-dlp]
 - **Outputs**：public-window research-youtube-video-v1 @ result.json
-- **Dependencies**：`scripts/runtime/research_public_json.py；输入:yt-dlp (search only)`；exclusive group：`无`
+- **Dependencies**：`scripts/runtime/research_public_json.py；输入:yt-dlp (bundled; PATH fallback; search only)`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return BAD_INPUT; do not guess identifiers.；boundary: Record boundary and stop; do not switch identity, credentials or bypass.；runtime: Record typed runtime failure; do not infer empty.；empty: Keep bounded empty window and stop reason.；partial: Keep partial count and complete=false.；not_applicable: Do not invoke when an existing native adapter satisfies the need.
-- **验收 / history**：核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。；`not_tested`；SHA-256 `31b428ccc12c626dfd5f59fea161fd369d1f671998b1ea2a06edb637ba499294`。
+- **验收 / history**：核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。；`not_tested`；SHA-256 `40b8bde23ff7537545b8f03cf94c0d5ed9308f4196098d563d18a4821a0a9d07`。
 
 ### `scripts/adapters/youtube/research_youtube_nested_tree.py`
 
@@ -3636,7 +3636,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `5f3cbc6d5d9dec8a6bed428eae6e6fe071ba13eb47903e7c7291123a41cb0652`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `d7b7fc51c7d41164b46a13ca66ada0ef19122b24a03b9be0e57aef64ebd95c56`。
 
 ### `agent_wholly_reach/egress.py`
 
@@ -4234,7 +4234,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `47be3ca67d7b91d92c3302214e926d6d6444852cc82ca3d6c60f250eb9d3c8c6`。
+- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `ebe00ad403f8349d2cea895b2f1e091cd93aacf939d8ae367f5bd529e513c461`。
 
 ### `bootstrap.ps1`
 
