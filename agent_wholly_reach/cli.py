@@ -22,7 +22,6 @@ import json
 import os
 import re
 import signal
-import subprocess
 import sys
 import tempfile
 import threading
@@ -38,7 +37,8 @@ _TERMINAL_BOUNDARIES = frozenset({"PLATFORM_BLOCKED", "RATE_LIMITED", "NOT_FOUND
 from . import __version__, auth, escalation, evidence, formatters, locate, proxy, read, registry, routes
 from . import bypass_kernel
 from .channels import CHANNELS, by_name, platform_for
-from .doctor import checks, find_script
+from . import portable_runtime as rt
+from .doctor import checks, find_script, restricted_host, subprocess
 
 TIMEOUT_SECONDS = 900
 OUTPUT_CAP = 8 * 1024 * 1024
@@ -328,6 +328,8 @@ def _spawn(cmd: list[str], env: dict, timeout: int) -> tuple[int, str, str, bool
 
     Returns ``(returncode, stdout, stderr, truncated)``.
     """
+    if restricted_host():
+        return EXIT_ERROR, "", "UNSUPPORTED_PLATFORM: external processes disabled", False
     kwargs: dict = {}
     if os.name == "nt":
         kwargs["creationflags"] = 0x00000200  # CREATE_NEW_PROCESS_GROUP
@@ -4989,10 +4991,10 @@ def main(argv=None) -> int:
     pl.add_argument("--probe", nargs="?", const="all", default="",
                     help="measure live reachability now for 'all' or a comma-separated list, "
                          "then cache it (TTL 1h); without --probe only the cache is reported")
-    rt = sub.add_parser("route", help="ordered routes for a platform along the 5-tier access ladder")
-    rt.add_argument("--platform", required=True)
-    rt.add_argument("--need", default=None, help="e.g. comments, replies, timeline, video, search")
-    rt.add_argument("--include-probes", action="store_true")
+    route_parser = sub.add_parser("route", help="ordered routes for a platform along the 5-tier access ladder")
+    route_parser.add_argument("--platform", required=True)
+    route_parser.add_argument("--need", default=None, help="e.g. comments, replies, timeline, video, search")
+    route_parser.add_argument("--include-probes", action="store_true")
     bd = sub.add_parser("boundaries", help="per-boundary live readiness matrix (research_access_doctor.py)")
     bd.add_argument("--probe", nargs="?", const="all", default="",
                     help="also refresh the measured platform reachability matrix "
@@ -5013,7 +5015,7 @@ def main(argv=None) -> int:
     an.add_argument("--budget", type=int, default=90)
     an.add_argument("--format", choices=("json", "md"), default="json")
     an.add_argument("--save", default="", help="save output to file path")
-    sub.add_parser("doctor", help="check environment (scripts, python, node, ffmpeg, yt-dlp)")
+    sub.add_parser("doctor", help="check environment (scripts, python, node, ffmpeg, ffprobe, yt-dlp)")
     wl = sub.add_parser("walls", help="platform capability boundaries and evidence")
     wl.add_argument("platform", nargs="?", default="",
                     help="optional platform name substring to filter (e.g. 小红书, xhs)")
@@ -5239,6 +5241,14 @@ def main(argv=None) -> int:
     else:
         args = p.parse_args(head)
 
+    # Guard before dispatch: several commands call subprocess.run directly.
+    if restricted_host():
+        offline = {"version", "contract", "resolve", "channels", "route", "locate", "doctor"}
+        if args.cmd not in offline and not (args.cmd == "platforms" and not args.probe):
+            return emit({"ok": False, "schema": "awr-runtime-v1",
+                         "error": {"code": "UNSUPPORTED_PLATFORM",
+                                   "hint": "This host supports offline diagnostics and routing only. Run doctor for details."}})
+
     if args.cmd == "resolve":
         return _cmd_resolve(args)
 
@@ -5275,8 +5285,13 @@ def main(argv=None) -> int:
             out_rows = [_route_row(r, root) for r in rlist]
             res = {"ok": True, "schema": "awr-channels-v1", "count": len(out_rows), "channels": out_rows}
             if args.check:
+                if root is None:
+                    for row in out_rows:
+                        row["script_present"] = False
+                    res["error"] = {"code": "ADAPTER_MISSING", "hint": "No scripts directory found; run locate."}
                 missing = [r["script"] for r in out_rows if not r["script_present"]]
-                res.update(ok=not missing, missing=sorted(set(missing)),
+                res.update(ok=root is not None and not missing, missing=sorted(set(missing)),
+                           check_scope="script_presence", restricted=restricted_host(),
                            skill_scripts=str(root) if root else None)
             return emit(res)
         rows = [
@@ -5309,12 +5324,16 @@ def main(argv=None) -> int:
         # A companion DRL install is optional when the acquisition scripts are bundled.
         core = {r['name']: r['ok'] for r in rows if not r.get('optional')}
         ok = all(core.get(name, False) for name in ('research scripts', 'python'))
+        os_id, arch = rt.host()
+        host = {"os": os_id, "arch": arch, "restricted": restricted_host()}
         optional_missing = [r["name"] for r in rows
-                            if r.get("optional") and not r["ok"]]
+                            if (r.get("optional") or r.get("required_for")) and not r["ok"]]
         summary = ("core environment OK" if ok else "core environment has problems")
+        if host["restricted"]:
+            summary += "; offline diagnostics and routing only (external processes disabled)"
         if optional_missing:
             summary += "; optional (not required): " + ", ".join(optional_missing)
-        return emit({"ok": ok, "schema": "awr-doctor-v1",
+        return emit({"ok": ok, "schema": "awr-doctor-v1", "host": host,
                      "summary": summary, "checks": rows,
                      "reachability": bypass_kernel.matrix_summary(),
                      "version": __version__})

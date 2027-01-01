@@ -4,21 +4,32 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 import research_youtube_video as yt
+from agent_wholly_reach import portable_runtime as rt
 
 ROOT = Path(__file__).resolve().parents[1]
-EXE = ROOT / 'assets/runtime-tools' / ('yt-dlp.exe' if os.name == 'nt' else 'yt-dlp')
+EXE = ROOT / 'assets/runtime-tools/yt-dlp.exe'
 PLAN = ROOT / 'capabilities/plan.py'
 spec = importlib.util.spec_from_file_location('bundled_runtime_plan', PLAN)
 planner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(planner)
 
 
-def test_bundle_provenance_and_execution():
+@pytest.fixture
+def offline(monkeypatch, tmp_path):
+    monkeypatch.setattr(rt, 'host', lambda: ('windows', 'x64'))
+    monkeypatch.setattr(rt, 'runtime_home', lambda: tmp_path / 'managed')
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: None)
+    monkeypatch.setattr(rt, 'module_available', lambda *a: False)
+    monkeypatch.delenv('PREFIX', raising=False)
+
+
+def test_bundle_provenance():
     assert EXE.is_file()
     payload = EXE.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
@@ -27,24 +38,37 @@ def test_bundle_provenance_and_execution():
     assert f'{digest}  yt-dlp.exe' in manifest.splitlines()
     license_text = (EXE.parent / 'yt-dlp-LICENSE.txt').read_text(encoding='utf-8')
     assert 'public domain' in license_text.lower()
+
+
+@pytest.mark.skipif(rt.host() != ('windows', 'x64'), reason='native Windows x64 smoke test')
+def test_native_bundle_execution():
+    assert rt.resolve('yt-dlp', ROOT) == ('bundled', [str(EXE)])
     proc = subprocess.run([str(EXE), '--version'], capture_output=True, text=True,
-                          timeout=20, env={**os.environ, 'PATH': str(Path(os.environ['SYSTEMROOT']) / 'System32') if os.name == 'nt' else ''})
+                          timeout=20, env={**os.environ, 'PATH': str(Path(os.environ['SYSTEMROOT']) / 'System32')})
     assert proc.returncode == 0 and proc.stdout.strip() == '2026.10.26'
 
 
-def test_search_uses_own_binary_without_path(monkeypatch):
+@pytest.mark.parametrize('system', [('windows', 'x64'), ('linux', 'arm64')])
+def test_search_uses_resolved_command_without_path(offline, monkeypatch, system, tmp_path):
+    monkeypatch.setattr(rt, 'host', lambda: system)
+    expected = [str(EXE)]
+    if system[0] == 'linux':
+        # Ignore any optional POSIX asset or .venv installed in this checkout.
+        resolve = rt.resolve
+        monkeypatch.setattr(rt, 'resolve', lambda name, root, system=None: resolve(name, tmp_path, system))
+        monkeypatch.setattr(rt, 'module_available', lambda: True)
+        expected = [sys.executable, '-I', '-m', 'yt_dlp']
     info = dict(id='jNQXAC9IVRw', title='Me at the zoo', channel='jawed', description='')
     proc = Mock(return_value=subprocess.CompletedProcess([], 0, json.dumps(info), ''))
-    monkeypatch.setattr(yt.shutil, 'which', lambda name: pytest.fail('search must not need PATH'))
     monkeypatch.setattr(yt.subprocess, 'run', proc)
     rows = yt.search('NASA', 1, 7)
     assert [row['id'] for row in rows] == ['jNQXAC9IVRw']
     args, = proc.call_args.args
-    assert Path(args[0]).resolve() == EXE.resolve()
+    assert args[:len(expected)] == expected
     assert args[-2:] == ['--', 'ytsearch1:NASA']
 
 
-def test_registry_planner_schedules_bundled_search(monkeypatch, tmp_path):
+def test_registry_planner_schedules_bundled_search(offline):
     data = planner.load()
     assert 'yt-dlp' in planner.runtime_facts()
     route = planner.route_text(data, '在 YouTube 搜索 NASA 视频', ['query'])
@@ -55,15 +79,27 @@ def test_registry_planner_schedules_bundled_search(monkeypatch, tmp_path):
     planned = planner.plan(data, 'youtube', ['search'], ['query'], 'video')
     assert planned['runtime_facts'] == ['yt-dlp']
     assert planned['requirements'][0]['state'] == 'candidate'
+
+
+@pytest.mark.parametrize('have', [['query'], ['query', 'yt-dlp']])
+def test_missing_runtime_cannot_be_supplied_by_have(offline, tmp_path, monkeypatch, have):
+    data = planner.load()
     assert planner.runtime_facts(tmp_path) == set()
     monkeypatch.setattr(planner, 'ROOT', tmp_path)
-    absent = planner.plan(data, 'youtube', ['search'], ['query'], 'video')
+    absent = planner.plan(data, 'youtube', ['search'], have, 'video')
     assert absent['runtime_facts'] == [] and absent['requirements'][0]['state'] == 'waiting_input'
+    assert not absent['next_steps']
+    route = planner.route_text(data, '在 YouTube 搜索 NASA 视频', have)
+    assert 'yt-dlp' not in route['routes'][0]['have']
+    assert not route['next_steps']
 
 
-def test_doctor_reports_bundled_runtime(monkeypatch):
+def test_doctor_reports_bundled_runtime(offline, monkeypatch):
     from agent_wholly_reach import doctor
     monkeypatch.setattr(doctor, 'script_roots', lambda: [ROOT / 'scripts'])
+    probe = Mock(return_value=subprocess.CompletedProcess([], 0, '2026.10.26\n', ''))
+    monkeypatch.setattr(doctor.subprocess, 'run', probe)
     rows = doctor.checks()
     row = next(row for row in rows if row['name'] == 'yt-dlp')
     assert row['ok'] is True and row['source'] == 'bundled' and row['detail'] == '2026.10.26'
+    assert any(c.args[0] == [str(EXE), '--version'] for c in probe.call_args_list)

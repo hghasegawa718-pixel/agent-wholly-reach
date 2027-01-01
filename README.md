@@ -84,12 +84,15 @@ python -m pytest -q tests/test_public_evidence.py tests/test_cli.py ...   # 离�
 ```
 
 交付包（发布构建产物；源码检出可能没有 `dist/`）：完整档 `dist/agent-wholly-reach.zip`（含全部历史证据、开箱即用），
-精简档 `dist/agent-wholly-reach-slim.zip`（排除回执与 `.venv`，跑 `bootstrap.ps1` 重建环境）。
+精简档 `dist/agent-wholly-reach-slim.zip`（排除回执与 `.venv`，默认仅离线审计；重建可选环境时用 `./bootstrap.ps1 -Full` 或 `bash bootstrap.sh --full`）。
 边界见 `MANIFEST.md`。
 
 ## 运行时依赖
 
-deep-research-loop 1.6.395+（脚本与适配器都在那个包里）。`doctor` 会校验版本与 node/ffmpeg/yt-dlp。
+先用 `python -B setup_runtime.py --check` 做本地诊断，或运行 `python -B awr.py doctor` 检查可选工具版本。Python 3.10+ 的核心入口不需要 Windows 离线整包。Windows x64 保留经校验的 yt-dlp；macOS、Linux、Termux 可使用本机命令、Python 模块或已校验的通用 Python zipapp。只有缺少视频工具且要使用时，才运行 `python -B setup_runtime.py --install-yt-dlp`。其他平台不会解压 Windows 整包。
+
+iOS/iPadOS 和非 Termux 的 Android 不支持本地执行这套 CLI。请在受信任主机上运行，再手动移交非敏感结果。详见[支持范围、资产体积与离线安装](docs/runtime-platforms.md)。
+
 可选增强层：`FIRECRAWL_URL`（自建 Firecrawl）、`SCRAPLING_PYTHON`（scrapling venv）。
 
 ## 解锁构建（UNRESTRICTED 3.1）

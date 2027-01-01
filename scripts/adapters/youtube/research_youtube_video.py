@@ -10,7 +10,7 @@ import html
 import json
 import os
 import re
-import shutil
+import shutil  # Retain the shared which() patch point for offline adapter tests.
 import subprocess
 import sys
 import time
@@ -19,6 +19,10 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
+_SKILL_ROOT = Path(__file__).resolve().parents[3]
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'runtime'))
 from research_public_json import NoRedirect
 
@@ -135,15 +139,10 @@ def _iso_date(value):
 def search(query, limit, timeout):
     if not query or len(query) > 500 or re.search(r'[\x00-\x1f]', query):
         raise Stop('BAD_INPUT')
-    # Prefer the standalone binary copied into this skill. Only if no bundled
-    # binary is available use an explicitly configured runtime or PATH.
-    from research_video_ytdlp import default_ytdlp_executable
-    exe = default_ytdlp_executable()
-    if exe == 'yt-dlp':
-        exe = shutil.which('yt-dlp')
-    if not exe or Path(exe).suffix.lower() in ('.bat', '.cmd'):
+    cmd_prefix = [] if rt.restricted() else rt.resolve('yt-dlp', _SKILL_ROOT)[1]
+    if not cmd_prefix or Path(cmd_prefix[0]).suffix.lower() in ('.bat', '.cmd'):
         raise Stop('NEED_SETUP')
-    cmd = [exe, '--ignore-config', '--no-plugin-dirs', '--no-playlist', '--flat-playlist',
+    cmd = [*cmd_prefix, '--ignore-config', '--no-plugin-dirs', '--no-playlist', '--flat-playlist',
            '--skip-download', '--dump-json', '--no-cache-dir', '--no-js-runtimes',
            '--no-remote-components', '--proxy', '', '--no-geo-bypass', '--retries', '0',
            '--extractor-retries', '0', '--extractor-args', 'youtubetab:skip=webpage',

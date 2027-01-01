@@ -1,7 +1,7 @@
 """One-shot interface-level boundaries observed in turn 1197.
 
 Fresh GETs for four X handles, one WBI-signed reverse-direction request on a
-Bilibili dynamic, and one bundled yt-dlp TikTok metadata read. Raw bodies and
+Bilibili dynamic, and one yt-dlp TikTok metadata read. Raw bodies and
 SHA-256 are preserved. No login, cookie, token, browser profile, captcha
 bypass, identity rotation or retry is used. Every case stays complete=false.
 """
@@ -38,7 +38,9 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import research_bilibili_comments as bc  # noqa: E402
 import research_bilibili_wbi_comments as wbi  # noqa: E402
-import research_video_ytdlp as vy  # noqa: E402
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
 
 SCHEMA = "research-boundary-refresh-1197-v1"
 X_CASES = [
@@ -111,14 +113,15 @@ def run(args: argparse.Namespace) -> int:
                  "api_error": failure, "matched_expected": bool(failure)})
     tiktok_dir = out / "tiktok_ytdlp"
     tiktok_dir.mkdir(exist_ok=True)
-    command = [str(Path(vy.default_ytdlp_executable())), "--skip-download", "--write-info-json",
+    prefix = [] if rt.restricted() else rt.resolve("yt-dlp", _SKILL_ROOT)[1]
+    command = [*prefix, "--ignore-config", "--no-plugin-dirs", "--skip-download", "--write-info-json",
                "--write-comments", "--proxy", args.proxy, "--socket-timeout", "30",
                "-o", str(tiktok_dir / "%(id)s.%(ext)s"),
                "https://www.tiktok.com/@demlia/video/7304809083817774382"]
-    proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=args.timeout + 60)
-    (tiktok_dir / "stdout.txt").write_text(proc.stdout, encoding="utf-8")
-    infos = sorted(tiktok_dir.glob("*.info.json"))
+    proc = (subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=args.timeout + 60) if prefix else None)
+    (tiktok_dir / "stdout.txt").write_text(proc.stdout if proc else "", encoding="utf-8")
+    infos = sorted(tiktok_dir.glob("*.info.json")) if proc else []
     comments = 0
     info_hash = None
     if infos:
@@ -126,12 +129,13 @@ def run(args: argparse.Namespace) -> int:
         comments = len(payload.get("comments") or [])
         info_hash = sha(infos[0].read_bytes())
     rows.append({"key": "tiktok_ytdlp_comments", "url": "https://www.tiktok.com/@demlia/video/7304809083817774382",
-                 "http_status": proc.returncode, "raw_file": "tiktok_ytdlp/stdout.txt",
+                 "http_status": proc.returncode if proc else None, "raw_file": "tiktok_ytdlp/stdout.txt",
                  "raw_bytes": (tiktok_dir / "stdout.txt").stat().st_size,
                  "raw_sha256": sha((tiktok_dir / "stdout.txt").read_bytes()),
-                 "classification": "COMMENTS_ZERO" if comments == 0 else "COMMENTS_PRESENT",
-                 "comment_count": comments, "info_json_sha256": info_hash,
-                 "matched_expected": comments == 0})
+                 "classification": ("NEED_SETUP" if not proc else "UPSTREAM_ERROR" if not infos else
+                                    "COMMENTS_ZERO" if comments == 0 else "COMMENTS_PRESENT"),
+                 "comment_count": comments if infos else None, "info_json_sha256": info_hash,
+                 "matched_expected": bool(infos) and comments == 0})
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "proxy": args.proxy,
         "receipts": rows, "all_expected": all(row["matched_expected"] for row in rows),
@@ -139,7 +143,7 @@ def run(args: argparse.Namespace) -> int:
         "browser_profile_read": False, "challenge_solved": False,
         "identity_rotated": False, "automatic_retries": 0,
         "limitations": ["One bounded observation per endpoint; 429/503/-400 are interface states, not proof of absent content.",
-                        "yt-dlp TikTok metadata exposes zero comments here; TikWM remains the separate bounded comment source.",
+                        "Missing TikTok metadata is not evidence of zero comments; TikWM remains the separate bounded comment source.",
                         "No login, cookie, token, browser profile, captcha bypass or identity rotation is used."],
     }
     marker.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

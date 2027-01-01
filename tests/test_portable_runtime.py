@@ -1,0 +1,121 @@
+"""Offline host and yt-dlp resolution tests, independent of the developer's PATH."""
+import hashlib
+import sys
+from pathlib import Path
+
+import pytest
+from agent_wholly_reach import portable_runtime as rt
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize('platform_id,machine,env,expected', [
+    ('win32', 'AMD64', {}, ('windows', 'x64')),
+    ('darwin', 'arm64', {}, ('macos', 'arm64')),
+    ('darwin', 'x86_64', {}, ('macos', 'x64')),
+    ('linux', 'x86_64', {'ANDROID_HOME': '/opt/sdk'}, ('linux', 'x64')),
+    ('linux', 'aarch64', {}, ('linux', 'arm64')),
+    ('linux', 'aarch64', {'PREFIX': '/data/data/com.termux/files/usr'}, ('termux', 'arm64')),
+    ('android', 'aarch64', {'TERMUX_VERSION': '0.118'}, ('termux', 'arm64')),
+    ('android', 'aarch64', {}, ('android', 'arm64')),
+    ('linux', 'aarch64', {'ANDROID_ROOT': '/system', 'ANDROID_DATA': '/data'}, ('android', 'arm64')),
+    ('ios', 'arm64', {}, ('ios', 'arm64')),
+    ('ipados', 'arm64', {}, ('ios', 'arm64')),
+    ('darwin', 'arm64', {'IPHONEOS_DEPLOYMENT_TARGET': '18', 'SIMULATOR_DEVICE_NAME': 'iPad'}, ('ios', 'arm64')),
+])
+def test_host(platform_id, machine, env, expected):
+    assert rt.host(platform_id, machine, env) == expected
+
+
+@pytest.fixture
+def isolated(tmp_path, monkeypatch):
+    monkeypatch.delenv('PREFIX', raising=False)
+    monkeypatch.delenv('TERMUX_VERSION', raising=False)
+    monkeypatch.setenv('PATH', '')
+    monkeypatch.setattr(rt, 'runtime_home', lambda: tmp_path / 'managed')
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: None)
+    monkeypatch.setattr(rt, 'module_available', lambda *a: False)
+    root = tmp_path / 'skill'
+    root.mkdir()
+    return root
+
+
+def fake_program(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
+    path.chmod(0o755)
+    return str(path)
+
+
+def test_windows_only_accepts_verified_bundle(isolated, monkeypatch):
+    system = ('windows', 'x64')
+    exe = ROOT / 'assets/runtime-tools/yt-dlp.exe'
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: pytest.fail('must prefer verified bundle'))
+    assert rt.resolve('yt-dlp', ROOT, system=system) == ('bundled', [str(exe)])
+    bad = fake_program(isolated / 'assets/runtime-tools/yt-dlp.exe')
+    manifest = exe.with_name('SHA2-256SUMS')
+    (isolated / 'assets/runtime-tools/SHA2-256SUMS').write_bytes(manifest.read_bytes())
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: bad)
+    assert rt.resolve('yt-dlp', isolated, system=system) == ('missing', [])
+
+
+def test_managed_posix_zipapp_uses_isolated_python(isolated):
+    asset = isolated / 'assets/runtime-tools/yt-dlp'
+    fake_program(asset)
+    digest = hashlib.sha256(asset.read_bytes()).hexdigest()
+    asset.with_name('SHA2-256SUMS').write_text(f'{digest}  yt-dlp\n', encoding='ascii')
+    system = ('macos', 'arm64')
+    assert rt.resolve('yt-dlp', isolated, system=system) == ('managed', [sys.executable, '-I', str(asset)])
+    asset.write_bytes(b'invalid')
+    assert rt.resolve('yt-dlp', isolated, system=system) == ('missing', [])
+
+
+def test_local_venv_before_path(isolated, monkeypatch):
+    preferred = fake_program(isolated / '.venv/bin/yt-dlp')
+    other = fake_program(isolated / 'other/yt-dlp')
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: other)
+    assert rt.resolve('yt-dlp', isolated, system=('linux', 'x64')) == ('venv', [preferred])
+
+
+@pytest.mark.parametrize('system', [('macos', 'arm64'), ('linux', 'x64'), ('termux', 'arm64')])
+def test_posix_path_then_python_then_missing(isolated, monkeypatch, system):
+    fake_program(isolated / 'assets/runtime-tools/yt-dlp.exe')
+    program = fake_program(isolated / '带 空格' / 'yt-dlp')
+    monkeypatch.setattr(rt.shutil, 'which', lambda name, **kw: program if name == 'yt-dlp' else None)
+    monkeypatch.setattr(rt, 'module_available', lambda *a: True)
+    assert rt.resolve('yt-dlp', isolated, system=system) == ('PATH', [program])
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: None)
+    assert rt.resolve('yt-dlp', isolated, system=system) == ('python', [sys.executable, '-I', '-m', 'yt_dlp'])
+    monkeypatch.setattr(rt, 'module_available', lambda *a: False)
+    assert rt.resolve('yt-dlp', isolated, system=system) == ('missing', [])
+
+
+def test_termux_prefix_precedes_path(isolated, monkeypatch):
+    prefix = isolated / 'termux'
+    preferred = fake_program(prefix / 'bin/yt-dlp')
+    other = fake_program(isolated / 'other/yt-dlp')
+    monkeypatch.setenv('PREFIX', str(prefix))
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: other)
+    assert rt.resolve('yt-dlp', isolated, system=('termux', 'arm64')) == ('PATH', [preferred])
+
+
+@pytest.mark.parametrize('os_id', ['android', 'ios'])
+def test_restricted_host_cannot_use_local_tools(isolated, monkeypatch, os_id):
+    program = fake_program(isolated / 'bin/yt-dlp')
+    monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: program)
+    monkeypatch.setattr(rt, 'module_available', lambda *a: True)
+    assert rt.resolve('yt-dlp', isolated, system=(os_id, 'arm64')) == ('restricted', [])
+
+
+@pytest.mark.parametrize('os_id,source', [('linux', 'missing'), ('android', 'restricted'), ('ios', 'restricted')])
+def test_doctor_does_not_spawn_for_unavailable_tools(isolated, monkeypatch, os_id, source):
+    from agent_wholly_reach import doctor
+
+    monkeypatch.setattr(rt, 'host', lambda: (os_id, 'arm64'))
+    monkeypatch.setattr(doctor, '__file__', str(isolated / 'agent_wholly_reach/doctor.py'))
+    monkeypatch.setattr(doctor, 'script_roots', lambda: [isolated / 'scripts'])
+    monkeypatch.setattr(doctor.subprocess, 'run', lambda *a, **kw: pytest.fail('unexpected process'))
+    rows = {r['name']: r for r in doctor.checks()}
+    for tool in ('yt-dlp', 'ffmpeg', 'ffprobe', 'node'):
+        assert rows[tool]['ok'] is False
+        assert rows[tool]['source'] == source

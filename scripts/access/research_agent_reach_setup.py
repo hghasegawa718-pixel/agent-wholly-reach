@@ -85,6 +85,15 @@ def runtime_tools_root():
     return runtime_root() / "tools"
 
 
+def host_supports_bundled_tools():
+    """The shipped Node/ffmpeg archives are Windows x64 only.
+
+    Keep the Python/HTTP runtime usable elsewhere, but never unpack PE binaries
+    into a POSIX or Android runtime by accident.
+    """
+    return os.name == "nt" and platform.machine().casefold() in {"amd64", "x86_64", "x64"}
+
+
 def bundled_node():
     root = runtime_tools_root() / "node"
     candidate = root / ("node.exe" if os.name == "nt" else "bin/node")
@@ -296,6 +305,11 @@ except Exception as exc:
 
 
 def install_runtime(python=None, force=False):
+    if not host_supports_bundled_tools():
+        return {
+            "schema": SCHEMA, "status": "failed", "action": "install_runtime",
+            "errors": ["bundled_tools_require_windows_x64"],
+        }
     validation = verify_assets()
     if validation["status"] != "ok":
         return {
@@ -514,6 +528,11 @@ def replace_tree_from_archive(archive, target, root_finder, required):
 
 
 def prepare_runtime_tools():
+    if not host_supports_bundled_tools():
+        return {
+            name: {"status": "failed", "error": "bundled_tools_require_windows_x64"}
+            for name in ("node", "playwright", "ffmpeg")
+        }
     tools = runtime_tools_root()
     tools.mkdir(parents=True, exist_ok=True)
     node = replace_tree_from_archive(
@@ -925,6 +944,7 @@ def check():
         "browser_executable": str(find_browser()) if find_browser() else None,
     }
     status = "ok" if assets["status"] == "ok" else "failed"
+    catalog = SKILL_ROOT / "assets" / "social-routes.json"
     return {
         "schema": SCHEMA,
         "status": status,
@@ -932,9 +952,8 @@ def check():
         "bundled_assets": assets,
         "runtime": runtime,
         "browser_assets": browser,
-        "facebook_in_social_catalog": "facebook" in (
-            SKILL_ROOT / "assets" / "social-routes.json"
-        ).read_text(encoding="utf-8").casefold(),
+        "facebook_in_social_catalog": ("facebook" in catalog.read_text(encoding="utf-8").casefold()
+                                       if catalog.is_file() else None),
         "automatic_login": False,
     }
 

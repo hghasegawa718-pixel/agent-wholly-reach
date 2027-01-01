@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
-"""Download, SHA-256 verify, and safely unpack the GitHub Releases binary runtime pack.
-Supports both single-file (.zip) and multi-part (.zip.part01..partNN) Release assets.
+"""Inspect the current host offline by default. Downloads require an explicit mode.
 
-Usage:
   python setup_runtime.py --check
-  python setup_runtime.py --verify
-  python setup_runtime.py   # auto-downloads from GitHub Releases (or local ../releases/)
-  python setup_runtime.py --repo <owner>/<repo>
-  python setup_runtime.py --from-file ./<archive>.zip (or .zip.part01)
+  python setup_runtime.py --install-yt-dlp [--from-file FILE]
+  python setup_runtime.py --windows-pack --verify
+  python setup_runtime.py --windows-pack [--from-file FILE.zip]
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
 import zipfile
 from pathlib import Path
+
+from agent_wholly_reach import portable_runtime as rt
 
 HERE = Path(__file__).resolve().parent
 MANIFEST_PATH = HERE / "runtime-manifest.json"
@@ -77,30 +72,11 @@ def check_installed(manifest: dict, verify_hashes: bool = False) -> dict:
     }
 
 
-def detect_github_repo() -> str:
-    env_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
-    if env_repo and "/" in env_repo:
-        return env_repo
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(HERE), "config", "--get", "remote.origin.url"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
-        )
-        url = proc.stdout.strip()
-        m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$", url)
-        if m:
-            return m.group(1)
-    except Exception:
-        pass
-    return ""
-
-
-def download_with_retry(url: str, dest: Path, expected_sha: str = "", retries: int = 3) -> None:
-    headers = {"User-Agent": "github-skill-runtime-installer/3.1.0"}
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
+def download_with_retry(url: str, dest: Path, expected_sha: str = "", retries: int = 3, *, limit=None) -> None:
+    import urllib.request
+    if not url.startswith('https://'):
+        raise ValueError('HTTPS required')
+    headers = {'User-Agent': 'github-skill-runtime-installer/3.2'}
     for attempt in range(1, retries + 1):
         print(f"[runtime] Downloading {url} (attempt {attempt}/{retries}) ...", flush=True)
         req = urllib.request.Request(url, headers=headers)
@@ -113,6 +89,8 @@ def download_with_retry(url: str, dest: Path, expected_sha: str = "", retries: i
                     chunk = resp.read(1 << 20)
                     if not chunk:
                         break
+                    if limit and read_bytes + len(chunk) > limit:
+                        raise ValueError("Download exceeded size limit")
                     out_f.write(chunk)
                     read_bytes += len(chunk)
                     if total > 0:
@@ -140,6 +118,54 @@ def reassemble_parts(part_paths: list[Path], out_zip: Path) -> None:
                 shutil.copyfileobj(in_f, out_f, length=4 << 20)
 
 
+def install_ytdlp(system, from_file=''):
+    """Stage on the destination filesystem; never overwrite on a failed check."""
+    name = rt.asset_name(system)
+    if not name:
+        raise ValueError('No supported local yt-dlp asset for this host')
+    digest = rt.expected_hash(HERE, name)
+    directory = HERE / 'assets/runtime-tools'
+    target = directory / name
+    if directory.resolve() != directory or target.is_symlink():
+        raise ValueError('Refusing redirected runtime directory or target')
+    if not from_file and rt.verified(HERE, target):
+        return 'already_installed'
+    with tempfile.TemporaryDirectory(dir=directory, prefix='.yt-') as td:
+        stage = Path(td) / name
+        if from_file:
+            given = Path(from_file).expanduser()
+            if not given.is_file() or given.stat().st_size > 96 << 20:
+                raise ValueError('Expected a local yt-dlp file of at most 96 MiB')
+            shutil.copyfile(given, stage)
+        else:
+            url = f'https://github.com/yt-dlp/yt-dlp/releases/download/{rt.YTDLP_VERSION}/{name}'
+            download_with_retry(url, stage, expected_sha=digest, retries=1, limit=96 << 20)
+        if not rt.verified(HERE, stage):
+            raise ValueError('yt-dlp SHA-256 mismatch; original file unchanged')
+        stage.replace(target)
+    return 'installed'
+
+
+def describe(system):
+    restricted = rt.restricted(system)
+    tools = {}
+    for name in rt.TOOLS:
+        source, cmd = rt.resolve(name, HERE, system=system)
+        tools[name] = {'source': source, 'discovered': bool(cmd)}
+    asset = rt.asset_name(system)
+    local = HERE / 'assets/runtime-tools' / asset if asset else None
+    integrity = 'not_applicable' if not local else ('absent' if not local.exists() else
+                'verified' if rt.verified(HERE, local) else 'invalid')
+    return {'ok': sys.version_info >= (3, 10) and not restricted and integrity != 'invalid',
+            'os': system[0], 'arch': system[1], 'python': sys.version.split()[0],
+            'mode': 'external_host_required' if restricted else 'local',
+            'tools': tools, 'yt_dlp_asset': asset, 'yt_dlp_integrity': integrity,
+            'version_probed': False, 'windows_pack_required': False,
+            'next': ('Replan on a trusted desktop or Termux host; no data transferred.' if restricted else
+                     'Use --install-yt-dlp only for video tasks if needed.' if not tools['yt-dlp']['discovered'] or integrity == 'invalid' else
+                     'Run doctor for tool versions. Optional dependencies vary by task.')}
+
+
 def safe_extract(zip_path: Path, target_dir: Path) -> int:
     count = 0
     target_resolved = target_dir.resolve()
@@ -163,16 +189,37 @@ def safe_extract(zip_path: Path, target_dir: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="Fast check of installed runtime files (size check).")
-    parser.add_argument("--verify", action="store_true", help="Full SHA-256 verification of all unpacked runtime files.")
-    parser.add_argument("--from-file", type=str, default="", help="Install from a local runtime .zip or .zip.part01 file.")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument('--check', action='store_true', help='Offline discovery, or pack size check with --windows-pack.')
+    actions.add_argument('--verify', action='store_true', help='Check local yt-dlp integrity, or all hashes with --windows-pack.')
+    actions.add_argument('--install-yt-dlp', action='store_true', help='Install just the verified host-compatible yt-dlp file.')
+    parser.add_argument('--windows-pack', action='store_true', help='Opt in to the legacy Windows x64 archive.')
+    parser.add_argument('--from-file', default='', help='Offline input; requires an explicit installation mode.')
     parser.add_argument("--repo", type=str, default="", help="GitHub owner/repo to download the Release archive from.")
     parser.add_argument("--tag", type=str, default="", help="GitHub Release tag (defaults to manifest release_tag).")
     parser.add_argument("--url", type=str, default="", help="Explicit HTTPS URL to a single runtime .zip archive.")
     parser.add_argument("--force", action="store_true", help="Re-unpack even if all runtime files are already present.")
-    parser.add_argument("--skip-hash", action="store_true", help="Skip archive SHA-256 verification.")
     args = parser.parse_args(argv)
-
+    system = rt.host()
+    if args.windows_pack and args.install_yt_dlp:
+        parser.error('choose one installation mode')
+    if not args.windows_pack and (args.repo or args.tag or args.url or args.force):
+        parser.error('archive options require --windows-pack')
+    if args.from_file and (args.check or args.verify or not (args.windows_pack or args.install_yt_dlp)):
+        parser.error('--from-file requires --install-yt-dlp or --windows-pack without a check')
+    if not args.windows_pack:
+        try:
+            action = install_ytdlp(system, args.from_file) if args.install_yt_dlp else 'checked'
+            report = describe(system)
+            report['action'] = action
+            if args.verify and report['yt_dlp_integrity'] != 'verified':
+                report['ok'] = False
+        except (OSError, ValueError) as exc:
+            report = {'ok': False, 'error': str(exc)}
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report['ok'] else 1
+    if system != ('windows', 'x64'):
+        parser.error('the legacy pack is only for Windows x64; use --check instead')
     manifest = load_manifest()
     if args.check or args.verify:
         report = check_installed(manifest, verify_hashes=args.verify)
@@ -218,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                 local_zip = tmp_dir / archive_name
                 download_with_retry(args.url.strip(), local_zip)
             else:
-                repo = args.repo.strip() or detect_github_repo() or str(manifest.get("repository", "")).strip()
+                repo = args.repo.strip() or str(manifest.get("repository", "")).strip()
                 if not repo:
                     raise SystemExit(f"[runtime] Specify --repo <owner>/{manifest['package']} or --from-file.")
                 tag = args.tag.strip() or manifest.get("release_tag", "v3.1.0")
@@ -228,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
                     for idx, pmeta in enumerate(parts_spec, 1):
                         pname = pmeta["name"]
                         pdest = tmp_dir / pname
-                        psha = "" if args.skip_hash else pmeta.get("sha256", "")
+                        psha = pmeta["sha256"]
                         print(f"[runtime] Part {idx}/{len(parts_spec)}: {pname}", flush=True)
                         download_with_retry(f"{base_url}/{pname}", pdest, expected_sha=psha)
                         dl_parts.append(pdest)
@@ -240,20 +287,18 @@ def main(argv: list[str] | None = None) -> int:
                     local_zip = tmp_dir / archive_name
                     download_with_retry(f"{base_url}/{archive_name}", local_zip)
 
-        if not args.skip_hash:
-            print(f"[runtime] Verifying SHA-256 of {local_zip.name} ...", flush=True)
-            actual_sha = sha256_file(local_zip)
-            if actual_sha != expected_sha:
-                raise SystemExit(
-                    f"[runtime] SHA-256 mismatch on {local_zip.name}!\n"
-                    f"  expected: {expected_sha}\n"
-                    f"  actual  : {actual_sha}"
-                )
-            print("[runtime] Archive SHA-256 verified OK.", flush=True)
-
+        print(f"[runtime] Verifying SHA-256 of {local_zip.name} ...", flush=True)
+        actual_sha = sha256_file(local_zip)
+        if actual_sha != expected_sha:
+            raise SystemExit(
+                f"[runtime] SHA-256 mismatch on {local_zip.name}!\n"
+                f"  expected: {expected_sha}\n"
+                f"  actual  : {actual_sha}"
+            )
+        print("[runtime] Archive SHA-256 verified OK.", flush=True)
         print(f"[runtime] Extracting into {HERE} ...", flush=True)
         extracted = safe_extract(local_zip, HERE)
-        post = check_installed(manifest, verify_hashes=False)
+        post = check_installed(manifest, verify_hashes=True)
         if not post["ok"]:
             raise SystemExit(f"[runtime] Post-extract check failed: {json.dumps(post, ensure_ascii=False)}")
         print(f"[runtime] Successfully unpacked {extracted} runtime files for {manifest['package']} v{manifest['version']}.", flush=True)

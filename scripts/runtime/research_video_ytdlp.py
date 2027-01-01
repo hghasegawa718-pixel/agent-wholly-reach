@@ -17,6 +17,9 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     _s = str(_p)
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
+if str(_SKILL_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
 import _paths
 
 
@@ -275,29 +278,21 @@ def canonical_proxy_url(value):
 
 
 def executable_path(value):
-    found = shutil.which(value) if os.path.sep not in value else value
-    if not found or not Path(found).is_file():
+    if not value:
+        raise VideoFallbackError("yt_dlp_executable_not_found")
+    candidate = Path(value).expanduser()
+    found = candidate if candidate.is_file() else shutil.which(str(candidate))
+    if not found or not Path(found).is_file() or Path(found).suffix.lower() in {".cmd", ".bat"}:
         raise VideoFallbackError("yt_dlp_executable_not_found")
     return str(Path(found).resolve())
 
 
 def default_ytdlp_executable():
-    """Prefer the standalone binary bundled with this skill."""
-    bundled = _SKILL_ROOT / (
-        "assets/runtime-tools/yt-dlp.exe" if os.name == "nt" else "assets/runtime-tools/yt-dlp"
-    )
-    if bundled.is_file():
-        return str(bundled)
-    try:
-        from research_agent_reach_setup import runtime_python
-
-        venv = runtime_python().parent
-        candidate = venv / ("yt-dlp.exe" if os.name == "nt" else "yt-dlp")
-        if candidate.is_file():
-            return str(candidate)
-    except (ImportError, OSError, ValueError):
-        pass
-    return "yt-dlp"
+    """Return a verified standalone path for legacy callers, or empty when unavailable."""
+    argv = runtime_tool_command("yt-dlp")
+    if len(argv) == 1:
+        return argv[0]
+    return ""
 
 
 def runtime_environment():
@@ -310,12 +305,37 @@ def runtime_environment():
 
 
 def executable_command(value):
+    # Explicit user paths remain supported, including .py scripts.
     path = executable_path(value)
     return [sys.executable, path] if path.lower().endswith('.py') else [path]
 
 
+def runtime_tool_command(name, explicit=None):
+    if rt.restricted():
+        return []
+    if explicit and explicit != name:
+        try:
+            command = executable_command(explicit)
+        except VideoFallbackError:
+            if name == "ffprobe":
+                return []
+            raise
+        # An explicit alias must not bypass manifest checks for a managed asset.
+        if Path(command[-1]).parent == (_SKILL_ROOT / "assets/runtime-tools").resolve():
+            argv = rt.resolve(name, _SKILL_ROOT)[1]
+            if not argv or Path(argv[-1]).resolve() != Path(command[-1]):
+                return []
+            return argv
+        return command
+    return rt.resolve(name, _SKILL_ROOT)[1]
+
+
 def bounded_command(executable, arguments, timeout):
     started = time.monotonic()
+    if rt.restricted():
+        raise VideoFallbackError("runtime_restricted")
+    if not executable:
+        raise VideoFallbackError("yt_dlp_runtime_unavailable")
     executable = list(executable) if isinstance(executable, (list, tuple)) else [executable]
     try:
         result = subprocess.run(
@@ -595,8 +615,8 @@ def main(argv=None):
         "--proxy",
         help="Explicit credential-free HTTP(S)/SOCKS proxy URL; never inferred from the host",
     )
-    parser.add_argument("--yt-dlp", default=default_ytdlp_executable())
-    parser.add_argument("--ffprobe", default="ffprobe")
+    parser.add_argument("--yt-dlp", default=None)
+    parser.add_argument("--ffprobe", default=None)
     parser.add_argument("--socket-timeout", type=int, default=30)
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--reuse-existing", action="store_true")
@@ -637,11 +657,14 @@ def main(argv=None):
         if marker.exists() and not args.reuse_existing:
             raise VideoFallbackError("output_directory_already_consumed")
         output.mkdir(parents=True, exist_ok=True)
-        executable = executable_command(args.yt_dlp)
+        if rt.restricted():
+            raise VideoFallbackError("runtime_restricted")
+        executable = runtime_tool_command("yt-dlp", args.yt_dlp)
+        if not executable:
+            raise VideoFallbackError("yt_dlp_runtime_unavailable")
         proxy = canonical_proxy_url(args.proxy)
-        ffprobe = executable_command(args.ffprobe) if (
-            shutil.which(args.ffprobe) or Path(args.ffprobe).is_file()
-        ) else None
+        ffprobe = runtime_tool_command("ffprobe", args.ffprobe)
+        ffmpeg = runtime_tool_command("ffmpeg")
         common = common_args(args.cookies_browser, args.socket_timeout, proxy=proxy)
         command_rows = []
         candidates = []
@@ -665,6 +688,9 @@ def main(argv=None):
                 args.cookies_browser, args.socket_timeout, proxy=proxy,
                 no_playlist=not metadata_read,
             )
+            if ffmpeg and not metadata_read:
+                # The managed FFmpeg directory need not be on the inherited PATH.
+                download_common += ["--ffmpeg-location", ffmpeg[0]]
             download_args = [
                 *download_common,
                 "--ignore-errors",
@@ -689,7 +715,7 @@ def main(argv=None):
             if args.section_start or args.section_end:
                 if not (args.section_start and args.section_end):
                     raise VideoFallbackError("both_section_start_and_end_required")
-                if not shutil.which("ffmpeg"):
+                if not ffmpeg:
                     raise VideoFallbackError("ffmpeg_required_for_bounded_section")
                 download_args += [
                     "--download-sections",
@@ -702,7 +728,7 @@ def main(argv=None):
                     format_selector = "bestaudio/best"
                 else:
                     format_selector = video_format_selector(
-                        args.quality, has_ffmpeg=bool(shutil.which("ffmpeg"))
+                        args.quality, has_ffmpeg=bool(ffmpeg)
                     )
                 download_args += ["--format", format_selector]
             if args.mode == "comments":
@@ -790,7 +816,7 @@ def main(argv=None):
             command = bounded_command(executable, download_args, args.timeout)
             command_rows.append({"stage": "download", **command})
             progressive_used = False
-            if args.mode not in {"metadata", "comments"} and command.get("returncode") != 0:
+            if not args.section_start and args.mode not in {"metadata", "comments"} and command.get("returncode") != 0:
                 if not any(p.suffix.lower() in MEDIA_EXTENSIONS for p in output.iterdir()
                            if p.is_file()):
                     progressive = [
@@ -802,7 +828,7 @@ def main(argv=None):
                         "--paths", str(output),
                         "--output", "%(id)s.%(ext)s",
                         "--format", video_format_selector(
-                            args.quality, has_ffmpeg=True
+                            args.quality, has_ffmpeg=False
                         ),
                         video_url,
                     ]

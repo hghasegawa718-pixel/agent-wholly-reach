@@ -3,9 +3,15 @@ from __future__ import annotations
 
 import os
 import json
-import shutil
-import subprocess
+import sys
 from pathlib import Path
+
+from . import portable_runtime as rt
+
+try:
+    import subprocess
+except ImportError:  # Some embedded Python builds omit process support entirely.
+    subprocess = None
 
 REQUIRED_DRL = "1.6.395"
 
@@ -74,21 +80,26 @@ def _drl_version() -> str:
     return ""
 
 
-def _tool(name: str, args: list[str], *, bundled=()) -> dict:
-    bundled_path = next((Path(item) for item in bundled if Path(item).is_file()), None)
-    path = str(bundled_path) if bundled_path else shutil.which(name)
-    if not path:
-        return {"name": name, "ok": False, "detail": "not on PATH or bundled", "source": "missing"}
+def restricted_host() -> bool:
+    return subprocess is None or rt.restricted()
+
+
+def _tool(name: str, version_flag: str, required_for: str) -> dict:
+    row = {"name": name, "required_for": required_for, "ok": False}
+    if restricted_host():
+        return {**row, "source": "restricted", "detail": "external processes disabled"}
+    source, argv = rt.resolve(name, Path(__file__).resolve().parents[1])
+    row["source"] = source
+    if not argv:
+        return {**row, "detail": "no compatible runtime found"}
     try:
-        proc = subprocess.run([path, *args], capture_output=True, text=True,
+        proc = subprocess.run([*argv, version_flag], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=15)
-        first = (proc.stdout or proc.stderr or "").strip().splitlines()
-        return {"name": name, "ok": proc.returncode == 0,
-                "source": "bundled" if bundled_path else "PATH",
-                "detail": (first[0] if first else path)[:120]}
-    except (OSError, subprocess.TimeoutExpired):
-        return {"name": name, "ok": False, "detail": "probe failed",
-                "source": "bundled" if bundled_path else "PATH"}
+    except (OSError, subprocess.TimeoutExpired, NotImplementedError) as exc:
+        return {**row, "detail": f"probe failed: {type(exc).__name__}"}
+    first = (proc.stdout or proc.stderr or "").strip().splitlines()
+    return {**row, "ok": proc.returncode == 0,
+            "detail": first[0][:120] if first else f"exit {proc.returncode}"}
 
 
 def checks() -> list[dict]:
@@ -96,17 +107,16 @@ def checks() -> list[dict]:
     existing = [r for r in roots if r.is_dir()]
     drl_version = _drl_version()
     minimum_ok = bool(drl_version) and _version_tuple(drl_version) >= _version_tuple(REQUIRED_DRL)
-    bundled_ytdlp = [root.parent / "assets" / "runtime-tools" / (
-        "yt-dlp.exe" if os.name == "nt" else "yt-dlp") for root in existing]
     rows = [
         {"name": "research scripts", "ok": bool(existing),
          "detail": "; ".join(str(r) for r in roots)},
-        {"name": "python", "ok": True, "detail": "host Python interpreter"},
+        {"name": "python", "ok": sys.version_info >= (3, 10), "detail": sys.version.split()[0]},
         {"name": "deep-research-loop version", "ok": minimum_ok, "optional": True,
          "detail": f"OPTIONAL: companion only; actual={drl_version or 'unknown'} minimum={REQUIRED_DRL}"},
-        {"name": "node", **_tool("node", ["--version"])},
-        {"name": "ffmpeg", **_tool("ffmpeg", ["-version"])},
-        {"name": "yt-dlp", **_tool("yt-dlp", ["--version"], bundled=bundled_ytdlp)},
+        _tool("node", "--version", "Node.js adapters"),
+        _tool("ffmpeg", "-version", "media processing"),
+        _tool("ffprobe", "-version", "media inspection"),
+        _tool("yt-dlp", "--version", "yt-dlp adapters"),
         {"name": "OPENROUTER_API_KEY", "ok": bool(os.environ.get("OPENROUTER_API_KEY")),
          "optional": True,
          "detail": "OPTIONAL: only for the openrouter LLM-assisted adapter; core reading "

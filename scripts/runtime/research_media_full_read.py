@@ -1,7 +1,7 @@
 """Force full media acquisition and information extraction for research.
 
-Downloads a public video with the bundled yt-dlp runtime under explicit size
-and duration bounds, then uses bundled ffprobe/ffmpeg to extract stream
+Downloads a public video with the resolved yt-dlp runtime under explicit size
+and duration bounds, then uses available ffprobe/ffmpeg to extract stream
 metadata, representative frames, a contact sheet and audio. Original images,
 frames and contact sheets are emitted as model-ready visual_review paths so the
 model can inspect them directly with view_image. OCR text is supplementary only.
@@ -22,6 +22,9 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+if str(_SKILL_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
 
 
 import argparse
@@ -33,7 +36,6 @@ import re
 import urllib.parse
 import urllib.request
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +45,6 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import research_video_ytdlp as vy  # noqa: E402
-import research_agent_reach_setup as setup  # noqa: E402
 
 SCHEMA = "research-media-full-read-v1"
 IMAGE_RE = re.compile(r"\.(?:jpe?g|png|webp|gif|bmp)(?:\?|$)", re.I)
@@ -108,6 +109,8 @@ def sha(path: Path) -> str:
 
 
 def run_json(command: list[str], timeout: int) -> dict[str, Any]:
+    if rt.restricted():
+        raise RuntimeError("runtime_restricted")
     proc = subprocess.run(command, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=timeout)
     if proc.returncode != 0:
@@ -119,7 +122,7 @@ def run_ocr(path: Path, languages: str, psm: int, timeout: int) -> dict[str, Any
     """Extract visible text from a retained image with the bundled OCR runtime."""
     exe = OCR_ROOT / ("tesseract.exe" if os.name == "nt" else "tesseract")
     first_lang = languages.split("+", 1)[0]
-    if timeout <= 0 or not exe.is_file() or not (OCR_TESSDATA / (first_lang + ".traineddata")).is_file():
+    if rt.restricted() or timeout <= 0 or not exe.is_file() or not (OCR_TESSDATA / (first_lang + ".traineddata")).is_file():
         return {"status": "runtime_unavailable", "engine": "bundled_tesseract_5.5.3",
                 "languages": languages, "psm": psm}
     command = [str(exe), str(path), "stdout", "--tessdata-dir", str(OCR_TESSDATA),
@@ -274,8 +277,11 @@ def main(argv=None) -> int:
                         "path": str(direct_media_path), "bytes": direct_media_path.stat().st_size,
                         "sha256": sha(direct_media_path), "kind": "media"}]
     else:
+        if rt.restricted():
+            print(json.dumps({"schema": SCHEMA, "ok": False, "error": "runtime_restricted"}, ensure_ascii=True))
+            return 2
         yt_command = [
-            sys.executable, str(HERE / "research_video_ytdlp.py"),
+            sys.executable, "-I", str(HERE / "research_video_ytdlp.py"),
             "--mode", "video", "--url", args.url, "--output-dir", str(video_dir),
             "--proxy", args.proxy, "--max-filesize", str(args.max_filesize_mb * 1024 * 1024),
             "--max-duration-seconds", str(args.max_duration_seconds),
@@ -292,8 +298,8 @@ def main(argv=None) -> int:
         download = json.loads(result_files[0].read_text(encoding="utf-8"))
         media_files = [row for row in download.get("files", [])
                        if Path(row["path"]).suffix.lower() in vy.MEDIA_EXTENSIONS]
-    ffmpeg = setup.bundled_ffmpeg("ffmpeg") or shutil.which("ffmpeg")
-    ffprobe = setup.bundled_ffmpeg("ffprobe") or shutil.which("ffprobe")
+    ffmpeg = [] if rt.restricted() else rt.resolve("ffmpeg", _SKILL_ROOT)[1]
+    ffprobe = [] if rt.restricted() else rt.resolve("ffprobe", _SKILL_ROOT)[1]
     probe: dict[str, Any] = {}
     frames: list[dict[str, Any]] = []
     audio: dict[str, Any] | None = None
@@ -301,7 +307,7 @@ def main(argv=None) -> int:
     if media_files:
         media = Path(media_files[0]["path"])
         if ffprobe:
-            probe = run_json([str(ffprobe), "-v", "error", "-print_format", "json",
+            probe = run_json([*ffprobe, "-v", "error", "-print_format", "json",
                               "-show_format", "-show_streams", str(media)], args.timeout)
         if ffmpeg:
             frame_dir = out / "frames"
@@ -309,7 +315,7 @@ def main(argv=None) -> int:
             duration = float((probe.get("format") or {}).get("duration") or 0)
             if duration > 0:
                 interval = max(duration / args.frame_count, 0.1)
-                run_json_command = [str(ffmpeg), "-y", "-v", "error", "-i", str(media),
+                run_json_command = [*ffmpeg, "-y", "-v", "error", "-i", str(media),
                                     "-vf", f"fps=1/{interval:.4f},scale=480:-2",
                                     "-frames:v", str(args.frame_count),
                                     str(frame_dir / "frame-%02d.jpg")]
@@ -322,7 +328,7 @@ def main(argv=None) -> int:
                 sheet = out / "contact-sheet.jpg"
                 cols = min(3, args.frame_count)
                 rows = math.ceil(len(frames) / cols)
-                command = [str(ffmpeg), "-y", "-v", "error",
+                command = [*ffmpeg, "-y", "-v", "error",
                            "-i", str(frame_dir / "frame-%02d.jpg"),
                            "-vf", f"tile={cols}x{rows}", "-frames:v", "1", str(sheet)]
                 proc = subprocess.run(command, capture_output=True, text=True,
@@ -333,7 +339,7 @@ def main(argv=None) -> int:
             has_audio = any(stream.get("codec_type") == "audio" for stream in probe.get("streams", []))
             if has_audio:
                 audio_path = out / "audio.m4a"
-                proc = subprocess.run([str(ffmpeg), "-y", "-v", "error", "-i", str(media),
+                proc = subprocess.run([*ffmpeg, "-y", "-v", "error", "-i", str(media),
                                        "-vn", "-c:a", "aac", "-b:a", "128k", str(audio_path)],
                                       capture_output=True, text=True, encoding="utf-8",
                                       errors="replace", timeout=args.timeout)
@@ -347,7 +353,7 @@ def main(argv=None) -> int:
                     model = asr_root / "ggml-base.bin"
                     if cli.is_file() and model.is_file() and args.asr_seconds > 0 and ffmpeg:
                         wav = out / "audio-asr.wav"
-                        proc_asr = subprocess.run([str(ffmpeg), "-y", "-v", "error", "-t", str(args.asr_seconds),
+                        proc_asr = subprocess.run([*ffmpeg, "-y", "-v", "error", "-t", str(args.asr_seconds),
                                                    "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(wav)],
                                                   capture_output=True, text=True, encoding="utf-8",
                                                   errors="replace", timeout=args.timeout)
@@ -395,7 +401,7 @@ def main(argv=None) -> int:
         "contact_sheet": contact, "audio": audio, "subtitles": subtitles,
         "frame_ocr": frame_ocr, "visual_review": visual,
         "unavailable_extraction_tools": [name for name, tool in
-                                         (("ffmpeg", ffmpeg), ("ffprobe", ffprobe)) if tool is None],
+                                         (("ffmpeg", ffmpeg), ("ffprobe", ffprobe)) if not tool],
         "semantic_review_required": True, "complete": False,
         "cookies_read": False, "tokens_read": False, "browser_profile_read": False,
         "challenge_solved": False, "identity_rotated": False, "automatic_retries": 0,

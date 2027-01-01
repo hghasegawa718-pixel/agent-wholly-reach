@@ -9,6 +9,9 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from agent_wholly_reach import portable_runtime as rt
+
 SUFFIXES = {'.py', '.mjs', '.cjs', '.js', '.ps1', '.sh'}
 EXCLUDE = {'__pycache__', 'node_modules', 'vendor', 'assets', '.venv', '.git'}
 import unicodedata
@@ -328,10 +331,15 @@ def facts(values):
 
 
 def runtime_facts(root=None):
-    """Facts supplied by a verified local runtime shipped in this skill."""
-    root=Path(root) if root is not None else ROOT
-    bundled=root/'assets/runtime-tools'/('yt-dlp.exe' if sys.platform=='win32' else 'yt-dlp')
-    return {'yt-dlp'} if bundled.is_file() else set()
+    """Treat tool availability as observed, never as user-provided evidence."""
+    _, argv = rt.resolve('yt-dlp', ROOT if root is None else Path(root))
+    return {'yt-dlp'} if argv else set()
+
+
+def host_info():
+    os_id, arch = rt.host()
+    return {'os':os_id, 'arch':arch, 'restricted':rt.restricted(),
+            'yt_dlp_source':rt.resolve('yt-dlp', ROOT)[0]}
 
 
 OBJECTS = {
@@ -414,8 +422,8 @@ def route_text(data,text,have=(),platform='',target='',failed=(),multiple=False)
     """Offline intent front end. No script names or argument values come from prose."""
     text=normalize(text)
     if not text or len(text)>5000:raise ValueError('expected 1..5000 characters')
-    available=facts(have)|runtime_facts()
-    result={'skill':data['skill'],'executed':False,'accepted':False,'routes':[],
+    available=(facts(have)-{'yt-dlp'})|runtime_facts()
+    result={'skill':data['skill'],'host':host_info(),'executed':False,'accepted':False,'routes':[],
             'next_steps':[],'clarify':[],'state':'clarify',
             'handoff':'DRL' if re.search('尽调|深度研究|研究报告|事实核查|舆情报告|文献综述|论文综述|正式报告',text) else 'AWR'}
     urls=URL.findall(text);clean=URL.sub(' ',text)
@@ -498,6 +506,7 @@ def route_text(data,text,have=(),platform='',target='',failed=(),multiple=False)
             best=next((x for x in lane['choices'] if x['path']==lane['first']),None)
             if not best and lane['state']=='waiting_input':
                 lane['missing_options']=[x['missing'] for x in lane['choices'] if not x['blocked_by_facts']]
+            if rt.restricted() and lane['state']=='waiting_input':lane['reason']='replan_on_trusted_host'
             if best:lane['verify']=best['verify']
             lane['action']={'candidate':'verify_contract','manual_gap':'manual_review','waiting_input':'supply_missing','blocked_by_facts':'stop','recheck_required':'review_version'}[lane['state']]
             if lane['state']=='blocked_by_facts' and not available&BOUNDARY_FACTS and all('previous_failure' in x['blocked_by_facts'] for x in lane['choices']):
@@ -517,7 +526,7 @@ def plan(data,scope,keys,have=(),target='',multiple=False,finding='',gap='',*,fa
     scope=canonical(scope)
     if scope not in scopes(data):raise ValueError('unknown platform')
     if finding and (finding not in FINDINGS or not gap.strip()):raise ValueError('finding requires --gap')
-    needs=expand([*keys,*FINDINGS.get(finding,[])],multiple);available=facts(have)|runtime_facts();lanes=[]
+    needs=expand([*keys,*FINDINGS.get(finding,[])],multiple);available=(facts(have)-{'yt-dlp'})|runtime_facts();lanes=[]
     if any(not re.fullmatch('[a-z][a-z0-9-]{0,45}',n) for n in needs):raise ValueError('invalid need')
     if any(not re.fullmatch('[a-z][a-z0-9-]{0,63}',x) for x in available):raise ValueError('invalid have')
     excluded=set()
@@ -533,6 +542,9 @@ def plan(data,scope,keys,have=(),target='',multiple=False,finding='',gap='',*,fa
         for option in options:
             if direct and not option['direct_supported']:option['blocked_by_facts'].append('direct_not_verified')
             if (need,option['path']) in excluded:option['blocked_by_facts'].append('previous_failure')
+        if rt.restricted():
+            for option in options:
+                if 'trusted-host' not in option['missing']:option['missing'].append('trusted-host')
         provided=[x for x in options if not x['missing'] and not x['blocked_by_facts']]
         ready=[x for x in provided if x['history'] not in ('conflict_help_only','version_changed')]
         state='candidate' if ready else ('blocked_by_facts' if options and all(x['blocked_by_facts'] for x in options) else ('waiting_input' if options else 'manual_gap'))
@@ -543,7 +555,7 @@ def plan(data,scope,keys,have=(),target='',multiple=False,finding='',gap='',*,fa
     steps=next_steps(lanes,set(needs));clean=[]
     for lane in lanes:
         lane.pop('_first_card',None);clean.append(lane)
-    return {'skill':data['skill'],'platform':scope,'object':target,'gap_id':gap,'finding':finding,'order':list(ordered(clean)),'next_steps':steps,'requirements':clean,'runtime_facts':sorted(runtime_facts()),'executed':False,'accepted':False}
+    return {'skill':data['skill'],'platform':scope,'object':target,'gap_id':gap,'finding':finding,'order':list(ordered(clean)),'next_steps':steps,'requirements':clean,'runtime_facts':sorted(runtime_facts()),'host':host_info(),'executed':False,'accepted':False}
 
 
 def replan(result,records):
@@ -679,7 +691,7 @@ def main(argv=None):
             out=route_text(data,a.text,a.have,a.platform,a.object,a.failed,a.multiple)
             if a.records:replan(out,json.load(sys.stdin))
             code=0 if out['state'] in ('candidate','fields_complete') else 2
-        elif report['ok'] and a.command=='list':out={'aliases':ALIASES,'intent_terms':INTENTS,'scopes':sorted(scopes(data)),'needs':sorted({n for c in data['cards'] for n in c['needs']}),'categories':sorted({c['category'] for c in data['cards']}),'review_facets':sorted({n for c in data['cards'] if c['role']=='manual' for n in c['facets']}),'recipes':RECIPES,'findings':FINDINGS,'runtime_facts':sorted(runtime_facts())}
+        elif report['ok'] and a.command=='list':out={'aliases':ALIASES,'intent_terms':INTENTS,'scopes':sorted(scopes(data)),'needs':sorted({n for c in data['cards'] for n in c['needs']}),'categories':sorted({c['category'] for c in data['cards']}),'review_facets':sorted({n for c in data['cards'] if c['role']=='manual' for n in c['facets']}),'recipes':RECIPES,'findings':FINDINGS,'runtime_facts':sorted(runtime_facts()),'host':host_info()}
         elif report['ok'] and a.command=='show':
             matches=[c for c in data['cards'] if c['path']==a.path]
             if len(matches)!=1:raise ValueError('use exact registered relative path')

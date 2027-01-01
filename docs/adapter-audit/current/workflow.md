@@ -21,7 +21,7 @@
 4. 只读、无个人登录态、无密钥、无身份轮换，不自动安装、不关闭 TLS 校验。普通临时传输错误在总预算内由适配器有限重试，上层不叠加；服务器要求等待时不抢跑。登录、验证码、拒绝、付费和限流立即停止该对象，既有结果可保留为部分结果。不要以换身份、代理、签名重放或索引请求继续受阻对象。
 5. `HTTP 200`、空模板、启动成功或 `ok=true` 都不足以验收。检查 `attempts`、`scope`、`via`、`sources`、`field_sources`、`boundary`、`stop_reason`、实际对象及数量。字段随适配器变化，缺失不补造。
 
-运行时事实：两个技能各自随包保存 `assets/runtime-tools/yt-dlp.exe`（及校验清单与许可证）。`capabilities/plan.py` 只在本仓发现可执行副本时将 `yt-dlp` 自动计入能力事实，无需手传 `--have yt-dlp`；YouTube 搜索使用规划器选出的适配器，大幅下载使用运行时入口，两者都不依赖全局安装。二进制缺失、非 Windows 或已删除时仍可显式提供可用依赖，不能宣称内置就绪。
+运行时事实：`runtime_facts` 反映本机解析到的工具，不是联网结果。`yt-dlp` 支持本仓经 SHA-256 校验的单文件、兼容虚拟环境、Termux、PATH 或隔离 Python 模块，不能用 `--have yt-dlp` 代替缺失依赖。先执行 `python -B setup_runtime.py --check`，需要版本检查时用 `python -B awr.py doctor`。
 
 ## 结果口径
 

@@ -1,6 +1,6 @@
 # 全量脚本分类与工作合同
 
-登记版本：AWR；共 387 个逐路径合同。由 `capabilities/registry.json` 确定性生成。
+登记版本：AWR；共 388 个逐路径合同。由 `capabilities/registry.json` 确定性生成。
 
 ## 选型规则
 
@@ -974,10 +974,10 @@
 - **职责与触发**：youtube 公开视频详情与单轨字幕；yt-dlp 搜索；按所需动作匹配输入：--url；--action subtitle --url；--action search --query
 - **Needs / input modes**：`read,metadata,captions,subtitle,search,discovery`；--url[url]；--action subtitle --url[url]；--action search --query[query,yt-dlp]
 - **Outputs**：public-window research-youtube-video-v1 @ result.json
-- **Dependencies**：`scripts/runtime/research_public_json.py；输入:yt-dlp (bundled; PATH fallback; search only)`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py；scripts/runtime/research_public_json.py；输入:yt-dlp (verified local, venv, PATH or Python; search only)`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return BAD_INPUT; do not guess identifiers.；boundary: Record boundary and stop; do not switch identity, credentials or bypass.；runtime: Record typed runtime failure; do not infer empty.；empty: Keep bounded empty window and stop reason.；partial: Keep partial count and complete=false.；not_applicable: Do not invoke when an existing native adapter satisfies the need.
-- **验收 / history**：核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。；`not_tested`；SHA-256 `40b8bde23ff7537545b8f03cf94c0d5ed9308f4196098d563d18a4821a0a9d07`。
+- **验收 / history**：核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。；`not_tested`；SHA-256 `96cd8423ff8b49f69411058c62bb87ba0df9177a87683e116906faf6cfc92a6c`。
 
 ### `scripts/adapters/youtube/research_youtube_nested_tree.py`
 
@@ -1216,10 +1216,10 @@
 - **职责与触发**：视听核验 · media_full_read；需要 frames / audio；前置 local-media
 - **Needs / input modes**：`frames,audio`；default[local-media]
 - **Outputs**：frame-evidence frame-evidence.v1 @ returned items plus retained raw receipt；audio-evidence audio-evidence.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py；scripts/runtime/research_video_ytdlp.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：只用已有本地原件，帧与声音分别保留时间码和人工核对。；`historical_only`；SHA-256 `1f3424c04249a46875fa8afe57e78ba760d7a96b815ff54f776750dee7354956`。
+- **验收 / history**：只用已有本地原件，帧与声音分别保留时间码和人工核对。；`historical_only`；SHA-256 `80e80af14ff0863e78e9812bb489113ba1d25cdef3326288f4072de9476ddf72`。
 
 ### `scripts/runtime/research_pdf_text.py`
 
@@ -1922,10 +1922,10 @@
 - **职责与触发**：基础设施或专项 · video_ytdlp；需要 media-index 时核对运行时合同和依赖；仅供人工审阅。
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：仅核实本地依赖、版本和输出格式，不能证明目标可用。；`historical_only`；SHA-256 `26976828382760e1bcc3d31d871b9d8b66a95c1454f584ea4c4103a92723747c`。
+- **验收 / history**：仅核实本地依赖、版本和输出格式，不能证明目标可用。；`historical_only`；SHA-256 `e5228a365cc7b76bd6a1c966f1ba7d249dfc864dfbd459bd0a6da740f3814c0f`。
 
 ### `scripts/adapters/tiktok/research_tiktok_adlicio.py`
 
@@ -2796,7 +2796,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `c99dabd0d8932a052b8aff17b4512468b72c8b605f8260b9373061e73a0d79a5`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `4812273df0b4daf5df04dfc0d393b2d2f131cfcdd57d29f2b5be006d1e22f722`。
 
 ### `scripts/access/research_authorized_browser.py`
 
@@ -3389,10 +3389,10 @@
 - **职责与触发**：One-shot interface-level boundaries observed in turn 1197.；出现对应异常时检查既有回执；不作为业务入口
 - **Needs / input modes**：`无独立业务 need`；inspect-failure[prior-error]
 - **Outputs**：diagnostic-record diagnostic.v1 @ diagnostic receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Do not run until the triggering error receipt exists.；boundary: Explain and preserve the boundary; do not reopen collection.；runtime: Record diagnostic failure independently of source failure.；empty: Do not treat missing diagnostic evidence as source emptiness.；partial: State exactly which failure facts remain unknown.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：只记录原因和边界，不能证明目标无数据。；`historical_only`；SHA-256 `93beb9e536be6453d67161758f8b35850a503606c62934f67fffa0f29339c502`。
+- **验收 / history**：只记录原因和边界，不能证明目标无数据。；`historical_only`；SHA-256 `49cedab62a6f31690832726a9bd66873ebac86ad75019a6906781db93fcf3e95`。
 
 ### `scripts/tools/research_closure_v3.py`
 
@@ -3460,7 +3460,7 @@
 - **Failure branches**：input: Do not run until the triggering error receipt exists.；boundary: Explain and preserve the boundary; do not reopen collection.；runtime: Record diagnostic failure independently of source failure.；empty: Do not treat missing diagnostic evidence as source emptiness.；partial: State exactly which failure facts remain unknown.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
 - **验收 / history**：只记录原因和边界，不能证明目标无数据。；`historical_only`；SHA-256 `b9e9b67bad5ec9b6032f60b6a00b4564cffc637e6bd7170ccf5eb1d9092300ba`。
 
-## support（50）
+## support（51）
 
 ### `scripts/adapters/bilibili/research_bilibili_wbi_core.py`
 
@@ -3622,10 +3622,10 @@
 - **职责与触发**：CLI entry point: one JSON line per command.；由依赖它的入口间接加载
 - **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
 - **Outputs**：internal-component support-component.v1 @ parent workflow output
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `4d2d9ec7cb81a1bffbcb5c4059620616c06d67c6683df1e07b8a3baa529b3585`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `41a9e4eec7b62ae2478ad4f4c6ac6dbe4ab6caa8be83588051fb8f2cecb05956`。
 
 ### `agent_wholly_reach/doctor.py`
 
@@ -3633,10 +3633,10 @@
 - **职责与触发**：Local readiness checks without reading secrets.；由依赖它的入口间接加载
 - **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
 - **Outputs**：internal-component support-component.v1 @ parent workflow output
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `d7b7fc51c7d41164b46a13ca66ada0ef19122b24a03b9be0e57aef64ebd95c56`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `2e3e563d6b72d6fa5741620be35a9bf2e705922697f512b1d3f39cb667b9d9a7`。
 
 ### `agent_wholly_reach/egress.py`
 
@@ -3758,6 +3758,17 @@
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
 - **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `c4797792f2bacc9afc22f8ee220b4353314be8b3f06040b98b7c9359ee01cc53`。
+
+### `agent_wholly_reach/portable_runtime.py`
+
+- **Category / scope / role**：`support-portable-runtime` / `package` / `support`；target：`通用/未限定`。
+- **职责与触发**：Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.；由依赖它的入口间接加载
+- **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
+- **Outputs**：internal-component support-component.v1 @ parent workflow output
+- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
+- **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
+- **验收 / history**：Check portable runtime tests and host diagnostics. Discovery alone is not execution.；`not_tested`；SHA-256 `5aa8c87131f39ef464f91b9f5ca67ce199aa6cd568e97de4eaaa7b1acf74ca72`。
 
 ### `agent_wholly_reach/proxy.py`
 
@@ -4031,10 +4042,10 @@
 - **职责与触发**：Unified CLI hub for deep-research-loop 3.1.；仅在所属工作流阶段由控制器管理
 - **Needs / input modes**：`无独立业务 need`；controller-stage[controller-stage]
 - **Outputs**：workflow-record workflow-stage.v1 @ controller-owned record
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：核对版本、输入输出绑定及阶段回执；不单独判定研究通过。；`version_changed`；SHA-256 `132afb1de011ae9fd307136f33ca951df1b77acb6bd3a257bdf0e90e9afb0aca`。
+- **验收 / history**：核对版本、输入输出绑定及阶段回执；不单独判定研究通过。；`version_changed`；SHA-256 `70226f8317def210c146f69c5dba76e29c9ddf66122ef31fbd3bb85392e511ba`。
 
 ### `scripts/engine/research_ach.py`
 
@@ -4231,43 +4242,43 @@
 - **职责与触发**：Offline capability routing. Never imports or starts the scripts being inspected.；仅在安装、同步、维护或离线自检时使用
 - **Needs / input modes**：`无独立业务 need`；explicit-maintenance[maintenance-request]
 - **Outputs**：maintenance-report maintenance.v1 @ stdout or output directory
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `ebe00ad403f8349d2cea895b2f1e091cd93aacf939d8ae367f5bd529e513c461`。
+- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `0a5b2ff597a7b70fa014734b6bce96bd76c7035809066ff06462d295a3bebcf7`。
 
 ### `bootstrap.ps1`
 
 - **Category / scope / role**：`maintenance-root-bootstrap` / `package` / `maintenance`；target：`通用/未限定`。
-- **职责与触发**：配套入口 · bootstrap；仅在安装、同步、维护或离线自检时使用
+- **职责与触发**：默认离线检查；按明确选项安装依赖或调用运行时安装器。；仅在安装、同步、维护或离线自检时使用
 - **Needs / input modes**：`无独立业务 need`；explicit-maintenance[maintenance-request]
 - **Outputs**：maintenance-report maintenance.v1 @ stdout or output directory
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`capabilities/plan.py；setup_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `301098a13adc755b4cf0a7766af15bc2f3637aeb24c24c5bbe91d5a7c25877db`。
+- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `c9b0ce51558411bb81e6c7f2ac4033248c19a90c85520abc39670e01ace822c9`。
 
 ### `bootstrap.sh`
 
 - **Category / scope / role**：`maintenance-root-bootstrap` / `package` / `maintenance`；target：`通用/未限定`。
-- **职责与触发**：配套入口 · bootstrap；仅在安装、同步、维护或离线自检时使用
+- **职责与触发**：默认离线检查；按明确选项安装依赖或调用运行时安装器。；仅在安装、同步、维护或离线自检时使用
 - **Needs / input modes**：`无独立业务 need`；explicit-maintenance[maintenance-request]
 - **Outputs**：maintenance-report maintenance.v1 @ stdout or output directory
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`capabilities/plan.py；setup_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `36605febd1505ac8f3629a2bf67dd97e728ec499104aa39a900de15a2ed49e35`。
+- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `cbcfc1ece9b59aea89ef42ae9827f4789d0a19cd49dbb4f5d7a67d6a9c6d5358`。
 
 ### `setup_runtime.py`
 
 - **Category / scope / role**：`maintenance-root-setup-runtime` / `package` / `maintenance`；target：`通用/未限定`。
-- **职责与触发**：Download, SHA-256 verify, and safely unpack the GitHub Releases binary runtime pack.；仅在安装、同步、维护或离线自检时使用
+- **职责与触发**：Offline runtime discovery by default; opt in to verified yt-dlp or a legacy Windows x64 pack.；仅在安装、同步、维护或离线自检时使用
 - **Needs / input modes**：`无独立业务 need`；explicit-maintenance[maintenance-request]
 - **Outputs**：maintenance-report maintenance.v1 @ stdout or output directory
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `c36862ab5df6cd2b1a896b7d30321c6f59903b5c772485430df398783162dc59`。
+- **验收 / history**：Check selected architecture, SHA-256 and optional components independently.；`not_tested`；SHA-256 `86db49efdfbac6a9533740ecdac7c8a20fc57aac7ea15455753057e9ea74523d`。
 
 ### `scripts/setup_crawler_runtimes.py`
 

@@ -1,115 +1,60 @@
-﻿# bootstrap.ps1 — rebuild the runtime environment for the slim package
-# Usage: powershell -ExecutionPolicy Bypass -File bootstrap.ps1 [-Python path\to\python.exe] [-CoreOnly] [-SkipTests]
-#
-# The slim zip excludes .venv. This script recreates .venv, installs dependencies,
-# installs agent-wholly-reach in editable mode (creating agent-wholly-reach.exe / awr.exe),
-# and verifies the CLI and offline test suite.
-
 param(
-    [string] $Python = "",
-    [switch] $CoreOnly,
-    [switch] $SkipTests
+  [string]$Python = "",
+  [switch]$CoreOnly,
+  [switch]$Full,
+  [switch]$SkipTests,
+  [switch]$Check,
+  [switch]$InstallYtDlp,
+  [switch]$WindowsPack,
+  [switch]$WithRuntime,
+  [string]$RuntimeRepo = "",
+  [string]$RuntimeFile = ""
 )
-
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+if ($CoreOnly -and $Full) { throw "Choose -CoreOnly or -Full, not both." }
+$actions = @($Check,$InstallYtDlp,$WindowsPack,$WithRuntime) | Where-Object { $_ }
+if ($actions.Count -gt 1) { throw "Choose one runtime action." }
+if (($RuntimeRepo -or $RuntimeFile) -and -not ($WindowsPack -or $WithRuntime)) { throw "Runtime sources require -WindowsPack." }
+if ($Check -and ($CoreOnly -or $Full)) { throw "-Check is diagnostic only." }
+if (-not $Python) { $Python = (Get-Command python -ErrorAction SilentlyContinue).Source }
+if (-not $Python) { throw "Python 3.10+ is required." }
+& $Python -B -c "import sys; sys.exit(sys.version_info < (3,10))"
+if ($LASTEXITCODE -ne 0) { throw "Python 3.10+ is required." }
+
+$action = $null
+if ($Check) { $action = "--check" }
+elseif ($InstallYtDlp) { $action = "--install-yt-dlp" }
+elseif ($WindowsPack -or $WithRuntime) { $action = "--windows-pack" }
+if ($action) {
+  $args = @($action)
+  if ($RuntimeRepo) { $args += @("--repo",$RuntimeRepo) }
+  elseif ($RuntimeFile) { $args += @("--from-file",$RuntimeFile) }
+  & $Python -B (Join-Path $here "setup_runtime.py") @args
+  if ($LASTEXITCODE -ne 0) { throw "setup_runtime.py failed" }
+  if (-not ($CoreOnly -or $Full)) { exit 0 }
+}
+if (-not ($CoreOnly -or $Full)) {
+  & $Python -B (Join-Path $here "capabilities\plan.py") audit
+  if ($LASTEXITCODE -ne 0) { throw "offline planner audit failed" }
+  Write-Host "Text-only mode: no packages installed. Optional dependencies: -CoreOnly or -Full."
+  exit 0
+}
 $venv = Join-Path $here ".venv"
-
-Write-Host "=== agent-wholly-reach / deep-research-loop environment bootstrap ==="
-Write-Host "Package dir: $here"
-
-function Resolve-PythonCommand {
-    param([string] $Requested)
-    if ($Requested) {
-        return ,@($Requested)
-    }
-    $candidates = @(
-        @("python"),
-        @("py", "-3.13"),
-        @("py", "-3.12"),
-        @("py", "-3.11"),
-        @("py", "-3.10"),
-        @("py", "-3")
-    )
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
-    try {
-        foreach ($cand in $candidates) {
-            $exe = $cand[0]
-            if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) {
-                continue
-            }
-            $extra = if ($cand.Count -gt 1) { $cand[1..($cand.Count - 1)] } else { @() }
-            $ver = & $exe @extra -c "import sys; print(f'{sys.version_info[0]}.{sys.version_info[1]}'); sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>$null
-            if ($LASTEXITCODE -eq 0) {
-                return ,$cand
-            }
-        }
-    } finally {
-        $ErrorActionPreference = $prev
-    }
-    return $null
-}
-
-$pyCmd = Resolve-PythonCommand -Requested $Python
-if (-not $pyCmd) {
-    throw "No Python 3.10+ found. Install Python 3.10+ or pass -Python path\to\python.exe."
-}
-$pyExe = $pyCmd[0]
-$pyExtra = if ($pyCmd.Count -gt 1) { $pyCmd[1..($pyCmd.Count - 1)] } else { @() }
-
-$verText = (& $pyExe @pyExtra --version 2>&1) -join " "
-Write-Host "Using Python: $($pyCmd -join ' ')  ($verText)"
-
 if (-not (Test-Path $venv)) {
-    Write-Host "Creating venv at $venv ..."
-    & $pyExe @pyExtra -m venv $venv
-    if ($LASTEXITCODE -ne 0) { throw "venv creation failed" }
-} else {
-    Write-Host "Reusing existing venv: $venv"
+  & $Python -m venv $venv
+  if ($LASTEXITCODE -ne 0) { throw "venv creation failed" }
 }
-
 $py = Join-Path $venv "Scripts\python.exe"
 if (-not (Test-Path $py)) { $py = Join-Path $venv "bin\python" }
-if (-not (Test-Path $py)) { throw "venv python not found at $venv" }
-
-Write-Host "Upgrading pip ..."
-& $py -m pip install --upgrade pip 2>&1 | Select-Object -Last 3
-
-$reqFile = if ($CoreOnly) { "requirements-core.txt" } else { "requirements.txt" }
-$req = Join-Path $here $reqFile
-if (-not (Test-Path $req)) { throw "$reqFile missing — slim package is incomplete" }
-
-Write-Host "Installing dependencies from $reqFile ..."
-& $py -m pip install -r $req 2>&1 | Select-Object -Last 15
-if ($LASTEXITCODE -ne 0) { throw "pip install -r $reqFile failed; see output above" }
-
-Write-Host "Installing agent-wholly-reach CLI (editable) ..."
-& $py -m pip install --no-build-isolation --no-deps -e $here 2>&1 | Select-Object -Last 5
-if ($LASTEXITCODE -ne 0) {
-    & $py -m pip install --no-deps -e $here 2>&1 | Select-Object -Last 5
-    if ($LASTEXITCODE -ne 0) { throw "editable install of agent-wholly-reach failed" }
-}
-
-$cliExe = Join-Path $venv "Scripts\agent-wholly-reach.exe"
-if (-not (Test-Path $cliExe)) { $cliExe = Join-Path $venv "bin\agent-wholly-reach" }
-if (-not (Test-Path $cliExe)) { throw "CLI entry point was not created at $cliExe" }
-
-Write-Host ""
-Write-Host "=== Verifying ==="
-& $py -c "import sys; print('python', sys.version.split()[0])"
-& $cliExe version
-if ($LASTEXITCODE -ne 0) { throw "CLI version check failed" }
-
+$req = if ($CoreOnly) { "requirements-core.txt" } else { "requirements.txt" }
+& $py -m pip install -r (Join-Path $here $req)
+if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+& $py -m pip install --no-deps -e $here
+if ($LASTEXITCODE -ne 0) { throw "editable install failed" }
 if (-not $SkipTests) {
-    Push-Location $here
-    try {
-        & $py -m pytest -q tests/test_script_roots.py tests/test_auth_proxy_read.py tests/test_agent_schema.py --no-header 2>&1 | Select-Object -Last 5
-        if ($LASTEXITCODE -ne 0) { throw "Verification tests failed" }
-    } finally { Pop-Location }
+  Push-Location $here
+  try { & $py -m pytest -q tests/test_script_roots.py tests/test_auth_proxy_read.py tests/test_agent_schema.py --no-header; if ($LASTEXITCODE -ne 0) { throw "tests failed" } }
+  finally { Pop-Location }
 }
-
-Write-Host ""
-Write-Host "=== Done ==="
-Write-Host "CLI: $cliExe"
-Write-Host "Use -CoreOnly to skip heavy browser/scientific tiers (requirements-optional.txt)."
+Write-Host "=== Bootstrap complete for agent-wholly-reach ==="

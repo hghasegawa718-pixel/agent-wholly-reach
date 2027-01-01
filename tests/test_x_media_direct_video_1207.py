@@ -14,7 +14,7 @@ def test_adapters_have_direct_media_route():
     assert 'priority = {"direct_media": 0, "declared_media": 1, "video_page": 2}' in d
     assert "DIRECT_VIDEO_RE" in r and '"status": "direct_download"' in r
     assert hashlib.sha256(DISC.read_bytes()).hexdigest() == "cd18962300baef5ec1c92dec50d10312b68dc1e3247a76cd56debcc61ae3fff6"
-    assert hashlib.sha256(READ.read_bytes()).hexdigest() == "07beccc3f6b1752e0a41545b942e59791533974da21d3a1c79c298e5d0c1ac4f"
+    assert hashlib.sha256(READ.read_bytes()).hexdigest() == "eef60ea57f8f43db799b6dadbff18e0bc3c7358ee98fa9b14e8557f372d82b8b"
 
 
 def test_discovery_improves_and_direct_mp4_is_read():

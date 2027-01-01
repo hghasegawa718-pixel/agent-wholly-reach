@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "4d2d9ec7cb81a1bffbcb5c4059620616c06d67c6683df1e07b8a3baa529b3585",
+      "sha256": "41a9e4eec7b62ae2478ad4f4c6ac6dbe4ab6caa8be83588051fb8f2cecb05956",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -344,7 +344,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -361,7 +363,7 @@
     },
     {
       "path": "agent_wholly_reach/doctor.py",
-      "sha256": "d7b7fc51c7d41164b46a13ca66ada0ef19122b24a03b9be0e57aef64ebd95c56",
+      "sha256": "2e3e563d6b72d6fa5741620be35a9bf2e705922697f512b1d3f39cb667b9d9a7",
       "scope": "package",
       "role": "support",
       "purpose": "Local readiness checks without reading secrets.",
@@ -395,7 +397,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -838,6 +842,57 @@
         "support"
       ],
       "category": "support-platform-endpoints-py-platform-endpoints",
+      "input_modes": [
+        {
+          "name": "load-from-parent",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent workflow output"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Parent reports the missing dependency.",
+        "boundary": "Propagate the parent boundary without independent retry.",
+        "runtime": "Propagate a typed error to the parent; emit no source receipt.",
+        "empty": "Return the parent-defined empty value with no evidence claim.",
+        "partial": "Mark the parent result incomplete; do not upgrade its status.",
+        "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
+      }
+    },
+    {
+      "path": "agent_wholly_reach/portable_runtime.py",
+      "sha256": "5aa8c87131f39ef464f91b9f5ca67ce199aa6cd568e97de4eaaa7b1acf74ca72",
+      "scope": "package",
+      "role": "support",
+      "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
+      "trigger": "由依赖它的入口间接加载",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "Check portable runtime tests and host diagnostics. Discovery alone is not execution.",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-portable-runtime",
       "input_modes": [
         {
           "name": "load-from-parent",
@@ -1483,10 +1538,10 @@
     },
     {
       "path": "bootstrap.ps1",
-      "sha256": "301098a13adc755b4cf0a7766af15bc2f3637aeb24c24c5bbe91d5a7c25877db",
+      "sha256": "c9b0ce51558411bb81e6c7f2ac4033248c19a90c85520abc39670e01ace822c9",
       "scope": "package",
       "role": "maintenance",
-      "purpose": "配套入口 · bootstrap",
+      "purpose": "默认离线检查；按明确选项安装依赖或调用运行时安装器。",
       "trigger": "仅在安装、同步、维护或离线自检时使用",
       "needs": [],
       "requires": [
@@ -1517,7 +1572,10 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "capabilities/plan.py",
+          "setup_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -1534,10 +1592,10 @@
     },
     {
       "path": "bootstrap.sh",
-      "sha256": "36605febd1505ac8f3629a2bf67dd97e728ec499104aa39a900de15a2ed49e35",
+      "sha256": "cbcfc1ece9b59aea89ef42ae9827f4789d0a19cd49dbb4f5d7a67d6a9c6d5358",
       "scope": "package",
       "role": "maintenance",
-      "purpose": "配套入口 · bootstrap",
+      "purpose": "默认离线检查；按明确选项安装依赖或调用运行时安装器。",
       "trigger": "仅在安装、同步、维护或离线自检时使用",
       "needs": [],
       "requires": [
@@ -1568,7 +1626,10 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "capabilities/plan.py",
+          "setup_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -1585,7 +1646,7 @@
     },
     {
       "path": "capabilities/plan.py",
-      "sha256": "ebe00ad403f8349d2cea895b2f1e091cd93aacf939d8ae367f5bd529e513c461",
+      "sha256": "0a5b2ff597a7b70fa014734b6bce96bd76c7035809066ff06462d295a3bebcf7",
       "scope": "package",
       "role": "maintenance",
       "purpose": "Offline capability routing. Never imports or starts the scripts being inspected.",
@@ -1619,7 +1680,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -1840,7 +1903,7 @@
     },
     {
       "path": "scripts/access/research_agent_reach_setup.py",
-      "sha256": "c99dabd0d8932a052b8aff17b4512468b72c8b605f8260b9373061e73a0d79a5",
+      "sha256": "4812273df0b4daf5df04dfc0d393b2d2f131cfcdd57d29f2b5be006d1e22f722",
       "scope": "access",
       "role": "review",
       "purpose": "访问或专项边界登记 · agent_reach_setup",
@@ -16576,7 +16639,7 @@
     },
     {
       "path": "scripts/drl.py",
-      "sha256": "132afb1de011ae9fd307136f33ca951df1b77acb6bd3a257bdf0e90e9afb0aca",
+      "sha256": "70226f8317def210c146f69c5dba76e29c9ddf66122ef31fbd3bb85392e511ba",
       "scope": "root",
       "role": "internal",
       "purpose": "Unified CLI hub for deep-research-loop 3.1.",
@@ -16610,7 +16673,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -17946,7 +18011,7 @@
     },
     {
       "path": "scripts/runtime/research_boundary_refresh_1197.py",
-      "sha256": "93beb9e536be6453d67161758f8b35850a503606c62934f67fffa0f29339c502",
+      "sha256": "49cedab62a6f31690832726a9bd66873ebac86ad75019a6906781db93fcf3e95",
       "scope": "runtime",
       "role": "diagnostic",
       "purpose": "One-shot interface-level boundaries observed in turn 1197.",
@@ -17980,7 +18045,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -18876,7 +18943,7 @@
     },
     {
       "path": "scripts/runtime/research_media_full_read.py",
-      "sha256": "1f3424c04249a46875fa8afe57e78ba760d7a96b815ff54f776750dee7354956",
+      "sha256": "80e80af14ff0863e78e9812bb489113ba1d25cdef3326288f4072de9476ddf72",
       "scope": "*",
       "role": "candidate",
       "purpose": "视听核验 · media_full_read",
@@ -18921,7 +18988,10 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py",
+          "scripts/runtime/research_video_ytdlp.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -19875,7 +19945,7 @@
     },
     {
       "path": "scripts/runtime/research_video_ytdlp.py",
-      "sha256": "26976828382760e1bcc3d31d871b9d8b66a95c1454f584ea4c4103a92723747c",
+      "sha256": "e5228a365cc7b76bd6a1c966f1ba7d249dfc864dfbd459bd0a6da740f3814c0f",
       "scope": "generic",
       "role": "manual",
       "purpose": "基础设施或专项 · video_ytdlp",
@@ -19909,7 +19979,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -20743,17 +20815,17 @@
     },
     {
       "path": "setup_runtime.py",
-      "sha256": "c36862ab5df6cd2b1a896b7d30321c6f59903b5c772485430df398783162dc59",
+      "sha256": "86db49efdfbac6a9533740ecdac7c8a20fc57aac7ea15455753057e9ea74523d",
       "scope": "package",
       "role": "maintenance",
-      "purpose": "Download, SHA-256 verify, and safely unpack the GitHub Releases binary runtime pack.",
+      "purpose": "Offline runtime discovery by default; opt in to verified yt-dlp or a legacy Windows x64 pack.",
       "trigger": "仅在安装、同步、维护或离线自检时使用",
       "needs": [],
       "requires": [
         "maintenance-request"
       ],
       "target": [],
-      "verify": "检查依赖与版本差异，不作业务验证。",
+      "verify": "Check selected architecture, SHA-256 and optional components independently.",
       "priority": 0,
       "history": "not_tested",
       "audit": null,
@@ -20777,7 +20849,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -20907,7 +20981,7 @@
     },
     {
       "path": "scripts/adapters/youtube/research_youtube_video.py",
-      "sha256": "40b8bde23ff7537545b8f03cf94c0d5ed9308f4196098d563d18a4821a0a9d07",
+      "sha256": "96cd8423ff8b49f69411058c62bb87ba0df9177a87683e116906faf6cfc92a6c",
       "scope": "youtube",
       "role": "candidate",
       "purpose": "youtube 公开视频详情与单轨字幕；yt-dlp 搜索",
@@ -20983,10 +21057,11 @@
       ],
       "dependencies": {
         "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py",
           "scripts/runtime/research_public_json.py"
         ],
         "optional": [
-          "yt-dlp (bundled; PATH fallback; search only)"
+          "yt-dlp (verified local, venv, PATH or Python; search only)"
         ]
       },
       "exclusive_group": null,

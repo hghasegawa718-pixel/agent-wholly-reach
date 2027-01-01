@@ -71,17 +71,20 @@ python -B awr.py locate
 
 视频搜索、详情、单轨字幕、评论和媒体本体分开请求。`--deep` 含义取决于路由；小红书评论按一级计数。仅凭封面、标题或字幕，不能声称已观看视频。历史资料仅在适配器支持时用 `--source local --include-receipt PATH`，不计本次联网成功。
 
-## 内置 yt-dlp 运行时
+## 跨平台运行时与视频工具
 
-本技能独立携带官方 `yt-dlp.exe`（Windows x64，版本 `2026.10.26`），放在本仓 `assets/runtime-tools/`，同目录保留 `SHA2-256SUMS` 与 Unlicense。它不是系统 PATH 的别名，也不依赖另一技能或 Python 包；运行时优先使用本仓副本，缺失时才回退到已配置的兼容环境。`python -B awr.py doctor` 的 `yt-dlp.source=bundled`、`ok=true` 与版本号可核对本仓副本。
+在当前技能根先执行 `python -B setup_runtime.py --check`。默认只做本地探测，不安装，不执行外部命令。`python -B awr.py doctor` 可进一步探测版本。纯文本和规划不需要 Windows 整包。
+
+- Windows x64 优先校验本仓随附的 yt-dlp；Windows ARM64/x86 按架构选件。macOS、Linux 和 Android 的 Termux 可用 PATH、虚拟环境或当前解释器中可隔离加载的 `yt_dlp`。缺少视频工具且确认需要时，才执行 `python -B setup_runtime.py --install-yt-dlp`，从固定版本取单文件并核验 SHA-256。非 Windows 使用 Python zipapp。
+- iOS/iPadOS、普通 Android 不作为本地 CLI 执行端。由用户在受信任电脑或 Termux 主机重新检查和规划，手动移交非敏感结果。详见[平台与资产表](docs/runtime-platforms.md)。
 
 ```powershell
 python -B scripts/adapters/youtube/research_youtube_video.py --action search --query NASA --limit 3 --output-dir out/yt-search
 python -B scripts/runtime/research_video_ytdlp.py --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ" --mode metadata --output-dir out/yt-meta
 ```
 
-- 规划器自动把本仓存在的 `yt-dlp` 计为已具备的运行时事实：`route --text "在 YouTube 搜索 NASA 视频" --have query` 可直接选到 `research_youtube_video.py`；无需再把 `yt-dlp` 当作缺失输入。`list` 的 `runtime_facts` 显示当前自动识别结果。
-- `research_youtube_video.py` 管公开搜索、观看页元数据与单轨字幕；`research_video_ytdlp.py` 管有界原始视频/音频、字幕落盘、元数据与评论样本。后者默认从本仓取可执行文件，模式与边界见[视频回退说明](references/video-download-fallback.md)与[运行时合同](scripts/runtime/research_runtime.py)。搜索仅支持 YouTube 与 B站；下载需可用 FFmpeg/ffprobe 时才合并或转码，缺工具不自动安装。
+- `runtime_facts` 中的 `yt-dlp` 表示探测到执行入口，不代表已经成功运行；不接受 `--have yt-dlp` 代替探测。缺失时先检查安装环境再重新规划。
+- `research_youtube_video.py` 管公开搜索、观看页元数据与单轨字幕；`research_video_ytdlp.py` 管有界原始视频/音频、字幕落盘、元数据与评论样本。两者共用同一运行时解析器，模式与边界见[视频回退说明](references/video-download-fallback.md)与[运行时合同](scripts/runtime/research_runtime.py)。搜索仅支持 YouTube 与 B站；下载需可用 FFmpeg/ffprobe 时才合并或转码，缺工具不自动安装。
 - 二进制用于本地启动 `yt-dlp`，不代表平台一定可读。保留默认匿名、无 Cookie、无播放列表、大小/时长/超时上限；命中登录、限流、地区或验证边界就停止该对象，不借系统安装、其他技能或代理绕过。下载/元数据/字幕不等于已经理解视频，视频内容证据仍须按实际材料核验。
 
 ## 结构与维护

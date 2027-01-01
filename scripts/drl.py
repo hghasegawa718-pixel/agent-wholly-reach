@@ -40,8 +40,11 @@ import _paths
 
 
 import json
-import subprocess
 import sys
+sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
+if not rt.restricted():
+    import subprocess
 from pathlib import Path
 
 
@@ -252,6 +255,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": True, "version": __version__}, ensure_ascii=False))
         return 0
     cmd, rest = args[0], args[1:]
+    if rt.restricted():
+        print(json.dumps({"ok": False, "error": "UNSUPPORTED_PLATFORM", "host": rt.host(),
+                          "hint": "Run on a trusted desktop or Termux host; no automatic transfer."}))
+        return 2
     if cmd == "start":
         return _cmd_start(rest)
     if cmd not in COMMANDS:
