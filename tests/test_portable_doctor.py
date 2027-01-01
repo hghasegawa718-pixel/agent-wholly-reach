@@ -15,6 +15,7 @@ def local_only(monkeypatch):
     monkeypatch.setattr(cli.auth, 'status', lambda: [])
     monkeypatch.setattr(cli.proxy, 'system_proxy', lambda: None)
     monkeypatch.setattr(cli.bypass_kernel, 'matrix_summary', lambda: {'measured': False})
+    monkeypatch.setattr(doctor, 'preflight', lambda: {'ok': True, 'failed': [], 'required_count': 11})
 
 
 def invoke(*args):
@@ -40,7 +41,7 @@ def test_restricted_host_never_spawns(monkeypatch, os_id):
     rc, data = invoke('doctor')
     assert rc == cli.EXIT_OK and data['host'] == {'os': os_id, 'arch': 'arm64', 'restricted': True}
     tools = [r for r in data['checks'] if r.get('required_for')]
-    assert len(tools) == 10 and all(r['source'] == 'restricted' and not r['ok'] for r in tools)
+    assert len(tools) == 11 and all(r['source'] == 'restricted' and not r['ok'] for r in tools)
     assert invoke('route', '--platform', 'youtube')[0] == cli.EXIT_OK
     assert invoke('channels', '--check', '--platform', 'youtube')[1]['restricted']
     for args in [('run', 'youtube'), ('platforms', '--probe'), ('check', 'youtube')]:

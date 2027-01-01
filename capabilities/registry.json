@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "4d524a97644e9183282860f67bd8cfa4ca3006b1c2f4c54d74666593731b31f8",
+      "sha256": "4f5ea0bf1badcfdd8160078ad5eedc07d66ac4b82659aa74a9339f195b6cb809",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -363,7 +363,7 @@
     },
     {
       "path": "agent_wholly_reach/doctor.py",
-      "sha256": "07e8f8e36c916004fa3d3dbf6890d19e36729ab37c6853d2c50ce4369f4ae579",
+      "sha256": "00d415c58935a7926f5dbd9a5d98040039a63959ef79878659c126a1bd000103",
       "scope": "package",
       "role": "support",
       "purpose": "Report local tool versions and action readiness separately; explicit probes use offline fixtures.",
@@ -16675,7 +16675,7 @@
     },
     {
       "path": "scripts/drl.py",
-      "sha256": "70226f8317def210c146f69c5dba76e29c9ddf66122ef31fbd3bb85392e511ba",
+      "sha256": "14e6ecf4a9f6c076838343eb6fb7f9228b3db08fe5036fac05f029ca10d97d93",
       "scope": "root",
       "role": "internal",
       "purpose": "Unified CLI hub for deep-research-loop 3.1.",

@@ -259,11 +259,26 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "error": "UNSUPPORTED_PLATFORM", "host": rt.host(),
                           "hint": "Run on a trusted desktop or Termux host; no automatic transfer."}))
         return 2
-    if cmd == "start":
-        return _cmd_start(rest)
+    from agent_wholly_reach import doctor as _doctor
+    import os as _os
+    if cmd in ("preflight", "selfcheck"):
+        report = _doctor.preflight()
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report["ok"] else 2
     if cmd not in COMMANDS:
         print(json.dumps({"ok": False, "error": "UNKNOWN_COMMAND", "command": cmd, "available": sorted(COMMANDS)}, ensure_ascii=False))
         return 2
+    # Mandatory workflow gate.  ``doctor`` is the legacy boundary diagnostic;
+    # it remains readable, while every business command must pass preflight.
+    if cmd != "doctor" and _os.environ.get('AWR_PREFLIGHT_SELFTEST') != '1':
+        gate = _doctor.preflight()
+        if not gate["ok"]:
+            print(json.dumps({"ok": False, "schema": "drl-preflight-v1", "error": "PREFLIGHT_REQUIRED",
+                              "hint": gate["hint"], "preflight": gate, "executed": False,
+                              "network_called": False}, ensure_ascii=False, indent=2))
+            return 2
+    if cmd == "start":
+        return _cmd_start(rest)
     # Keep the historical RFC-0006 file immutable; its raw UUID validator is
     # retained for archival replay. The public entrypoint uses the host adapter.
     if cmd == 'closure6' and rest[:1] == ['redteam-prompt-validate']:

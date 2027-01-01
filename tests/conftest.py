@@ -9,6 +9,9 @@ os.environ.setdefault("DRL_BYPASS", "0")
 os.environ.setdefault("AWR_BYPASS", "0")
 os.environ.setdefault("DRL_NO_EGRESS_RETRY", "1")
 os.environ.setdefault("AWR_NO_ESCALATE", "1")
+# Legacy unit tests call business internals with synthetic/sandboxed runtimes.
+# Dedicated preflight tests unset this and exercise the real gate.
+os.environ.setdefault("AWR_PREFLIGHT_SELFTEST", "1")
 
 _SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(_SCRIPTS))

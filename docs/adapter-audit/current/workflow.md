@@ -1,6 +1,10 @@
 # 公开来源工作流｜AWR 与 DRL 共享约定
 
-这是代理执行规范，不是强制拦截器。技能入口以当前 SKILL.md 为准，脚本参数以本仓登记和实际代码为准，案卷动作由当前工作台决定。三者冲突时停止相关动作，记录差异。旧版本说明、历史成功率和 README 示例不能覆盖当前约束。
+这是强制工作流规范；CLI 入口还通过 `doctor.preflight()` 实际拦截缺失依赖。技能入口以当前 SKILL.md 为准，脚本参数以本仓登记和实际代码为准，案卷动作由当前工作台决定。三者冲突时停止相关动作，记录差异。旧版本说明、历史成功率和 README 示例不能覆盖当前约束。
+
+## 强制第 0 步
+
+任何业务动作、计划、查询、取件或写文件之前，先在技能根运行 `python -B awr.py doctor`（DRL 也可 `python -B scripts/drl.py preflight`）。逐项检查 `required_for` 的 `ok/source/detail/fetch_latest`；任何必需项 `false` 时停止，不得联网采集。由 agent 按当前 OS+CPU 从 `fetch_latest` 上游获取最新版，核验来源/摘要后安装到本机并重跑 doctor。入口层对非诊断命令自动运行同一 `doctor.preflight()`，失败返回 `PREFLIGHT_REQUIRED` 且 `executed=false, network_called=false`。不得绕过；重试前读取新诊断。
 
 ## 先确定动作
 
@@ -21,7 +25,7 @@
 4. 只读、无个人登录态、无密钥、无身份轮换，不自动安装、不关闭 TLS 校验。普通临时传输错误在总预算内由适配器有限重试，上层不叠加；服务器要求等待时不抢跑。登录、验证码、拒绝、付费和限流立即停止该对象，既有结果可保留为部分结果。不要以换身份、代理、签名重放或索引请求继续受阻对象。
 5. `HTTP 200`、空模板、启动成功或 `ok=true` 都不足以验收。检查 `attempts`、`scope`、`via`、`sources`、`field_sources`、`boundary`、`stop_reason`、实际对象及数量。字段随适配器变化，缺失不补造。
 
-运行时事实：`runtime_facts` 反映本机解析到的工具，不是联网结果。`yt-dlp` 支持本仓经 SHA-256 校验的单文件、兼容虚拟环境、Termux、PATH 或隔离 Python 模块，不能用 `--have yt-dlp` 代替缺失依赖。先执行 `python -B setup_runtime.py --check`，需要版本检查时用 `python -B awr.py doctor`。
+运行时事实：`runtime_facts` 只反映经核验的本机工具，不是联网结果。`yt-dlp` 支持本仓经 SHA-256 校验的单文件、兼容虚拟环境、Termux、PATH 或隔离 Python 模块，不能用 `--have yt-dlp` 代替缺失依赖。通用运行时（Node、FFmpeg/FFprobe、Tesseract、Chromium、requests、Pillow、mdream/Crawlee）不随包分发；以 `doctor` 的 `fetch_latest` 上游来源为准，由 agent 获取最新原生版并验证。Whisper 等专用资产可使用包内固定版本。
 
 ## 结果口径
 

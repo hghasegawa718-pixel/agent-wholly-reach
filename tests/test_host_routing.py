@@ -11,6 +11,8 @@ import pytest
 from agent_wholly_reach import adapter_status as st, cli, doctor
 from capabilities import plan as planner
 
+_REAL_PREFLIGHT = doctor.preflight
+
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch, tmp_path):
@@ -24,6 +26,9 @@ def offline(monkeypatch, tmp_path):
 
     monkeypatch.setattr(subprocess, 'Popen', forbidden)
     monkeypatch.setattr(socket.socket, 'connect', forbidden)
+    # Routing/unit tests are not the workflow entrypoint; an explicit passing
+    # preflight is injected here. Real gate coverage is in the tests below.
+    monkeypatch.setattr(doctor, 'preflight', lambda: {'ok': True, 'failed': [], 'required_count': 11})
 
 
 def invoke(*args):
@@ -187,3 +192,33 @@ def test_discovery_is_not_exposed_as_verified_runtime_have(monkeypatch):
 def test_runtime_facts_require_both_ready_status_and_probe_evidence(monkeypatch, status_value, evidence, expected):
     monkeypatch.setattr(st, 'assess', lambda *a, **kw: {'status': status_value, 'evidence': evidence})
     assert planner.runtime_facts() == expected
+
+
+def test_mandatory_preflight_blocks_business_but_not_diagnostics(monkeypatch):
+    monkeypatch.delenv('AWR_PREFLIGHT_SELFTEST', raising=False)
+    report = {'schema': 'awr-preflight-v1', 'ok': False, 'required_count': 11,
+              'failed': [{'name': 'node', 'ok': False, 'fetch_latest': 'https://example.invalid/node'}],
+              'hint': 'Run python -B awr.py doctor'}
+    monkeypatch.setattr(doctor, 'preflight', lambda: report)
+    for args in (('route', '--platform', 'youtube'), ('run', 'youtube_video', '--', '--action', 'read')):
+        rc, data = invoke(*args)
+        assert rc != 0 and data['error']['code'] == 'PREFLIGHT_REQUIRED'
+        assert data['preflight']['failed'][0]['name'] == 'node'
+        assert data['executed'] is False and data['network_called'] is False
+    # Pure diagnostics must remain reachable even when dependencies are missing.
+    assert invoke('version')[0] == 0
+
+
+def test_preflight_fails_closed_and_keeps_fetch_hint(monkeypatch):
+    monkeypatch.setattr(doctor, 'preflight', _REAL_PREFLIGHT)
+    monkeypatch.setattr(doctor, 'checks', lambda: [
+        {'name': 'node', 'required_for': 'adapters', 'ok': False, 'source': 'missing',
+         'fetch_latest': 'https://nodejs.org/dist/index.json'},
+        {'name': 'optional thing', 'ok': False, 'optional': True},
+        {'name': 'whisper-cli', 'required_for': 'ASR', 'ok': True, 'source': 'bundled'},
+    ])
+    report = doctor.preflight()
+    assert report['ok'] is False and report['required_count'] == 2
+    assert [x['name'] for x in report['failed']] == ['node']
+    assert report['failed'][0]['fetch_latest'] == 'https://nodejs.org/dist/index.json'
+    assert 'doctor' in report['hint']

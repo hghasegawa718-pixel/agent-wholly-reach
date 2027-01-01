@@ -5270,6 +5270,17 @@ def main(argv=None) -> int:
                          "error": {"code": "UNSUPPORTED_PLATFORM",
                                    "hint": "This host supports offline diagnostics and routing only. Run doctor for details."}})
 
+    # Mandatory workflow gate: diagnose-only commands stay reachable, every
+    # business/inspection action requires a passing local runtime preflight.
+    if args.cmd not in {'doctor', 'version', 'contract', 'locate'} and os.environ.get('AWR_PREFLIGHT_SELFTEST') != '1':
+        from . import doctor as _doctor
+        gate = _doctor.preflight()
+        if not gate['ok']:
+            return emit({'ok': False, 'schema': 'awr-preflight-v1',
+                         'error': {'code': 'PREFLIGHT_REQUIRED',
+                                   'hint': gate['hint']},
+                         'preflight': gate, 'executed': False, 'network_called': False})
+
     if args.cmd == "resolve":
         return _cmd_resolve(args)
 

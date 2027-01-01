@@ -229,7 +229,7 @@ def checks() -> list[dict]:
         _tool("tesseract", "--version", "local OCR"),
         _tool("whisper-cli", "--version", "local ASR (needs a verified ggml model)"),
         {"name": "whisper model", "ok": bool(rt.whisper_model(Path(__file__).resolve().parents[1])),
-         "source": "bundled" if rt.whisper_model(Path(__file__).resolve().parents[1]) else "missing",
+         "required_for": "local ASR model", "source": "restricted" if restricted_host() else ("bundled" if rt.whisper_model(Path(__file__).resolve().parents[1]) else "missing"),
          "detail": "verified ggml-base" if rt.whisper_model(Path(__file__).resolve().parents[1]) else "no compatible verified ggml model"},
         {"name": "python requests", **_python_package("requests", "requests"), "required_for": "HTTP media adapter dependencies"},
         {"name": "python pillow", **_python_package("pillow", "PIL.Image"), "required_for": "local OCR preprocessing"},
@@ -284,6 +284,23 @@ def checks() -> list[dict]:
         rows.append({"name": "credential platforms", "ok": True,
                      "detail": f"unreadable: {type(exc).__name__}"})
     return rows
+
+
+def preflight() -> dict:
+    """Mandatory read-only runtime gate for workflow entry points.
+
+    A failed or missing required row blocks business actions.  ``doctor`` stays
+    reachable so an agent can diagnose and fetch the current native release.
+    """
+    rows = checks()
+    required = [r for r in rows if r.get('required_for')]
+    failed = [{k: r.get(k) for k in ('name', 'ok', 'source', 'detail', 'required_for', 'fetch_latest') if k in r}
+              for r in required if not r.get('ok')]
+    return {'schema': 'awr-preflight-v1', 'ok': bool(required) and not failed,
+            'required_count': len(required), 'failed': failed,
+            'hint': ('Run python -B awr.py doctor, then fetch the latest native release listed in fetch_latest '
+                     'for this OS/architecture and rerun doctor before business actions.') if failed else '',
+            'scope': 'local_runtime_prerequisites'}
 
 
 def ok_by_name(name: str) -> bool:

@@ -9,6 +9,8 @@ description: "只读公开内容获取与检索。用于按关键词找候选、
 
 ## 每轮执行流程与分支处置
 
+> **强制第 0 步（工作流闸门）**：每个新会话、每个新任务以及宿主/依赖发生任何变化后，执行业务命令前**必须先运行 `python -B awr.py doctor`**（DRL 也可运行 `python -B scripts/drl.py preflight`）。`doctor` 只读诊断，检查输出中的 `ok`、`source`、`detail` 与 `fetch_latest`。只要任一 `required_for` 项为 `ok=false` 或版本/模块健康检查失败，就必须停止业务动作：向用户说明失败项，由 agent 按当前 OS+CPU 从 `fetch_latest` 上游拉取最新原生版，核对来源/摘要后安装到本机，再次运行 `doctor` 直至全部通过。`doctor`/`version`/`locate` 等只读诊断可先行，其余 CLI 业务命令会被入口 preflight 以 `PREFLIGHT_REQUIRED` 阻止；不得绕过闸门、不得把缺失依赖当空结果、不得重复用旧运行结果。通用运行时由 agent 在本机获取，不打包进 skill；Whisper、固定摘要 yt-dlp 等专用资产可由包内提供。
+
 1. 从技能根运行下方预检。脚本缺失、哈希异常或合同不符时先定位差异，不自动更新登记。已有回执先核平台、动作、对象、时间和来源，适用时离线处理。
 2. 用 `list` 查需求名，`plan` 只传输入类型；按 `next_steps` 选当前无依赖缺口的一批，按 `show` 复核输入、依赖、失败分支和验收字段。同一互斥组一次只选一个。没有候选时报告缺什么，不能猜账号或参数。
 3. 关键词先选站内检索。允许公开索引补充时使用 `union` 或显式 `index`；精确用户名用 `profile`，不要算作关键词结果。已知链接直接读对象，不先搜一遍。只需源站时，不用跨平台 `find` 替代 `direct`。
