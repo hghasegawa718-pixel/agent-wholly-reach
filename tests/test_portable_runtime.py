@@ -128,3 +128,11 @@ def test_bundled_linux_whisper_is_preferred_over_path(isolated, monkeypatch):
     expected = ROOT / "assets/runtime-tools/asr/whisper-linux-x64/whisper-cli"
     assert source == "bundled" and argv == [str(expected)]
     assert expected.is_file() and rt.usable_executable(expected, ("linux", "x64"))
+
+
+def test_bundled_linux_arm64_whisper_is_pinned(isolated, monkeypatch):
+    monkeypatch.delenv("AWR_WHISPER_CLI", raising=False)
+    source, argv = rt.resolve("whisper-cli", ROOT, system=("linux", "arm64"))
+    expected = ROOT / "assets/runtime-tools/asr/whisper-linux-arm64/whisper-cli"
+    assert source == "bundled" and argv == [str(expected)]
+    assert expected.is_file() and rt.usable_executable(expected, ("linux", "arm64"))

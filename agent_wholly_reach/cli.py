@@ -5359,6 +5359,7 @@ def main(argv=None) -> int:
         ok = all(core.get(name, False) for name in ('research scripts', 'python'))
         os_id, arch = rt.host()
         host = {"os": os_id, "arch": arch, "restricted": restricted_host()}
+        runtime = rt.runtime_profile()
         optional_missing = [r["name"] for r in rows
                             if (r.get("optional") or r.get("required_for")) and not r["ok"]]
         summary = ("core environment OK" if ok else "core environment has problems")
@@ -5366,7 +5367,7 @@ def main(argv=None) -> int:
             summary += "; offline diagnostics and routing only (external processes disabled)"
         if optional_missing:
             summary += "; optional (not required): " + ", ".join(optional_missing)
-        return emit({"ok": ok, "schema": "awr-doctor-v1", "host": host,
+        return emit({"ok": ok, "schema": "awr-doctor-v1", "host": host, "runtime": runtime,
                      "summary": summary, "checks": rows, "adapter_probe": args.probe,
                      "adapters": ready, "unavailable": unavailable,
                      "reachability": bypass_kernel.matrix_summary(),

@@ -41,6 +41,63 @@ def restricted(system=None):
     return (system or host())[0] not in ('windows', 'macos', 'linux', 'termux')
 
 
+def runtime_profile(system=None, env=None, dsh_go_dir=None):
+    """Describe the observed execution backend without changing host/state policy."""
+    system = system or host()
+    env = os.environ if env is None else env
+    evidence = []
+    for key in ('DSH_HOME', 'DSH_INSTALL_DIR', 'DSH_PROFILE', 'DSH_SHELL', 'DSH_WEB_URL'):
+        if env.get(key):
+            evidence.append('env:' + key)
+    root = Path(dsh_go_dir) if dsh_go_dir is not None else Path('/opt/dsh-go')
+    if root.is_dir():
+        evidence.append('path:' + str(root))
+    for rel in ('direct/preload.mjs', 'direct/proot-dns.mjs'):
+        if (root / rel).is_file():
+            evidence.append('path:' + str(root / rel))
+    node_options = str(env.get('NODE_OPTIONS', ''))
+    if '/opt/dsh-go/direct' in node_options or 'proot-dns.mjs' in node_options:
+        evidence.append('node_options:/opt/dsh-go/direct')
+    rootfs = ''
+    try:
+        for line in Path('/etc/os-release').read_text(encoding='utf8', errors='replace').splitlines():
+            if line.startswith('PRETTY_NAME='):
+                rootfs = line.split('=', 1)[1].strip().strip('"')
+                if rootfs:
+                    evidence.append('os-release:' + rootfs)
+                break
+    except OSError:
+        pass
+    libc = ''
+    try:
+        import platform as _platform
+        name, version = _platform.libc_ver()
+        if name:
+            libc = f'{name} {version}'.strip()
+            evidence.append('libc:' + libc)
+    except (OSError, ValueError):
+        pass
+    launcher = ''
+    if env.get('DSH_HOME'):
+        diag = Path(env['DSH_HOME']) / 'dsh-app/diagnostics.md'
+        try:
+            text = diag.read_text(encoding='utf8', errors='replace')
+            for line in text.splitlines():
+                if '启动方式' in line:
+                    launcher = line.split(':', 1)[-1].strip()
+                    if launcher:
+                        evidence.append('app-diagnostics:launcher=' + launcher)
+                    break
+        except OSError:
+            pass
+    if launcher == 'tawcroot' or (root.is_dir() and (root / 'direct/preload.mjs').is_file() and any(e.startswith('env:DSH_') for e in evidence)):
+        kind = 'dsh-go-local-rootfs'
+    else:
+        kind = 'linux' if system[0] in ('linux','termux') else system[0]
+    return {'kind': kind, 'os': system[0], 'arch': system[1], 'rootfs': rootfs or None,
+            'libc': libc or None, 'launcher': launcher or None, 'evidence': evidence}
+
+
 def runtime_home():
     """Match the optional Agent Reach tools location without importing its installer."""
     override = os.environ.get('DEEP_RESEARCH_AGENT_REACH_HOME')
@@ -108,6 +165,10 @@ _MEDIA = {
 _MEDIA_LINUX = {
     'whisper-cli': ('asr/whisper-linux-x64/whisper-cli',
                     '83dc7b79be42a240583f83ee7f8ebfe7b5e06b527a8f217c18a1d4101d215dff'),
+}
+_MEDIA_LINUX_ARM64 = {
+    'whisper-cli': ('asr/whisper-linux-arm64/whisper-cli',
+                    '33f12cea6be50d77133f34c065c5cbf8bd85af585c037d8f03011b9f365a532c'),
 }
 _LANG = {
     'eng': '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2',
@@ -295,8 +356,9 @@ def resolve(name, root, system=None):
             relative, pin = _MEDIA[name]
             if _pinned(assets / relative, pin) and _usable(assets / relative, system):
                 return 'bundled', [str(assets / relative)]
-        if name in _MEDIA_LINUX and system == ('linux', 'x64'):
-            relative, pin = _MEDIA_LINUX[name]
+        linux_media = _MEDIA_LINUX if system == ('linux', 'x64') else (_MEDIA_LINUX_ARM64 if system == ('linux', 'arm64') else {})
+        if name in linux_media:
+            relative, pin = linux_media[name]
             if _pinned(assets / relative, pin) and _usable(assets / relative, system, native=True):
                 return 'bundled', [str(assets / relative)]
         candidates = _candidates(name, root, system)

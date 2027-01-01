@@ -4,7 +4,7 @@
   "cards": [
     {
       "path": "agent_wholly_reach/__init__.py",
-      "sha256": "d2a5c78d30f5eba3caf97fb3fd9f49a24070d744dbca3e5b4985cd54b2ac4b26",
+      "sha256": "a0e90b2c538e86210d59d95b53146404fb25696f26c005b61f4ef84e3168ace0",
       "scope": "package",
       "role": "support",
       "purpose": "Agent Wholly Reach - unified read-only CLI over social, primary-source, and quantitative routes.",
@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "4f5ea0bf1badcfdd8160078ad5eedc07d66ac4b82659aa74a9339f195b6cb809",
+      "sha256": "a966d725be216604895d1a444fd6e63e788a7274eaea0f46f7ff9710c14a28c3",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -875,7 +875,7 @@
     },
     {
       "path": "agent_wholly_reach/portable_runtime.py",
-      "sha256": "abb15316bd54081152aabea401e8f4362cef21903bba4e2e81b3aeda93d24ec8",
+      "sha256": "a6b5fa0945633615e20e61cc08a2b3952c70e817af541812c170a67dad207fad",
       "scope": "package",
       "role": "support",
       "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
