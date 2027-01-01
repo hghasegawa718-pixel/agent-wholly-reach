@@ -357,6 +357,30 @@ def _spawn(cmd: list[str], env: dict, timeout: int) -> tuple[int, str, str, bool
         err_bytes.decode("utf-8", "replace"), truncated
 
 
+_PUBLIC_CHANNELS = {
+    'instagram_union', 'x_union', 'xhs_union',
+    'github_public', 'v2ex', 'bilibili_video', 'youtube_video', 'xueqiu', 'web_public',
+    'facebook', 'linkedin_jobs', 'boss_jobs', 'reddit_public', 'reddit', 'x_syndication',
+    'x_adlicio_profile', 'instagram_profile', 'instagram_public_posts', 'instagram_search',
+    'xhs_search', 'xhs_dom', 'xhs_ssr_note', 'x',
+}
+_PUBLIC_SCRIPTS = {c.script for c in CHANNELS if c.name in _PUBLIC_CHANNELS} | {
+    'research_youtube_subtitle.py', 'research_bilibili_wbi_search.py', 'research_anon_tweet.py'}
+
+
+def _public_env():
+    # Deliberately do not consult the authorization store or identity configuration.
+    keep = {'PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'LANG', 'PATHEXT', 'COMSPEC',
+            'CLOAKBROWSER_PYTHON', 'DEEP_RESEARCH_CLOAKBROWSER_EXE', 'PLAYWRIGHT_NODE_MODULES'}
+    env = {k: v for k, v in os.environ.items() if k.upper() in keep}
+    # Resolve only the installed browser binary/runtime; never inherit a profile.
+    if os.environ.get('CLOAKBROWSER_EXE'):
+        env['CLOAKBROWSER_EXE'] = os.environ['CLOAKBROWSER_EXE']
+    env.update(PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1', PYTHONNOUSERSITE='1',
+               AWR_BYPASS='0', AWR_NO_ESCALATE='1', AWR_NO_SIGN_REPLAY='1', DRL_NO_EGRESS_RETRY='1')
+    return env
+
+
 def _child_env(proxy_url: str = "", platform: str = "", authorized: bool = False) -> tuple[dict[str, str], str]:
     env = dict(os.environ)
     explicit = (proxy_url or getattr(_THREAD_PROXY, "url", "") or "").strip()
@@ -404,7 +428,26 @@ def _run_script(script_name: str, argv: list[str], platform: str = "",
         sugg = f" Did you mean: {', '.join(close)}?" if close else ""
         return {"ok": False, "error": {"code": "NEED_SETUP",
                 "hint": f"route or script '{script_name}' not found.{sugg} Run `channels` to list valid names."}}
-    env, proxy_used = _child_env(proxy_url=proxy_url, platform=platform, authorized=authorized)
+    public_only = target.name in _PUBLIC_SCRIPTS or bool(getattr(_THREAD_PROXY, 'anonymous_only', False))
+    if public_only:
+        forbidden = {'--persist', '--cookies-file', '--cookies-from-browser', '--authorized'}
+        if authorized or any(x.partition('=')[0] in forbidden for x in argv) or (
+                target.name == 'research_xueqiu.py' and any(x.split('=')[-1] in {'hot_posts', 'hot_stocks'} for x in argv)):
+            return {'ok': False, 'error': {'code': 'UNSUPPORTED_ACCESS_MODE'}}
+        env, proxy_used = _public_env(), ''
+        if target.name in {'research_xhs_browser.py', 'research_instagram_profile.py'}:
+            runtime = target.parents[2] / 'runtime'
+            if str(runtime) not in sys.path:
+                sys.path.insert(0, str(runtime))
+            from research_cloakbrowser import existing_browser, find_python
+            exe, py = existing_browser(), find_python()
+            if not exe:
+                return {'ok': False, 'error': {'code': 'NEED_SETUP'}}
+            env['DEEP_RESEARCH_CLOAKBROWSER_EXE'] = str(exe)
+            if py:
+                env['CLOAKBROWSER_PYTHON'] = py
+    else:
+        env, proxy_used = _child_env(proxy_url=proxy_url, platform=platform, authorized=authorized)
     try:
         code, out, err, truncated = _spawn(
             [sys.executable, str(target), *argv], env, timeout)
@@ -422,7 +465,7 @@ def _run_script(script_name: str, argv: list[str], platform: str = "",
         result["ok"] = False
         result["error"] = {"code": "TIMEOUT", "hint": f"child exceeded {timeout}s"}
     if platform:
-        result["authorized_session"] = auth.has(platform)
+        result["authorized_session"] = False if public_only else auth.has(platform)
     return result
 
 
@@ -923,6 +966,76 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
 
 
 
+def _public_receipt(channel, extra, base, timeout):
+    # Each native adapter owns its protocol and validation. Never reuse stale receipts.
+    base = Path(base).expanduser() if base else None
+    if base:
+        base.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix=f'awr-{channel}-', dir=base))
+    script = registry.by_name(channel).script
+    result = _run_script(script, [*extra, '--output-dir', str(root), '--timeout', str(timeout)], timeout=timeout + 1)
+    name = 'reddit-public-result.json' if channel == 'reddit_public' else 'result.json'
+    data, _ = _read_receipt_json(root / name)
+    if not data:
+        summary = result.get('result') or result.get('stdout')
+        stop = summary.get('stop_reason') if isinstance(summary, dict) else None
+        return [], stop or (result.get('error') or {}).get('code') or 'NO_RECEIPT', root
+    error = data.get('error')
+    reason = data.get('stop_reason') or (error.get('code') if isinstance(error, dict) else error)
+    if data.get('boundary') and not _search_stop(reason):
+        reason='PLATFORM_BLOCKED'
+    if (data.get('boundary') or data.get('http_status') in (401,403,429)) and data.get('status') != 'partial':
+        return [], reason if _search_stop(reason) else 'PLATFORM_BLOCKED', root
+    if reason == 'OK':
+        reason = None
+    rows = data.get('items') or []
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and row.get('kind') and row.get('id') for row in rows):
+        return [], 'INVALID_RESPONSE', root
+    if not result.get('ok') or data.get('status') not in ('ok', 'partial'):
+        return [], reason or 'INVALID_RESPONSE', root
+    return rows, reason or (None if rows else 'EMPTY'), root
+
+
+def _public_get(target, url, maximum, out_dir, timeout, subtitle):
+    channel, extra = target
+    video = channel in {'bilibili_video', 'youtube_video'}
+    if video and subtitle:
+        extra = [*extra, '--action', 'subtitle']
+    if channel in {'instagram_union','x_union','xhs_union'}:
+        extra = [*extra,'--limit',str(max(1,min(maximum,50)))]
+    if channel in {'github_public', 'v2ex', 'reddit_public'}:
+        extra = [*extra, '--limit', str(max(1, min(maximum, 100)))]
+    rows, reason, root = _public_receipt(channel, extra, out_dir, timeout)
+    if channel=='xhs_union':
+        url=extra[extra.index('--url')+1]
+    counts = {}
+    for row in rows:
+        kind = row['kind']
+        counts[kind] = counts.get(kind, 0) + 1
+    envelope = dict(schema='awr-get-v1', ok=bool(rows), url=url, platform=platform_for(channel),
+                    item_kind='content' if rows else 'empty', empty=not rows, complete=False,
+                    access_mode='anonymous', login_free=True, counts_as_anonymous=True,
+                    routes=[dict(channel=channel, count=len(rows), ok=bool(rows), error=reason,
+                                 status='ok' if rows else reason, complete=False)],
+                    items=rows[:maximum], documents=[], content_counts=counts, unique=len(rows),
+                    returned=min(len(rows), maximum), stop_reason=reason, output_dir=str(root))
+    if channel in ('instagram_union','xhs_union','x_union','linkedin_jobs','boss_jobs','facebook'):
+        receipt,_ = _read_receipt_json(Path(root)/'result.json')
+        envelope['attempts'] = (receipt or {}).get('attempts',[])
+        if reason and rows:
+            envelope['routes'][0]['status']='partial'
+    if video and subtitle:
+        track = rows[0] if rows else {}
+        text = track.get('text', '')
+        envelope['subtitle_status'] = 'ok' if text else reason
+        envelope['subtitle'] = dict(status=envelope['subtitle_status'], via=channel,
+                                    lang=track.get('language_code'), chars=len(text), text=text[:8000],
+                                    segments=track.get('segments',[]), tracks_available=track.get('tracks_available',[]))
+    if reason and not rows:
+        envelope['error'] = {'code': reason}
+    return envelope
+
+
 def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int,
             budget: int = 45, deep: bool = False, use_bypass: bool = True,
             subtitle: bool = False, escalate: bool = True,
@@ -946,43 +1059,31 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
     _started = time.monotonic()
     match = read.resolve(url)
     if match is None:
-        # No host mapping. The router may still know an adapter for this URL shape (a profile
-        # page, a POI page, a post id) -- try it before declaring the host unknown.
-        try:
-            from . import url_router as _router
-            _probe = (_router.body_adapters(url) or _router.comment_adapters(url)
-                      or [a for a, _args in _router.id_adapters_for(url)])
-        except Exception:  # noqa: BLE001
-            _probe = []
-        if not _probe:
-            return {"ok": False, "error": {"code": "UNKNOWN_HOST",
-                    "hint": f"no platform mapped for {read.host_of(url) or url}"}}
-        _extra = _try_platform_adapters(url, out_dir, timeout)
-        _rows = list(_extra.get("items") or [])
-        _docs = list(_extra.get("documents") or [])
-        return {
-            "ok": bool(_rows or _docs),
-            "schema": "awr-get-v1",
-            "platform": None,
-            "url": url,
-            "item_kind": "content" if _docs else ("comments_only" if _rows else "empty"),
-            "empty": not (_rows or _docs),
-            "login_free": True,
-            "access_mode": "anonymous",
-            "counts_as_anonymous": True,
-            "routes": [],
-            "items": _rows,
-            "documents": _docs,
-            "content_counts": {},
-            "router_adapters": _extra.get("tried"),
-            "note": "no host mapping; answered by url_router adapters",
-        }
+        # resolve rejects non-public hosts, userinfo and invalid URL syntax.
+        return {'ok':False, 'error':{'code':'UNKNOWN_HOST'}, 'routes':[], 'items':[], 'unique':0}
     channel_name, _host = match
     # read.resolve returns a channel name (e.g. douban_group_topic); the route
     # table is keyed by platform (douban), so normalise here.
     platform = platform_for(channel_name)
     if max_items < 0:
         return {"ok": False, "error": {"code": "BAD_INPUT", "hint": "--max must be nonnegative"}}
+    from .url_router import public_target
+    target = public_target(url)
+    if platform=='x' and deep and routes.x_post_id(url):
+        target=('x_union',['--action','thread','--url',routes.x_post_id(url)])
+    if target and target[0]=='xhs_union' and deep:
+        target=('xhs_union',['--action','comments',*target[1][2:]])
+    if target and target[0] in ('instagram_union','x_union') and deep and '--username' in target[1]:
+        action='tweets' if target[0]=='x_union' else 'posts'
+        target=(target[0],['--action',action,*target[1][2:]])
+    # Video --deep keeps the dedicated comment chain. A subtitle request never
+    # starts comment collection or the generic fallback ladder.
+    if target and not (deep and not subtitle and (target[0] in {'bilibili_video', 'youtube_video'}
+            or (target[0] == 'reddit_public' and '--url' in target[1]))):
+        return _public_get(target, url, max_items, out_dir, max(1, min(timeout, budget, 120)), subtitle)
+    if target:
+        # Explicit legacy comment collection is not permission to change access mode.
+        use_bypass, escalate, sign_mode = False, False, 'off'
     if platform == "x" and not routes.x_post_id(url):
         following_user = routes.x_following_user(url)
         if following_user:
@@ -1126,7 +1227,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         # Prefer an explicit --proxy: several adapters build their own opener and
         # only honour the flag, not the environment. Also pass via thread-local
         # so scripts without --proxy still receive HTTP_PROXY/HTTPS_PROXY.
-        effective_proxy = proxy_url or proxy.system_proxy()
+        effective_proxy = '' if target else proxy_url or proxy.system_proxy()
         if effective_proxy and _supports(script, "--proxy"):
             argv += ["--proxy", effective_proxy]
         per_route = max(5, min(timeout, int(remaining)))
@@ -1134,12 +1235,22 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         started = time.monotonic()
         prev_thread_proxy = getattr(_THREAD_PROXY, "url", "")
         _THREAD_PROXY.url = effective_proxy
+        prev_public = getattr(_THREAD_PROXY, 'anonymous_only', False)
+        _THREAD_PROXY.anonymous_only = bool(target)
         try:
             result = _run_script(script, argv, timeout=per_route)
         finally:
+            _THREAD_PROXY.anonymous_only = prev_public
             _THREAD_PROXY.url = prev_thread_proxy
         summary = result.get("result") or {}
         route_boundary = evidence.stop_signal(result) or evidence.stop_signal(summary)
+        if target:
+            for signal in (result.get('stdout'), summary, result):
+                if isinstance(signal, dict):
+                    reason = signal.get('stop_reason') or signal.get('http_status') or signal.get('error')
+                    if _search_stop(reason):
+                        terminal_boundary = route_boundary = str(reason) if not isinstance(reason, dict) else 'PLATFORM_BLOCKED'
+                        break
         audited = route.channel in evidence.CONTRACTS
         record = evidence.read_route(route.channel, route_dir) if audited else None
         doc = {}
@@ -1193,7 +1304,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
                     _unrestricted_on = bool(_u.load_config().get("enabled", True))
                 except Exception:
                     pass
-            if route_boundary in _TERMINAL_BOUNDARIES and not _unrestricted_on:
+            if (target and _search_stop(route_boundary)) or (route_boundary in _TERMINAL_BOUNDARIES and not _unrestricted_on):
                 terminal_boundary = route_boundary
         # Uniform per-route status so agents read one field across all route rows:
         # ok | empty | <boundary-code> (skipped_* / budget_exhausted set their own).
@@ -1526,7 +1637,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
     # archive comment API and still returns comments, but for zhihu the router knows
     # zhihu_question_answer_corpus, which the host table (-> zhihu_answer_comments) does not.
     _router_extra: dict = {}
-    if not documents:
+    if not documents and not terminal_boundary and not target:
         try:
             from . import url_router as _router
             if _router.adapters_for(url):
@@ -2353,6 +2464,11 @@ def _cmd_resolve(args) -> int:
         chain = [r.channel for r in routes.chain_for(platform)]
     except Exception:
         chain = []
+    from .url_router import public_target
+    primary = public_target(url)
+    if primary:
+        channel_name = primary[0]
+        chain = [channel_name]
     # All AWR routes are anonymous. The known exception is an X account/home
     # timeline, which depends on the current login — flag it so agents can
     # decide before making a call.
@@ -2670,29 +2786,6 @@ def _find_http_search(platform: str, query: str, limit: int, timeout: int,
                     "likes": None,
                     "published": row.get("releaseDate"),
                 })
-    elif platform == "reddit":
-        qs = urllib.parse.urlencode({"q": query, "limit": cap, "sort": "relevance",
-                                     "raw_json": "1"})
-        data, err = _find_http_json(f"https://www.reddit.com/search.json?{qs}",
-                                    timeout, proxy_url, ua=bypass_kernel.BROWSER_UA)
-        if err:
-            stop_reason = err
-        elif isinstance(data, dict):
-            for child in ((data.get("data") or {}).get("children") or [])[:limit]:
-                row = child.get("data") or {}
-                hits.append({
-                    "id": f"reddit:{row.get('id')}",
-                    "kind": "search_hit",
-                    "source": "reddit",
-                    "title": row.get("title"),
-                    "author": row.get("author"),
-                    "url": ("https://www.reddit.com" + str(row.get("permalink"))
-                            if row.get("permalink") else row.get("url")),
-                    "snippet": str(row.get("selftext") or "")[:320] or None,
-                    "views": None,
-                    "likes": row.get("score"),
-                    "published": row.get("created_utc"),
-                })
     elif platform == "v2ex":
         qs = urllib.parse.urlencode({"q": query, "size": cap})
         data, err = _find_http_json(f"https://www.sov2ex.com/api/search?{qs}",
@@ -2722,6 +2815,43 @@ def _find_http_search(platform: str, query: str, limit: int, timeout: int,
     else:
         stop_reason = "ADAPTER_MISSING"
     return hits, stop_reason
+
+
+def _index_stop(result):
+    for key in ('stop_reason','http_status','status','error'):
+        if _search_stop(result.get(key)):
+            return str(result[key])
+    return 'PLATFORM_BLOCKED' if result.get('boundary') else None
+
+
+def _in_scope(platform, url):
+    domain = bypass_kernel.SITE_DOMAINS.get(platform)
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        host = parsed.hostname or ''
+        if (not domain or parsed.scheme != 'https' or parsed.username is not None or parsed.port not in (None,443)
+                or not (host == domain or host.endswith('.' + domain)) or '\\' in url):
+            return False
+        path = parsed.path
+        if platform == 'linkedin':
+            return bool(re.fullmatch(r'/jobs/view/(?:[^/]+-)?[0-9]+/?', path))
+        if platform == 'boss':
+            return bool(re.fullmatch(r'/(?:job_detail/[A-Za-z0-9_-]+[.]html|job/[0-9]+/?)', path))
+        if platform == 'facebook':
+            slug = path.strip('/').lower()
+            if slug == 'profile.php':
+                ids = urllib.parse.parse_qs(parsed.query).get('id', [])
+                return len(ids)==1 and ids[0].isdecimal()
+            return (bool(re.fullmatch('[a-z0-9][a-z0-9.]{1,79}',slug)) and not slug.endswith('.php') and
+                    slug not in ('login','groups','watch','marketplace','settings','home','share','help','messages','search','reel','checkpoint'))
+        return True
+    except (TypeError, AttributeError, ValueError):
+        return False
+
+
+def _search_stop(reason):
+    return bool(re.search(r'401|403|412|429|DENIED|CAPTCHA|CHALLENGE|BLOCKED|LOGIN|NEED_AUTH|PAYWALL|RATE_LIMIT|PROVIDER_WALL',
+                          str(reason or '').upper().replace('-', '_')))
 
 
 def _find_one_platform(platform: str, query: str, limit: int, city: str, order: str,
@@ -2831,34 +2961,19 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                 break
         status = "ok" if hits else ("empty" if not stop_reason else "error")
 
-    elif platform == "github":
-        alt_q = _sanitize_search_query(query)
-        candidates = [query] + ([alt_q] if alt_q and alt_q != query else [])
-        for q_try in candidates:
-            qs = urllib.parse.urlencode({"q": q_try, "per_page": str(min(max(limit, 1), 20))})
-            data, err = _find_http_json(f"https://api.github.com/search/repositories?{qs}", timeout, proxy_url)
-            if err:
-                stop_reason = err
-                break
-            if isinstance(data, dict) and (data.get("items") or []):
-                for row in (data.get("items") or [])[:limit]:
-                    full_name = str(row.get("full_name") or "").strip()
-                    if not full_name:
-                        continue
-                    hits.append({
-                        "id": f"gh:{row.get('id') or full_name}",
-                        "kind": "search_hit",
-                        "source": "github",
-                        "title": full_name,
-                        "author": (row.get("owner") or {}).get("login"),
-                        "url": row.get("html_url"),
-                        "snippet": str(row.get("description") or "")[:320] or None,
-                        "views": None,
-                        "likes": row.get("stargazers_count"),
-                        "published": row.get("updated_at"),
-                    })
-                break
-        status = "ok" if hits else ("empty" if stop_reason in (None, "RATE_LIMITED", "ACCESS_DENIED") else "error")
+    elif platform in {'github', 'youtube', 'xueqiu', 'web', 'reddit'}:
+        channel = {'github': 'github_public', 'youtube': 'youtube_video',
+                   'xueqiu': 'xueqiu', 'web': 'web_public', 'reddit': 'reddit_public'}[platform]
+        args = ['--query', query, '--limit', str(max(1, min(limit, 40)))]
+        if platform == 'youtube':
+            args += ['--action', 'search']
+        data, stop_reason, _ = _public_receipt(channel, args, base_out, timeout)
+        for row in data:
+            hits.append(dict(row, object_kind=row.get('kind'), id=row['id'], kind='search_hit', source=platform, title=row.get('title'),
+                             author=row.get('author'), url=row.get('url'), snippet=(row.get('text') or '')[:320],
+                             views=row.get('view_count'), likes=row.get('stars',row.get('like_count')), published=row.get('published_at',row.get('created_utc')),
+                             via=row.get('via') or ('exa_public_index' if platform == 'web' else channel)))
+        status = 'ok' if hits else ('empty' if stop_reason == 'EMPTY' else 'error')
 
     elif platform == "bilibili":
         script = find_script("research_bilibili_wbi_search.py")
@@ -2870,7 +2985,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--output-dir", str(pdir), "--pages", "1",
                     "--page-size", str(min(max(limit, 1), 50)), "--orders", order,
                     "--timeout", str(max(10, min(timeout, 120)))]
-            env, _ = _child_env(proxy_url=proxy_url)
+            env = _public_env()
             _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
             data, _ = _read_receipt_json(pdir / "bilibili-wbi-search-result.json")
             if isinstance(data, dict):
@@ -3091,7 +3206,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             pdir = base_out / "xhs_search"
             argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
-            env, _ = _child_env(proxy_url=proxy_url)
+            env = _public_env()
             _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
             data, _ = _read_receipt_json(pdir / "xhs-search-result.json")
             if isinstance(data, dict):
@@ -3338,7 +3453,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             pdir = base_out / "instagram_search"
             argv = ["--query", query, "--accounts-only", "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 45)))]
-            env, _ = _child_env(proxy_url=proxy_url)
+            env = _public_env()
             _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
             data, _ = _read_receipt_json(pdir / "instagram-search-result.json")
             if isinstance(data, dict):
@@ -3434,33 +3549,6 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     stop_reason = data.get("classification") or data.get("stop_reason") or "EMPTY"
             status = "ok" if hits else "empty"
 
-    elif platform == "youtube":
-        script = find_script("research_video_ytdlp.py")
-        if script is None:
-            stop_reason = "ADAPTER_MISSING"; status = "error"
-        else:
-            pdir = base_out / "youtube_search"
-            argv = ["--search-query", query, "--platform", "youtube",
-                    "--limit", str(min(max(limit, 1), 10)), "--mode", "metadata",
-                    "--output-dir", str(pdir), "--timeout", str(max(20, min(timeout, 120)))]
-            if proxy_url:
-                argv += ["--proxy", proxy_url]
-            env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 40)
-            data, _ = _read_receipt_json(pdir / "ytdlp-result.json")
-            if isinstance(data, dict):
-                for row in (data.get("candidates") or [])[:limit]:
-                    hits.append({"id": str(row.get("id") or row.get("url") or ""),
-                                 "kind": "search_hit", "source": "youtube",
-                                 "title": row.get("title"), "author": row.get("uploader"),
-                                 "url": row.get("url"), "snippet": None, "views": None,
-                                 "likes": None, "published": None, "via": "yt_dlp_search"})
-                if hits:
-                    stop_reason = None
-                else:
-                    stop_reason = data.get("failure_category") or data.get("status") or "EMPTY"
-            status = "ok" if hits else "empty"
-
     elif platform == "x":
         script = find_script("research_anon_tweet.py")
         if script is None:
@@ -3471,7 +3559,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
             if proxy_url:
                 argv += ["--proxy", proxy_url]
-            env, _ = _child_env(proxy_url=proxy_url)
+            env = _public_env()
             _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
             data, _ = _read_receipt_json(pdir / "anon-tweet-result.json")
             if isinstance(data, dict):
@@ -3486,7 +3574,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                 if hits:
                     stop_reason = None
                 else:
-                    stop_reason = data.get("status") or data.get("error") or "EMPTY"
+                    stop_reason = _index_stop(data) or data.get("status") or data.get("error") or "EMPTY"
             status = "ok" if hits else "empty"
 
     elif platform == "tiktok":
@@ -3524,33 +3612,6 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                 stop_reason = "ADAPTER_RUNTIME_MISSING"
             status = "ok" if hits else "empty"
 
-    elif platform == "xueqiu":
-        script = find_script("research_xueqiu.py")
-        if script is None:
-            stop_reason = "ADAPTER_MISSING"; status = "error"
-        else:
-            pdir = base_out / "xueqiu_search"
-            argv = ["--mode", "search", "--query", query, "--limit", str(min(max(limit, 1), 20)),
-                    "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
-            if proxy_url:
-                argv += ["--proxy", proxy_url]
-            env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
-            data, _ = _read_receipt_json(pdir / "result.json")
-            if isinstance(data, dict):
-                for row in (data.get("items") or [])[:limit]:
-                    rid = str(row.get("id") or "")
-                    hits.append({"id": rid, "kind": "search_hit", "source": "xueqiu",
-                                 "title": row.get("title"), "author": None,
-                                 "url": (f"https://xueqiu.com/S/{rid}" if rid else None),
-                                 "snippet": str(row.get("text") or "")[:320] or None,
-                                 "views": None, "likes": None, "published": None, "via": "xueqiu_anonymous_token"})
-                if hits:
-                    stop_reason = None
-                else:
-                    stop_reason = data.get("stop_reason") or "EMPTY"
-            status = "ok" if hits else "empty"
-
     elif platform in _FIND_HTTP_SEARCH:
         hits, stop_reason = _find_http_search(platform, query, limit, timeout, proxy_url)
         status = "ok" if hits else ("empty" if stop_reason in (None, "ACCESS_DENIED")
@@ -3563,11 +3624,12 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         stop_reason = "READER_FALLBACK_ONLY" if platform in _FIND_READER_ONLY else "ADAPTER_MISSING"
         status = "error"
 
-    fallback_used = ""
-    if not hits:
-        # Last resort: search through a reader-rendered engine. This is what
-        # keeps `find` producing results when the platform's own search page
-        # answers with a captcha (搜狗 SourceVerifyCode / 微博 LOGIN_REQUIRED).
+    fallback_used = ''
+    scoped = {'boss': 'boss_jobs', 'linkedin': 'linkedin_jobs', 'facebook': 'facebook'}
+    if platform in scoped and city:
+        query = f'{query} {city}'
+    if not hits and platform != 'web' and not _search_stop(stop_reason):
+        # Index leads only after an empty or ordinary transport failure.
         site = bypass_kernel.SITE_DOMAINS.get(platform, "")
         try:
             reader = bypass_kernel.search_via_reader(
@@ -3576,7 +3638,9 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         except Exception as exc:  # noqa: BLE001 - never fail the platform row
             reader = {"ok": False, "items": [], "error": f"{type(exc).__name__}: {exc}",
                       "via": ""}
-        if reader.get("ok"):
+        if _index_stop(reader):
+            stop_reason, status = _index_stop(reader), 'error'
+        elif reader.get("ok"):
             for row in reader["items"]:
                 host = bypass_kernel._host_of(row["url"])
                 hits.append({
@@ -3605,7 +3669,9 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     timeout=max(15, min(timeout, 40)), proxy=proxy_url or None)
             except Exception as exc:  # noqa: BLE001
                 yahoo = {"ok": False, "items": [], "error": f"{type(exc).__name__}: {exc}"}
-            if yahoo.get("ok"):
+            if _index_stop(yahoo):
+                stop_reason, status = _index_stop(yahoo), 'error'
+            elif yahoo.get("ok"):
                 for row in yahoo["items"]:
                     hits.append({
                         "id": row["url"],
@@ -3632,7 +3698,9 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                             timeout=max(15, min(timeout, 40)), proxy=proxy_url or None)
                     except Exception as exc:  # noqa: BLE001
                         bing = {"ok": False, "items": [], "error": f"{type(exc).__name__}: {exc}"}
-                    if bing.get("ok"):
+                    if _index_stop(bing):
+                        stop_reason, status = _index_stop(bing), 'error'
+                    elif bing.get("ok"):
                         for row in bing["items"]:
                             hits.append({"id": row["url"], "kind": "search_hit", "source": platform,
                                          "title": (row.get("title") or "")[:160], "author": None,
@@ -3651,17 +3719,21 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     else:
                         stop_reason = stop_reason or "NO_DATA"
 
+    if hits and (platform in scoped or platform in {'reddit','github','youtube','xueqiu'}):
+        hits = [row for row in hits if _in_scope(platform, row.get('url'))]
+        if not hits:
+            status, stop_reason = 'empty', 'OUT_OF_SCOPE'
     summary = {
         "platform": platform,
         "status": status,
         "count": len(hits),
         "stop_reason": stop_reason,
         "elapsed_seconds": round(time.monotonic() - started, 3),
-        "adapter": platform in _FIND_BUILTIN or platform in _FIND_HTTP_SEARCH,
+        "adapter": platform in _FIND_BUILTIN or platform in _FIND_HTTP_SEARCH or platform == "web",
         "reader_only": platform in _FIND_READER_ONLY,
         "fallback_used": fallback_used or None,
     }
-    if not hits:
+    if not hits and not _search_stop(stop_reason):
         chain = bypass_kernel.platform_fallbacks(platform, "search")
         summary["fallback_chain"] = [
             {"route": row["route"], "kind": row["kind"], "target": row["target"],
@@ -3689,6 +3761,101 @@ def _filter_junk_hits(hits: list[dict]) -> tuple[list[dict], list[dict]]:
     return kept, junk
 
 
+_SEARCH_COMPLEMENTS = {
+    'x': 'x_union', 'instagram':'instagram_union', 'xiaohongshu':'xhs_union',
+    'bilibili':'bilibili_video', 'linkedin':'linkedin_jobs', 'boss':'boss_jobs','facebook':'facebook',
+}
+
+
+def _hit_union(rows):
+    merged = {}
+    for hit in rows:
+        url = hit.get('url')
+        if not url:
+            continue
+        key = url
+        try:
+            p = urllib.parse.urlsplit(url)
+            if p.hostname in {'x.com','twitter.com','www.x.com','www.twitter.com'}:
+                mid = re.fullmatch(r'/[A-Za-z0-9_]+/status/([0-9]+)/?',p.path)
+                if mid:
+                    key = 'x:post:'+mid[1]
+            elif p.hostname in ('instagram.com','www.instagram.com') and re.fullmatch(r'/[A-Za-z0-9_.]+/?',p.path):
+                key = 'ig:'+p.path.strip('/').lower()
+            elif p.hostname in ('www.linkedin.com','linkedin.com') and (m:=re.fullmatch(r'/jobs/view/(?:[^/]+-)?([0-9]+)/?',p.path)):
+                key = 'linkedin:'+m[1]
+            elif p.hostname in ('www.zhipin.com','zhipin.com','www.bilibili.com','www.xiaohongshu.com') and p.path.startswith(('/job_detail/','/video/','/explore/')):
+                key = p.hostname+p.path.rstrip('/')
+        except (ValueError,TypeError):
+            continue
+        via = hit.get('via') or hit.get('source') or 'unknown'
+        row = merged.setdefault(key,{'sources':[], 'field_sources':{}, 'alternates':{}})
+        for source in hit.get('sources') or [via]:
+            if source not in row['sources']:
+                row['sources'].append(source)
+        for field,value in (hit.get('alternates') or {}).items():
+            row['alternates'].setdefault(field,[]).extend(value)
+        for field,value in hit.items():
+            if field in ('sources','field_sources','alternates'):
+                continue
+            if field not in row or row[field] in (None,'',[],{}):
+                row[field]=value
+                row['field_sources'][field]=(hit.get('field_sources') or {}).get(field,via)
+            elif value not in (None,'',[],{}) and row[field]!=value and field not in ('scope','via','source'):
+                row['alternates'].setdefault(field,[]).append(dict(via=via,value=value))
+    return list(merged.values())
+
+
+def _find_aggregate(platform,query,limit,city,order,timeout,proxy_url,base_out):
+    channel = _SEARCH_COMPLEMENTS.get(platform)
+    if not channel:
+        return _find_one_platform(platform,query,limit,city,order,timeout,proxy_url,base_out)
+    start=time.monotonic()
+    extra=['--query',query,'--limit',str(max(1,min(40,limit)))]
+    if channel.endswith('_union') or platform=='bilibili':
+        extra+=['--action','search']
+    elif city:
+        extra+=['--location',city]
+    own_index=platform in ('instagram','xiaohongshu')
+    allocation=timeout if own_index else max(1,int(timeout*0.65))
+    data,reason,root=_public_receipt(channel,extra,base_out,allocation)
+    receipt,_=_read_receipt_json(Path(root)/'result.json')
+    attempts=(receipt or {}).get('attempts') or [dict(via=channel,count=len(data),reason=reason)]
+    hits=[]
+    for row in data:
+        if not row.get('url'):
+            continue
+        h=dict(row,source=platform,object_kind=row['kind'],kind='search_hit',
+               snippet=(row.get('snippet') or row.get('text') or '')[:320],via=row.get('via') or channel)
+        h.setdefault('published',row.get('created_at') or row.get('published_at'))
+        h.setdefault('likes',row.get('liked_count') or (row.get('metrics') or {}).get('likes'))
+        hits.append(h)
+    left=int(timeout-(time.monotonic()-start))
+    # Avoid a second request for an index already covered by the platform action.
+    if not own_index and left>0 and not _search_stop(reason) and reason not in ('NO_RECEIPT','TIMEOUT','BAD_INPUT') and not (receipt or {}).get('boundary'):
+        try:
+            legacy,summary=_find_one_platform(platform,query,limit,city,order,left,'',base_out)
+        except Exception as exc:
+            legacy,summary=[],dict(stop_reason=type(exc).__name__)
+        second=summary.get('stop_reason')
+        via=summary.get('fallback_used') or ('anon_tweet' if platform=='x' else platform+'_existing')
+        attempts.append(dict(via=via,count=len(legacy),reason=second))
+        for row in legacy:
+            row.setdefault('via',via)
+            row.setdefault('scope','index' if summary.get('fallback_used') else 'public_window')
+            hits.append(row)
+        if _search_stop(second) or not hits:
+            reason=second or reason
+        elif hits:
+            reason=None
+    unique=_hit_union(hits)
+    summary=dict(platform=platform,adapter=True,reader_only=False,attempts=attempts,
+                 status=('partial' if reason else 'ok') if unique else ('error' if _search_stop(reason) else 'empty'),
+                 stop_reason=reason,boundary=bool(_search_stop(reason)),elapsed_seconds=round(time.monotonic()-start,3),count=min(limit,len(unique)),
+                 unique_before_limit=len(unique),duplicate_count=len(hits)-len(unique),receipt_dir=str(root))
+    return unique[:limit],summary
+
+
 def _cmd_find(args) -> int:
     """Parallel cross-platform Chinese & global keyword search with honest boundary reporting."""
     from concurrent.futures import ThreadPoolExecutor
@@ -3707,7 +3874,7 @@ def _cmd_find(args) -> int:
         requested = list(bypass_kernel.available_platforms())
     else:
         for item in raw:
-            canon, suggestion = bypass_kernel.resolve_platform(item)
+            canon, suggestion = ('web', '') if item.lower() == 'web' else bypass_kernel.resolve_platform(item)
             if canon is None:
                 unknown.append(item)
                 if suggestion:
@@ -3735,7 +3902,7 @@ def _cmd_find(args) -> int:
     max_workers = max(1, min(len(requested), 6))
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         futs = [
-            (plat, pool.submit(_find_one_platform, plat, args.query, args.limit,
+            (plat, pool.submit(_find_aggregate, plat, args.query, args.limit,
                                args.city, args.order, args.timeout, args.proxy, out_dir))
             for plat in requested
         ]
@@ -3763,6 +3930,11 @@ def _cmd_find(args) -> int:
     # Optional junk triage (--filter-junk). Default stays "no filtering": ranking hits
     # is the calling agent's judgement. With the flag we drop obvious 引流/广告 rows by
     # keyword heuristics and account for the loss in `quality`.
+    quality = {}
+    unique_hits = _hit_union(all_hits)
+    if len(unique_hits) != len(all_hits):
+        quality['duplicate_urls'] = len(all_hits) - len(unique_hits)
+    all_hits = unique_hits
     kept_hits = all_hits
     if getattr(args, "filter_junk", False):
         kept_hits, junk_dropped = _filter_junk_hits(all_hits)
@@ -3770,7 +3942,6 @@ def _cmd_find(args) -> int:
             quality["dropped_as_junk"] = len(junk_dropped)
             quality["dropped_junk_titles"] = [
                 str(h.get("title") or "")[:80] for h in junk_dropped[:5]]
-    quality: dict = {}
     if urlless:
         quality["dropped_without_url"] = len(urlless)
         quality["dropped_without_url_titles"] = [
@@ -3784,6 +3955,7 @@ def _cmd_find(args) -> int:
         "schema": "awr-find-v1",
         "item_kind": "search_hit",
         "query": args.query,
+        "evidence": False,
         "platforms": requested,
         "platforms_summary": summaries,
         "reachability": reachability,
@@ -3792,7 +3964,7 @@ def _cmd_find(args) -> int:
         "items": kept_hits[: args.max],
         "quality": quality,
         "stop_reason": stop_reason,
-        "stop_hint": stop_hint(stop_reason) if stop_reason else "",
+        "stop_hint": "已停止该对象，不切换账号或出口。" if _search_stop(stop_reason) else (stop_hint(stop_reason) if stop_reason else ""),
         "output_dir": str(out_dir),
         "complete": False,
         "note": "anonymous multi-platform search windows; blocked/login-walled platforms are reported honestly in platforms_summary; quality.junk counts referral-farming hits removed by the junk filter",
@@ -4384,6 +4556,7 @@ def _route_row(r: registry.Route, root: Path | None = None) -> dict:
         "kind": r.kind,
         "script": r.script,
         "args": list(r.args),
+        "actions": list(r.actions),
         "needs": list(r.needs),
         "notes": r.notes,
     }
@@ -4422,6 +4595,7 @@ def _cmd_locate(args) -> int:
 
 
 def _cmd_route(args) -> int:
+    args.platform = {'twitter':'x', 'xhs':'xiaohongshu'}.get(args.platform, args.platform)
     rows = registry.for_platform(args.platform, getattr(args, "need", None), getattr(args, "include_probes", False))
     if not rows:
         return emit({
@@ -4522,8 +4696,12 @@ def _cmd_analyze(args) -> int:
     target_path = Path(target).expanduser()
     if target.startswith(("http://", "https://")) or not target_path.is_file():
         source_envelope = _do_get(target, args.max, getattr(args, "proxy", ""), str(out_dir / "fetch"),
-                                  args.timeout, args.budget, bool(getattr(args, "deep", False)))
+                                  args.timeout, args.budget, bool(getattr(args, "deep", False)) or
+                                  platform_for((read.resolve(target) or ('',))[0]) in {'bilibili', 'youtube', 'reddit'})
         source_envelope = with_status(source_envelope)
+        if source_envelope.get('platform') in {'github','v2ex','xueqiu','linkedin','boss','facebook','reddit','youtube','bilibili'}:
+            source_envelope['items'] = [r for r in source_envelope.get('items', []) if r.get('kind') not in
+                {'repo','issue','pull_request','document','topic','quote','job','profile','post','video'}]
         (out_dir / "raw-envelope.json").write_text(json.dumps(source_envelope, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         jsonl_text = formatters.render_jsonl(source_envelope)
         if not jsonl_text.strip():
@@ -5260,7 +5438,7 @@ def main(argv=None) -> int:
         want_sign = str(getattr(args, "sign_replay", "auto") or "auto")
         max_escalation = int(getattr(args, "max_escalation",
                                      escalation.DEFAULT_MAX_ESCALATION))
-        cache_parts = [args.url, args.max, args.proxy or "", out_dir or "",
+        cache_parts = ["public-objects-union-v2", args.url, args.max, args.proxy or "", out_dir or "",
                        args.timeout, args.budget, bool(args.deep), preview,
                        use_bypass, want_subtitle, want_escalate, max_escalation, want_sign]
         no_cache = bool(getattr(args, "no_cache", False))

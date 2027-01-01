@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 _PROFILE_DIR = Path(__file__).resolve().parent.parent / "adapters" / "runtime"
-_MAIN_OPS = ("task_open", "article_write", "status", "ground", "review_request", "review_bind", "publish")
+_MAIN_OPS = ("task_open", "article_write", "status", "ground", "review_request", "review_bind", "publish", "search")
 _REVIEW_OPS = ("review_read", "review_submit")
 _OPS = _MAIN_OPS + _REVIEW_OPS
 _JOURNAL_SCHEMAS = {

@@ -148,31 +148,11 @@ def _node_modules() -> Path:
 
 
 def _cloak_exe() -> Path:
-    try:
-        from research_agent_reach_setup import find_browser
-        found = find_browser()
-        if found:
-            return Path(found)
-    except Exception:
-        pass
-    from _safe_extract import safe_extract_zip, user_cache_dir
-    base = user_cache_dir("cloak-browser")
-    candidate = base / "chrome.exe"
-    if not candidate.is_file():
-        archive = SKILL_ROOT / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip"
-        if not archive.is_file():
-            for cand in (
-                SKILL_ROOT.parent / "deep-research-loop" / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip",
-                Path.home() / ".codex" / "skills" / "deep-research-loop" / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip",
-            ):
-                if cand.is_file():
-                    archive = cand
-                    break
-        if archive.is_file():
-            safe_extract_zip(archive, base, ready_marker="chrome.exe")
-    if not candidate.is_file():
-        raise RuntimeError("cloak_browser_unavailable")
-    return candidate
+    from research_cloakbrowser import existing_browser
+    path = existing_browser()
+    if not path:
+        raise RuntimeError('cloak_browser_unavailable')
+    return path
 
 
 def _sha(path: Path) -> str:
@@ -187,10 +167,11 @@ def run(args: argparse.Namespace) -> int:
         "status": "failed", "url": args.url, "route": "persistent_browser_dom" if args.persist else "ephemeral_cloak_browser_dom",
         "authentication": "site_session" if args.persist else "none", "cookies_read": False, "profile_reused": bool(args.persist),
         "login_cookie_used": False, "proxy_used": bool(args.proxy), "proxy": args.proxy,
-        "automatic_retries": 0, "browser": str(_cloak_exe()), "error": None,
+        "automatic_retries": 0, "browser": None, "error": None,
         "comments": [], "limitations": [],
     }
     try:
+        result["browser"] = str(_cloak_exe())
         modules = _node_modules()
         node = _node_exe()
     except Exception as exc:
@@ -316,7 +297,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--url", required=True, help="Public note URL carrying xsec_token")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--proxy", help="Optional local proxy URL")

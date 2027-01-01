@@ -31,7 +31,7 @@ import zipfile
 
 
 SCHEMA = "deep-research-agent-reach-setup-v1"
-AGENT_REACH_VERSION = "1.6.1"
+AGENT_REACH_VERSION = "1.6.3"
 AIOTIEBA_VERSION = "4.8.4"
 CLOAKBROWSER_VERSION = "0.6.3"
 PLAYWRIGHT_VERSION = "1.53.0"
@@ -187,7 +187,7 @@ def verify_assets():
         )
 
     wheels = sorted(WHEEL_ROOT.glob("*.whl"))
-    if not any(name.startswith("agent_reach-1.6.1-") for name in map(
+    if not any(name.startswith(f"agent_reach-{AGENT_REACH_VERSION}-") for name in map(
             lambda p: p.name, wheels)):
         errors.append("agent_reach_wheel_missing")
     if not any(name.startswith("aiotieba-4.8.4-") for name in map(
@@ -285,7 +285,12 @@ except Exception as exc:
     expected = hashlib.sha256(bundled_agent_reach_web_bytes()).hexdigest()
     if observed.get("error"):
         return {"status": "probe_failed", "error": observed["error"]}
-    if observed.get("sha256") != expected or not observed.get("mirror"):
+    # 1.6.1 used the local Jina mirror patch.  1.6.3 is the active upstream
+    # release and is accepted by its wheel hash; do not keep reinstalling it
+    # merely because the historical mirror marker is absent.
+    if observed.get("sha256") != expected:
+        return {"status": "needs_reinstall", **observed}
+    if AGENT_REACH_VERSION == "1.6.1" and not observed.get("mirror"):
         return {"status": "needs_reinstall", **observed}
     return {"status": "installed", **observed}
 

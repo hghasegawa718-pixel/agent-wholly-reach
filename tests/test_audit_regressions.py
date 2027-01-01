@@ -204,7 +204,7 @@ def test_non_terminal_route_error_allows_fallback(tmp_path, monkeypatch):
         out_dir = Path(argv[argv.index("--output-dir") + 1])
         out_dir.mkdir(parents=True, exist_ok=True)
         if len(calls) == 1:
-            return {"ok": False, "stdout": {"stop_reason": "ACCESS_DENIED"}}
+            return {"ok": False, "stdout": {"stop_reason": "NETWORK_ERROR"}}
         (out_dir / fname).write_text(
             json.dumps({"schema": schema, list_key: [{"id": "c1", "text": "fallback ok"}]}),
             encoding="utf-8",
@@ -217,7 +217,7 @@ def test_non_terminal_route_error_allows_fallback(tmp_path, monkeypatch):
 
     res = cli_mod._do_get(
         "https://www.reddit.com/r/python/comments/abc123/test/",
-        max_items=5,
+        deep=True, max_items=5,
         proxy_url="",
         out_dir=str(tmp_path),
         timeout=30,
@@ -226,6 +226,19 @@ def test_non_terminal_route_error_allows_fallback(tmp_path, monkeypatch):
     assert len(calls) >= 2
     assert res["ok"] is True
     assert res["items"][0]["text"] == "fallback ok"
+
+
+@pytest.mark.parametrize('deep', [False, True])
+def test_reddit_denial_stops_the_object(tmp_path, monkeypatch, deep):
+    from agent_wholly_reach import cli
+    calls = []
+    def denied(script, argv, timeout):
+        calls.append(script)
+        return {'ok': False, 'stdout': {'stop_reason':'ACCESS_DENIED'}}
+    monkeypatch.setattr(cli, '_run_script', denied)
+    result = cli._do_get('https://www.reddit.com/r/python/comments/abc123/test/', 5, '', str(tmp_path), 30, deep=deep)
+    assert len(calls) == 1 and not result['ok']
+    assert result['stop_reason'] == 'ACCESS_DENIED'
 
 
 def test_result_cache_default_root_is_outside_package(monkeypatch):

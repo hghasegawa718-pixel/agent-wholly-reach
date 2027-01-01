@@ -259,7 +259,7 @@
     },
     {
       "path": "agent_wholly_reach/channels.py",
-      "sha256": "5e9f98f0499d3a5cccbdd76ae0f8c7178aff4296aff19255d42a9534c940cbde",
+      "sha256": "5e4b8957c9eec5e50296e3f0ab8f07faed4d377b93c988a046767f0e6f32b090",
       "scope": "package",
       "role": "support",
       "purpose": "Channel registry for Agent Wholly Reach.",
@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "8176aaa9f2e02c1dbca34d6c0c2da9599b3141051d909080fd3f083b31a03393",
+      "sha256": "4d2d9ec7cb81a1bffbcb5c4059620616c06d67c6683df1e07b8a3baa529b3585",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -922,7 +922,7 @@
     },
     {
       "path": "agent_wholly_reach/read.py",
-      "sha256": "e4908a148e5c827e673974f04c1f850ede57671a7da81e8bb9e739e0520fd0f7",
+      "sha256": "a1aa2d0f86a7d9b6aab8fefcad59426a7b6cdf1e56fe0f3a8077a86ccb7a5dd2",
       "scope": "package",
       "role": "support",
       "purpose": "URL -> channel auto-dispatch for ``agent-wholly-reach read``.",
@@ -973,7 +973,7 @@
     },
     {
       "path": "agent_wholly_reach/registry.py",
-      "sha256": "a2832b0572ba8c39dddf551f0ae0e19e1d3bbf745462009b95bcbc7b12997cb5",
+      "sha256": "5ac950bb1033f6070bacefa39a3bd88eb79cb3bbea9e10e166a0a740119db806",
       "scope": "package",
       "role": "support",
       "purpose": "Unified channel registry: anonymous channels + 2.0 access-layer + 3.0 primary/analytics routes.",
@@ -1228,7 +1228,7 @@
     },
     {
       "path": "agent_wholly_reach/url_router.py",
-      "sha256": "e2e5dabe17595b30601ccd2ccd90249b0812aaa984f1a449c66d0dddbb0a4cc5",
+      "sha256": "bde51dd01b05e640fbb54e030542e006d9f0adef7cf311d4ee70b379dce9252a",
       "scope": "package",
       "role": "support",
       "purpose": "Route a URL to the adapters that can read it, in two lanes.",
@@ -1585,7 +1585,7 @@
     },
     {
       "path": "capabilities/plan.py",
-      "sha256": "1ddb7ae994f057c716fc089b06436c39bd7dcee8f2db3a7a97af24e1119d3a73",
+      "sha256": "47be3ca67d7b91d92c3302214e926d6d6444852cc82ca3d6c60f250eb9d3c8c6",
       "scope": "package",
       "role": "maintenance",
       "purpose": "Offline capability routing. Never imports or starts the scripts being inspected.",
@@ -1840,7 +1840,7 @@
     },
     {
       "path": "scripts/access/research_agent_reach_setup.py",
-      "sha256": "131db90f134daa7e5401ff1f80f9fe427262b575aa0a70e1144990b769933b07",
+      "sha256": "c99dabd0d8932a052b8aff17b4512468b72c8b605f8260b9373061e73a0d79a5",
       "scope": "access",
       "role": "review",
       "purpose": "访问或专项边界登记 · agent_reach_setup",
@@ -6506,45 +6506,84 @@
     },
     {
       "path": "scripts/adapters/github/research_github.py",
-      "sha256": "139e5d057af04e8e81285f879e58fc2120ee7410d1286441b2502f66a1e40490",
+      "sha256": "bd3fbe4640a44785a1d2c3f18f7f6c972e6411dc8dcd92f3e5bddaa9f63c2823",
       "scope": "github",
       "role": "candidate",
-      "purpose": "公开列表 · github",
-      "trigger": "需要 repository；前置 repo",
+      "purpose": "GitHub 匿名 REST：仓库、README、指定 Issue/PR 及评论",
+      "trigger": "按所需动作匹配输入：--url owner/repo；--url；--query",
       "needs": [
-        "repository"
+        "repository",
+        "read",
+        "body",
+        "search",
+        "discovery"
       ],
       "requires": [
-        "repo"
+        "repo",
+        "url",
+        "query"
       ],
       "target": [
-        "repository"
+        "repository",
+        "issue"
       ],
-      "verify": "核对项目、版本、文件路径或 issue ID。",
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
       "priority": 1,
-      "history": "historical_only",
+      "history": "not_tested",
       "audit": "F_other_platforms:227",
       "facets": [
-        "repository"
+        "repository",
+        "read",
+        "body",
+        "search",
+        "discovery"
       ],
       "category": "platform-github-repository",
       "input_modes": [
         {
-          "name": "default",
+          "name": "--url owner/repo",
           "requires": [
             "repo"
+          ],
+          "needs": [
+            "repository",
+            "read",
+            "body"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "repository",
+            "read",
+            "body"
+          ]
+        },
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
           ]
         }
       ],
       "outputs": [
         {
-          "kind": "repository-record",
-          "schema": "repository.v1",
-          "locator": "returned items plus retained raw receipt"
+          "kind": "public-window",
+          "schema": "research-github-v1",
+          "locator": "result.json"
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/runtime/research_public_json.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -7111,7 +7150,7 @@
     },
     {
       "path": "scripts/adapters/instagram/research_instagram_profile.py",
-      "sha256": "0d87a18c31dbf9972b8c8d77e4419756b1dcc0e149d8586c5a403ca55fe4080e",
+      "sha256": "339e2db41b88b57fab310924c2efb2bf9bbb10003149aeaef38c10e07d1a406a",
       "scope": "instagram",
       "role": "manual",
       "purpose": "发现候选待核 · instagram_profile",
@@ -7145,7 +7184,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/runtime/research_cloakbrowser.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -10294,52 +10335,99 @@
     },
     {
       "path": "scripts/adapters/reddit/research_reddit_public.py",
-      "sha256": "0d0ef11f14083e6195664d27b09e4c412505e93f3bdeca4cb5ef337249193f83",
+      "sha256": "2c0b10b99e1b7fa372087272e1ad70127ae4d6f5ec313775e18770e226d0b510",
       "scope": "reddit",
       "role": "candidate",
-      "purpose": "原始正文 · reddit_public",
-      "trigger": "需要 body / roots；前置 url",
+      "purpose": "Reddit URL、短链或帖 ID 阅读；社区列表、关键词及评论可排序",
+      "trigger": "按对象及输入选择：--url；--post-id；--subreddit；--query",
       "needs": [
         "body",
-        "roots"
+        "roots",
+        "read",
+        "subreddit",
+        "topics",
+        "search",
+        "discovery"
       ],
       "requires": [
-        "url"
+        "url",
+        "post-id",
+        "subreddit",
+        "query"
       ],
       "target": [
-        "post"
+        "post",
+        "subreddit"
       ],
-      "verify": "主题与根评分开验收，以实际 JSON 字段为准。",
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
       "priority": 1,
-      "history": "historical_only",
+      "history": "not_tested",
       "audit": "D_reddit_tumblr_tiktok_youtube:115",
       "facets": [
         "body",
-        "roots"
+        "roots",
+        "read",
+        "subreddit",
+        "topics",
+        "search",
+        "discovery"
       ],
       "category": "platform-reddit-body",
       "input_modes": [
         {
-          "name": "default",
+          "name": "--url",
           "requires": [
             "url"
+          ],
+          "needs": [
+            "body",
+            "roots",
+            "read"
+          ]
+        },
+        {
+          "name": "--post-id",
+          "requires": [
+            "post-id"
+          ],
+          "needs": [
+            "body",
+            "roots",
+            "read"
+          ]
+        },
+        {
+          "name": "--subreddit",
+          "requires": [
+            "subreddit"
+          ],
+          "needs": [
+            "subreddit",
+            "topics"
+          ]
+        },
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
           ]
         }
       ],
       "outputs": [
         {
-          "kind": "source-body",
-          "schema": "source-body.v1",
-          "locator": "returned items plus retained raw receipt"
-        },
-        {
-          "kind": "comment-rows",
-          "schema": "comment-rows.v1",
-          "locator": "returned items plus retained raw receipt"
+          "kind": "public-window",
+          "schema": "research-reddit-public-v1",
+          "locator": "reddit-public-result.json"
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/runtime/research_public_json.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -10365,7 +10453,7 @@
     },
     {
       "path": "scripts/adapters/reddit/research_reddit_read.py",
-      "sha256": "ff13fa0f3181bae25768264945abaf03e8f51a4498bae4d1d774536c9c9e44c1",
+      "sha256": "d10b63362abe285e304e7275d2df302a391a7e26ef7d3189a357f3bd4f56512a",
       "scope": "reddit",
       "role": "manual",
       "purpose": "线程取证待核 · reddit_read",
@@ -10399,7 +10487,11 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/reddit/research_reddit_public.py",
+          "scripts/adapters/reddit/research_reddit_archive.py",
+          "scripts/adapters/web/research_web_public.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -12050,45 +12142,135 @@
     },
     {
       "path": "scripts/adapters/v2ex/research_v2ex.py",
-      "sha256": "310529432781ea867332cfab86ad86cae25a388328fe68d750042588882f1b8c",
+      "sha256": "fad0cc183472eba4abf25004a26f6371abd05c8acb841128bba94a2edf6186f6",
       "scope": "v2ex",
       "role": "candidate",
-      "purpose": "公开列表 · v2ex",
-      "trigger": "需要 topics；前置 query",
+      "purpose": "V2EX 热门、节点、主题与回复、用户资料",
+      "trigger": "按对象及输入选择：hot (no target)；--node；--user；--username；--topic-id；--replies-of；--url",
       "needs": [
-        "topics"
+        "hot",
+        "topics",
+        "node",
+        "user",
+        "profile",
+        "member-topics",
+        "read",
+        "body",
+        "replies"
       ],
       "requires": [
-        "query"
+        "hot-list",
+        "node",
+        "username",
+        "topic-id",
+        "url"
       ],
       "target": [
-        "forum"
+        "forum",
+        "topic",
+        "member"
       ],
-      "verify": "按主题 ID 留样本范围。",
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
       "priority": 1,
-      "history": "historical_only",
+      "history": "not_tested",
       "audit": "F_other_platforms:473",
       "facets": [
-        "topics"
+        "hot",
+        "topics",
+        "node",
+        "user",
+        "profile",
+        "member-topics",
+        "read",
+        "body",
+        "replies"
       ],
       "category": "platform-v2ex-topics",
       "input_modes": [
         {
-          "name": "default",
+          "name": "hot (no target)",
           "requires": [
-            "query"
+            "hot-list"
+          ],
+          "needs": [
+            "hot",
+            "topics"
+          ]
+        },
+        {
+          "name": "--node",
+          "requires": [
+            "node"
+          ],
+          "needs": [
+            "node",
+            "topics"
+          ]
+        },
+        {
+          "name": "--user",
+          "requires": [
+            "username"
+          ],
+          "needs": [
+            "user",
+            "profile"
+          ]
+        },
+        {
+          "name": "--username",
+          "requires": [
+            "username"
+          ],
+          "needs": [
+            "member-topics"
+          ]
+        },
+        {
+          "name": "--topic-id",
+          "requires": [
+            "topic-id"
+          ],
+          "needs": [
+            "read",
+            "body"
+          ]
+        },
+        {
+          "name": "--replies-of",
+          "requires": [
+            "topic-id"
+          ],
+          "needs": [
+            "replies"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "body",
+            "user",
+            "profile",
+            "node",
+            "topics"
           ]
         }
       ],
       "outputs": [
         {
-          "kind": "topic-list",
-          "schema": "topics.v1",
-          "locator": "returned items plus retained raw receipt"
+          "kind": "public-window",
+          "schema": "research-v2ex-v1",
+          "locator": "result.json"
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/runtime/research_public_json.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -14430,7 +14612,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_browser.py",
-      "sha256": "b05debecb714b33242485ef3dad9f80174c5858d1684625d67a826362eccd2db",
+      "sha256": "8a4633d8aba37512f8b6826dff1203cf5f47980a5a3b0e1f5e4f05b7a736bf66",
       "scope": "xhs",
       "role": "review",
       "purpose": "访问或专项边界登记 · xhs_browser",
@@ -14464,7 +14646,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/runtime/research_cloakbrowser.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -14583,7 +14767,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_dom_full.py",
-      "sha256": "463505d0ab90f61febff7bf8562083f3c1bb6565447cbc4cd51e8d1fdcab385e",
+      "sha256": "66794c5f889907b97958e329a943ba6aca94b7cf695a5bd8b85ee702204a595a",
       "scope": "xhs",
       "role": "review",
       "purpose": "访问或专项边界登记 · xhs_dom_full",
@@ -14617,7 +14801,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/runtime/research_cloakbrowser.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -15208,43 +15394,69 @@
     },
     {
       "path": "scripts/adapters/xueqiu/research_xueqiu.py",
-      "sha256": "9ab064feb25b2242bb76b0ceb7842606056ee8cdeaab00e61f9101be1de41cc1",
+      "sha256": "021ef01de8df90a6293110c78e0e58270759864dd502aaba507e813f0f648a53",
       "scope": "xueqiu",
       "role": "candidate",
-      "purpose": "公开列表 · xueqiu",
-      "trigger": "需要 quote；前置 symbol、as-of",
+      "purpose": "腾讯公开行情快照与证券检索，不是雪球社区内容",
+      "trigger": "按所需动作匹配输入：--symbol；--url；--query",
       "needs": [
-        "quote"
+        "quote",
+        "search",
+        "discovery"
       ],
       "requires": [
         "symbol",
-        "as-of"
+        "url",
+        "query"
       ],
       "target": [
         "security"
       ],
-      "verify": "核验标的代码、报价时间、市场与币种。",
-      "priority": 2,
-      "history": "historical_only",
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 1,
+      "history": "not_tested",
       "audit": "F_other_platforms:488",
       "facets": [
-        "quote"
+        "quote",
+        "search",
+        "discovery"
       ],
       "category": "platform-xueqiu-quote",
       "input_modes": [
         {
-          "name": "default",
+          "name": "--symbol",
           "requires": [
-            "symbol",
-            "as-of"
+            "symbol"
+          ],
+          "needs": [
+            "quote"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "quote"
+          ]
+        },
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
           ]
         }
       ],
       "outputs": [
         {
-          "kind": "market-quote",
-          "schema": "quote.v1",
-          "locator": "returned items plus retained raw receipt"
+          "kind": "public-window",
+          "schema": "research-xueqiu-v1",
+          "locator": "result.json"
         }
       ],
       "dependencies": {
@@ -15608,33 +15820,29 @@
     },
     {
       "path": "scripts/adapters/youtube/research_youtube_subtitle.py",
-      "sha256": "a12ea5c6e6996d6bd1834edbf21d5a07903976c3bab1738249acfbcdb758c3f4",
+      "sha256": "1b6d09599d5f904ff39ee22538ce8b52d18f1d4f108d9b05980da24b0bd15b47",
       "scope": "youtube",
-      "role": "candidate",
-      "purpose": "字幕 · youtube_subtitle",
-      "trigger": "需要 captions；前置 url",
-      "needs": [
-        "captions"
-      ],
+      "role": "support",
+      "purpose": "旧字幕命令兼容入口，不重复请求",
+      "trigger": "仅供旧入口调用；由 youtube_video 实现。",
+      "needs": [],
       "requires": [
-        "url"
+        "parent-workflow"
       ],
-      "target": [
-        "video"
-      ],
+      "target": [],
       "verify": "确认语言、时间码；不替音轨、画面。",
-      "priority": 1,
+      "priority": 0,
       "history": "historical_only",
       "audit": "D_reddit_tumblr_tiktok_youtube:578",
       "facets": [
-        "captions"
+        "support"
       ],
-      "category": "platform-youtube-captions",
+      "category": "support-youtube-subtitle",
       "input_modes": [
         {
-          "name": "default",
+          "name": "legacy",
           "requires": [
-            "url"
+            "parent-workflow"
           ]
         }
       ],
@@ -15646,7 +15854,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/youtube/research_youtube_video.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -17838,7 +18048,7 @@
     },
     {
       "path": "scripts/runtime/research_cloakbrowser.py",
-      "sha256": "5243b1640b1a7847bd22a3ddc2d8dd237d369fd0ede8e78ce7ce7edd2d0080f4",
+      "sha256": "2b85de3b0092bb9bd7b415bdfecff44d0704afd1b441a9c96fd47177cf211cef",
       "scope": "runtime",
       "role": "review",
       "purpose": "访问或专项边界登记 · cloakbrowser",
@@ -20226,7 +20436,7 @@
     },
     {
       "path": "scripts/tools/research_harness.py",
-      "sha256": "65e1bcd4e62f9c66b4e301a8bd221f0b86f36a90814f637b9ef68b4b82a1afab",
+      "sha256": "3ad09ec6af142744242c8a7e110b319280a850fbd0ab4f3a3a116f98e3914c7a",
       "scope": "tools",
       "role": "internal",
       "purpose": "Portable DRL runtime hints. Selecting a profile never proves host enforcement.",
@@ -20581,6 +20791,1127 @@
         "partial": "Preserve partial artifacts and leave the stage uncommitted.",
         "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
       }
+    },
+    {
+      "path": "scripts/adapters/bilibili/research_bilibili_video.py",
+      "sha256": "4b9eef983c2e7a02c1affe11212f254528168eebf3f9acfc63549cae615daec5",
+      "scope": "bilibili",
+      "role": "candidate",
+      "purpose": "B站公开搜索、详情、热门和带分P定位的字幕",
+      "trigger": "按对象及输入选择：--url；--action subtitle --url；--action hot；--action search --query",
+      "needs": [
+        "read",
+        "metadata",
+        "captions",
+        "subtitle",
+        "hot",
+        "search",
+        "discovery"
+      ],
+      "requires": [
+        "url",
+        "hot-list",
+        "query"
+      ],
+      "target": [
+        "video"
+      ],
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "read",
+        "metadata",
+        "captions",
+        "subtitle",
+        "hot",
+        "search",
+        "discovery"
+      ],
+      "category": "platform-bilibili-public",
+      "input_modes": [
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "metadata"
+          ]
+        },
+        {
+          "name": "--action subtitle --url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "captions",
+            "subtitle"
+          ]
+        },
+        {
+          "name": "--action hot",
+          "requires": [
+            "hot-list"
+          ],
+          "needs": [
+            "hot"
+          ]
+        },
+        {
+          "name": "--action search --query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-bilibili-video-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_json.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      }
+    },
+    {
+      "path": "scripts/adapters/youtube/research_youtube_video.py",
+      "sha256": "31b428ccc12c626dfd5f59fea161fd369d1f671998b1ea2a06edb637ba499294",
+      "scope": "youtube",
+      "role": "candidate",
+      "purpose": "youtube 公开视频详情与单轨字幕；yt-dlp 搜索",
+      "trigger": "按所需动作匹配输入：--url；--action subtitle --url；--action search --query",
+      "needs": [
+        "read",
+        "metadata",
+        "captions",
+        "subtitle",
+        "search",
+        "discovery"
+      ],
+      "requires": [
+        "url",
+        "query",
+        "yt-dlp"
+      ],
+      "target": [
+        "video"
+      ],
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "read",
+        "metadata",
+        "captions",
+        "subtitle",
+        "search",
+        "discovery"
+      ],
+      "category": "platform-youtube-public",
+      "input_modes": [
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "metadata"
+          ]
+        },
+        {
+          "name": "--action subtitle --url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "captions",
+            "subtitle"
+          ]
+        },
+        {
+          "name": "--action search --query",
+          "requires": [
+            "query",
+            "yt-dlp"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-youtube-video-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_json.py"
+        ],
+        "optional": [
+          "yt-dlp (search only)"
+        ]
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      }
+    },
+    {
+      "path": "scripts/adapters/web/research_web_public.py",
+      "sha256": "2e384119a3d46a75d3bc964a67d70f74acb1f6df74fee89ed32e075d665dd1e0",
+      "scope": "web",
+      "role": "candidate",
+      "purpose": "公开 Exa 检索与 Jina 网页阅读",
+      "trigger": "按所需动作匹配输入：--query；--url",
+      "needs": [
+        "search",
+        "discovery",
+        "read",
+        "body"
+      ],
+      "requires": [
+        "query",
+        "url"
+      ],
+      "target": [
+        "page",
+        "web"
+      ],
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 2,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "read",
+        "body"
+      ],
+      "category": "platform-web-public",
+      "input_modes": [
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "body"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-web-public-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_jina_reader.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      }
+    },
+    {
+      "path": "scripts/adapters/web/research_scoped_pages.py",
+      "sha256": "2b81f57dfdf024cf7d7601ab56fe8e09a3594268acfeca749c0001f43202d01d",
+      "scope": "web",
+      "role": "support",
+      "purpose": "站内 HTML、JSON-LD 和索引的同对象合并，拒绝即停",
+      "trigger": "仅由对应平台模块导入，不单独调度。",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "检查父适配器的响应边界和内容范围。",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-scoped-pages",
+      "input_modes": [
+        {
+          "name": "import",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent receipt"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_window.py",
+          "scripts/adapters/web/research_web_public.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      }
+    },
+    {
+      "path": "scripts/adapters/boss/research_boss_jobs.py",
+      "sha256": "169e12cb42ef346ad303b2ed7446748198c8efa4d7b472d5804bad695f2f692e",
+      "scope": "boss",
+      "role": "candidate",
+      "purpose": "boss 站内公开列表、索引、详情及字段来源",
+      "trigger": "按所需动作匹配输入：--query；--url",
+      "needs": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "job"
+      ],
+      "requires": [
+        "query",
+        "url"
+      ],
+      "target": [
+        "job"
+      ],
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "job"
+      ],
+      "category": "platform-boss-public",
+      "input_modes": [
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "body",
+            "job"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-boss-public-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/adapters/web/research_scoped_pages.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      },
+      "direct_needs": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "job"
+      ]
+    },
+    {
+      "path": "scripts/adapters/facebook/research_facebook_public.py",
+      "sha256": "e14829c9de244610f2ed7fbb5afec9b9bd288ef5c2e98668735bf245a778399c",
+      "scope": "facebook",
+      "role": "candidate",
+      "purpose": "facebook 站内公开列表、索引、详情及字段来源",
+      "trigger": "按所需动作匹配输入：--query；--url",
+      "needs": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "profile"
+      ],
+      "requires": [
+        "query",
+        "url"
+      ],
+      "target": [
+        "profile"
+      ],
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "profile"
+      ],
+      "category": "platform-facebook-public",
+      "input_modes": [
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "body",
+            "profile"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-facebook-public-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/adapters/web/research_scoped_pages.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      },
+      "direct_needs": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "profile"
+      ]
+    },
+    {
+      "path": "scripts/adapters/linkedin/research_linkedin_jobs.py",
+      "sha256": "cd9a415dee0e7647726eb287279f0476e7bb967f8e594e527ef07b736f2b3488",
+      "scope": "linkedin",
+      "role": "candidate",
+      "purpose": "linkedin 站内公开列表、索引、详情及字段来源",
+      "trigger": "按所需动作匹配输入：--query；--url",
+      "needs": [
+        "search",
+        "discovery",
+        "jobs",
+        "read",
+        "body",
+        "job"
+      ],
+      "requires": [
+        "query",
+        "url"
+      ],
+      "target": [
+        "job"
+      ],
+      "verify": "核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "jobs",
+        "read",
+        "body",
+        "job"
+      ],
+      "category": "platform-linkedin-public",
+      "input_modes": [
+        {
+          "name": "--query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery",
+            "jobs"
+          ]
+        },
+        {
+          "name": "--url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "body",
+            "job"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-linkedin-public-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/adapters/web/research_scoped_pages.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      },
+      "direct_needs": [
+        "search",
+        "discovery",
+        "jobs",
+        "read",
+        "body",
+        "job"
+      ]
+    },
+    {
+      "path": "scripts/runtime/research_public_json.py",
+      "sha256": "9135ab5a6fb955cc628e0b48df2ac5b02f7892bd9078bb41bbd7299d6dd1686a",
+      "scope": "runtime",
+      "role": "support",
+      "purpose": "固定域名、限长、拒绝跳转的匿名 JSON 传输",
+      "trigger": "仅由对应平台模块导入，不单独调度。",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "检查父适配器的响应边界和内容范围。",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-public-json",
+      "input_modes": [
+        {
+          "name": "import",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent receipt"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      }
+    },
+    {
+      "path": "scripts/runtime/research_public_window.py",
+      "sha256": "8dbfa8cf30fe389ecd1b76fc841f6a43268db0893ce3d1e821f38a7b6966ae79",
+      "scope": "runtime",
+      "role": "support",
+      "purpose": "公开窗口请求、可选临时渲染、字段级合并、拒绝即停",
+      "trigger": "仅由对应平台模块导入，不单独调度。",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "检查父适配器的响应边界和内容范围。",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-public-window",
+      "input_modes": [
+        {
+          "name": "import",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent receipt"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_json.py",
+          "scripts/runtime/research_cloakbrowser.py"
+        ],
+        "optional": [
+          "beautifulsoup4 (HTML)",
+          "playwright (explicit --render only)"
+        ]
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      }
+    },
+    {
+      "path": "scripts/adapters/x/research_x_union.py",
+      "sha256": "60078fbc3fd737d4d6207fa107ae3be8354da4e0a404b5458313d9997a2e3c46",
+      "scope": "x",
+      "role": "candidate",
+      "purpose": "X 近期推文、会话回复与资料；按作者筛选、父子关联，镜像非原站",
+      "trigger": "按对象及输入选择：--action search --query；--action tweets --username；--action profile --username；--action thread --url；--action thread --post-id",
+      "needs": [
+        "search",
+        "discovery",
+        "tweets",
+        "timeline",
+        "profile",
+        "roots",
+        "replies"
+      ],
+      "requires": [
+        "query",
+        "username",
+        "url",
+        "post-id"
+      ],
+      "target": [
+        "post",
+        "profile",
+        "feed"
+      ],
+      "verify": "核对主体和来源、限制和父 ID；索引不是站内结果，未加载不是零条。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "tweets",
+        "timeline",
+        "profile",
+        "roots",
+        "replies"
+      ],
+      "category": "platform-x-union",
+      "input_modes": [
+        {
+          "name": "--action search --query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        },
+        {
+          "name": "--action tweets --username",
+          "requires": [
+            "username"
+          ],
+          "needs": [
+            "tweets",
+            "timeline"
+          ]
+        },
+        {
+          "name": "--action profile --username",
+          "requires": [
+            "username"
+          ],
+          "needs": [
+            "profile"
+          ]
+        },
+        {
+          "name": "--action thread --url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "roots",
+            "replies"
+          ]
+        },
+        {
+          "name": "--action thread --post-id",
+          "requires": [
+            "post-id"
+          ],
+          "needs": [
+            "roots",
+            "replies"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-x-union-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_window.py",
+          "scripts/adapters/x/research_x_public.py",
+          "scripts/adapters/x/research_x_syndication_timeline.py"
+        ],
+        "optional": [
+          "beautifulsoup4 (HTML)"
+        ]
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      },
+      "direct_needs": [
+        "tweets",
+        "timeline"
+      ]
+    },
+    {
+      "path": "scripts/adapters/instagram/research_instagram_union.py",
+      "sha256": "7777e4bd4f43d3fcbcc6c290afd50e6e493d501e27ec4ac4f2a9f7979cb3f765",
+      "scope": "instagram",
+      "role": "candidate",
+      "purpose": "Instagram 账号检索、公开资料、帖子；公开索引单独标记",
+      "trigger": "按对象及输入选择：--action search --query；--action profile --username；--action posts --username",
+      "needs": [
+        "search",
+        "discovery",
+        "profile",
+        "posts"
+      ],
+      "requires": [
+        "query",
+        "username"
+      ],
+      "target": [
+        "profile",
+        "post"
+      ],
+      "verify": "核对主体和来源、限制和父 ID；索引不是站内结果，未加载不是零条。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "profile",
+        "posts"
+      ],
+      "category": "platform-instagram-union",
+      "input_modes": [
+        {
+          "name": "--action search --query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        },
+        {
+          "name": "--action profile --username",
+          "requires": [
+            "username"
+          ],
+          "needs": [
+            "profile"
+          ]
+        },
+        {
+          "name": "--action posts --username",
+          "requires": [
+            "username"
+          ],
+          "needs": [
+            "posts"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-instagram-union-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_window.py",
+          "scripts/adapters/instagram/research_instagram_profile.py",
+          "scripts/adapters/instagram/research_instagram_search.py"
+        ],
+        "optional": [
+          "beautifulsoup4 (HTML)"
+        ]
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      },
+      "direct_needs": [
+        "search",
+        "discovery",
+        "profile",
+        "posts"
+      ]
+    },
+    {
+      "path": "scripts/adapters/xhs/research_xhs_union.py",
+      "sha256": "992ef0e8093b1b5110d21ca6f65971013b78ef7f162594b15a38ebbd003e613f",
+      "scope": "xhs",
+      "role": "candidate",
+      "purpose": "小红书笔记、公开检索、已载入一级评论及子回复",
+      "trigger": "按对象及输入选择：--action search --query；--action read --url；--action comments --url",
+      "needs": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "comments",
+        "roots",
+        "replies"
+      ],
+      "requires": [
+        "query",
+        "url"
+      ],
+      "target": [
+        "note"
+      ],
+      "verify": "核对主体和来源、限制和父 ID；索引不是站内结果，未加载不是零条。",
+      "priority": 1,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "comments",
+        "roots",
+        "replies"
+      ],
+      "category": "platform-xhs-union",
+      "input_modes": [
+        {
+          "name": "--action search --query",
+          "requires": [
+            "query"
+          ],
+          "needs": [
+            "search",
+            "discovery"
+          ]
+        },
+        {
+          "name": "--action read --url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "read",
+            "body"
+          ]
+        },
+        {
+          "name": "--action comments --url",
+          "requires": [
+            "url"
+          ],
+          "needs": [
+            "comments",
+            "roots",
+            "replies"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "public-window",
+          "schema": "research-xiaohongshu-union-v1",
+          "locator": "result.json"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "scripts/runtime/research_public_window.py",
+          "scripts/adapters/xhs/research_xhs_ssr_note.py",
+          "scripts/adapters/xhs/research_xhs_search.py",
+          "scripts/runtime/research_yahoo_index.py"
+        ],
+        "optional": [
+          "beautifulsoup4 (HTML)"
+        ]
+      },
+      "exclusive_group": null,
+      "exclude_facts": [
+        "access-denied",
+        "captcha",
+        "http-401",
+        "http-403",
+        "http-429",
+        "login-required",
+        "paywall",
+        "rate-limited"
+      ],
+      "local_only": false,
+      "failure_branches": {
+        "input": "Return BAD_INPUT; do not guess identifiers.",
+        "boundary": "Record boundary and stop; do not switch identity, credentials or bypass.",
+        "runtime": "Record typed runtime failure; do not infer empty.",
+        "empty": "Keep bounded empty window and stop reason.",
+        "partial": "Keep partial count and complete=false.",
+        "not_applicable": "Do not invoke when an existing native adapter satisfies the need."
+      },
+      "direct_needs": [
+        "search",
+        "discovery",
+        "read",
+        "body",
+        "comments",
+        "roots",
+        "replies"
+      ]
     }
   ]
 }

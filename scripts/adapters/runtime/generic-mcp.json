@@ -15,7 +15,8 @@
     "review_submit": "mcp__drlrev__review_submit",
     "review_start": "independent reviewer process",
     "binding_source": "generic-mcp-host-bind",
-    "next": "Send the issued prompt to a separate reviewer process. Do not search journals. Confirm a binding or use mcp__drl__review_bind with the real reviewer session ID before reading or submitting. Without a binding, leave the ticket pending."
+    "next": "Send the issued prompt to a separate reviewer process. Do not search journals. Confirm a binding or use mcp__drl__review_bind with the real reviewer session ID before reading or submitting. Without a binding, leave the ticket pending.",
+    "search": "mcp__drl__search"
   },
   "enforcement_level": "advisory",
   "e2e_evidence": "none"

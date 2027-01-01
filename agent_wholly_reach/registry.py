@@ -47,6 +47,12 @@ PLATFORM_KEYWORDS = (
 
 
 def infer_platform(name: str, actions: tuple[str, ...], script: str) -> str:
+    if name in ('x_union','xhs_union','instagram_union'):
+        return {'x_union':'x','xhs_union':'xiaohongshu','instagram_union':'instagram'}[name]
+    if name == "anon_tweet":
+        return "x"
+    if name in {"web_public", "github_public", "v2ex", "xueqiu", "linkedin_jobs", "boss_jobs"}:
+        return name.split('_')[0]
     hay = " ".join((name, script, *actions)).lower()
     for platform, keys in PLATFORM_KEYWORDS:
         if platform in actions:
@@ -194,10 +200,20 @@ def platforms() -> list[str]:
 
 
 def for_platform(platform: str, need: str | None = None, include_probes: bool = False) -> list[Route]:
+    if (platform, (need or '').lower()) in {('xueqiu','hot_posts'), ('xueqiu','hot_stocks'),
+                                           ('youtube','transcribe'), ('xiaoyuzhou','transcribe')}:
+        return []
     rows = [r for r in ROUTES if r.platform == platform and r.kind != "diagnostic"]
     if not include_probes:
         rows = [r for r in rows if r.kind != "boundary_probe"]
     if need:
         need_l = need.lower().rstrip("s")
         rows = [r for r in rows if need_l in " ".join((r.name, *r.actions, *r.args, r.notes)).lower()] or rows
-    return sorted(rows, key=lambda r: (ACCESS_ORDER.index(r.access_mode), r.kind != "data", r.name))
+    # Exact public actions beat incidental keyword matches. A browser is opt-in.
+    def rank(r):
+        exact = bool(need and need.lower() in r.actions)
+        first = r.name in {"youtube_video", "bilibili_video", "reddit_public", "x_syndication", "xhs_ssr_note", "instagram_search", "anon_tweet"}
+        return (ACCESS_ORDER.index(r.access_mode), r.kind != "data", not exact,
+                r.name not in {'x_union','instagram_union','xhs_union'},
+                "browser" in r.actions, not first, r.name)
+    return sorted(rows, key=rank)

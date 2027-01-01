@@ -121,6 +121,10 @@ def resolve(url: str) -> tuple[str, str] | None:
     # so any bsky.app link resolves to its own channel.
     if host in ("bsky.app", "www.bsky.app", "staging.bsky.app"):
         return "bluesky_public", host
+    from .url_router import public_target
+    target = public_target(raw)
+    if target and target[0] not in ('youtube_video', 'bilibili_video', 'reddit_public', 'x_union', 'xhs_union', 'instagram_union'):
+        return target[0], host
     for suffix, channel in HOST_RULES:
         if host == suffix or host.endswith("." + suffix):
             return channel, suffix

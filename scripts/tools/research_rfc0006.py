@@ -75,7 +75,7 @@ def managed_manuscript(task_dir: Path) -> dict:
     return {"ok":not errors,"errors":errors}
 
 def _audits(task: Path):
-    return sorted(task.glob("red-team-audit-r*.json"))
+    return sorted(list(task.glob("red-team-audit-r*.json")) + list((task/"receipts").glob("red-team-audit-r*.json")))
 
 def reviewer_coverage(task_dir: Path) -> dict:
     task=Path(task_dir); audits=_audits(task); errors=[]; sids=set(); rounds=[]; cont=[]; final=None

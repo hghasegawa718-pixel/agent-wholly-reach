@@ -49,16 +49,8 @@ def now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
-def find_python() -> str:
-    explicit = os.environ.get("CLOAKBROWSER_PYTHON", "").strip()
-    if explicit and Path(explicit).is_file():
-        return explicit
-    home = Path.home()
-    for cand in (home / ".agent-reach/tools/cloakbrowser/venv/Scripts/python.exe",
-                 home / ".agent-reach/tools/cloakbrowser/venv/bin/python"):
-        if cand.is_file():
-            return str(cand)
-    return ""
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'runtime'))
+from research_cloakbrowser import existing_browser, find_python
 
 
 def parse_title(title: str) -> tuple[str | None, str | None]:
@@ -145,16 +137,20 @@ def main(argv: list[str] | None = None) -> int:
     if not re.fullmatch(r"[a-z0-9._]{1,30}", username):
         raise SystemExit("instagram username required")
     out = Path(args.output_dir).resolve(); out.mkdir(parents=True, exist_ok=True)
-    py = find_python()
+    import importlib.util
+    py = find_python() or (sys.executable if importlib.util.find_spec('cloakbrowser') else '')
+    exe = existing_browser()
     payload: dict[str, Any] = {}
     err = None
-    if not py:
+    if not py or not exe:
         err = "CLOAKBROWSER_UNAVAILABLE"
     else:
         with tempfile.TemporaryDirectory(prefix="ig-profile-") as td:
             runner = Path(td) / "runner.py"; runner.write_text(RUNNER, encoding="utf-8")
             try:
-                proc = subprocess.run([py, str(runner), username], capture_output=True, text=True,
+                env = {k:v for k,v in os.environ.items() if k.upper() in ('PATH','TEMP','TMP','SYSTEMROOT','WINDIR')}
+                env.update(CLOAKBROWSER_EXE=str(exe), HOME=td, USERPROFILE=td, PYTHONUTF8='1')
+                proc = subprocess.run([py, str(runner), username], env=env, capture_output=True, text=True,
                                       encoding="utf-8", errors="replace", timeout=args.timeout)
                 raw = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ""
                 payload = json.loads(raw) if raw.startswith("{") else {}

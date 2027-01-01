@@ -1,8 +1,7 @@
 """Read a public Reddit post with a documented fallback chain.
 
 Try Reddit's own credential-free JSON endpoint first. Separately read the
-public Arctic Shift archive for the nested comment tree. If the direct JSON is
-challenged, use Agent Reach's read-only public web reader for the post body.
+public Arctic Shift archive for the nested comment tree. On a boundary, stop networking.
 Each route keeps its own receipt; no result is ever labelled complete.
 """
 from __future__ import annotations
@@ -75,7 +74,11 @@ def run(args):
         identifier = post_id(args.url)
     except ValueError:
         identifier = None
-    if identifier:
+    boundary = (direct_result or {}).get('status') == 'blocked' or (direct_result or {}).get('http_status') in (401,403,429)
+    if boundary:
+        archive_result = load(base / 'arctic-shift-archive' / 'reddit-archive-result.json')
+        archive_meta['status'] = 'local_only' if archive_result else 'skipped_boundary'
+    elif identifier:
         archive_dir = base / "arctic-shift-archive"
         archive_dir.mkdir(exist_ok=True)
         archive = invoke(scripts / "research_reddit_archive.py",
@@ -89,6 +92,11 @@ def run(args):
             "roots": (archive_result or {}).get("roots_returned"),
             "comments": (archive_result or {}).get("comments_returned"),
         }
+    if archive_result and (not identifier or archive_result.get('post_id') != identifier):
+        archive_result = None
+        archive_meta = {'stage':'arctic_shift_archive', 'status':'identity_mismatch'}
+    if archive_result and (archive_result.get('status') == 'blocked' or archive_result.get('http_status') in (401,403,429)):
+        boundary = True
     attempts.append(archive_meta)
     if selected and archive_result and archive_result.get("status") == "ok":
         selected["archive_comments"] = {
@@ -99,19 +107,23 @@ def run(args):
         }
 
     if direct["returncode"] != 0 or not direct_result or direct_result.get("status") not in {"ok", "read"}:
-        fallback_dir = base / "agent-reach-web-read"
-        fallback_dir.mkdir(exist_ok=True)
-        fallback = invoke(scripts / "research_agent_reach.py",
-                          ["--platform", "web", "--action", "read", "--input", args.url,
-                           "--timeout", str(args.timeout), "--output-dir", str(fallback_dir)],
-                          fallback_dir)
-        fallback_result = load(fallback_dir / "agent-reach-result.json")
-        attempts.append({"stage": "agent_reach_web_read", "returncode": fallback["returncode"],
-                         "result_status": (fallback_result or {}).get("status")})
+        # Compatibility with saved receipts only. Never start a CLI or browser here.
+        old = base / 'agent-reach-web-read' / 'agent-reach-result.json'
+        fallback_result = load(old) if not boundary else None
+        if fallback_result and (fallback_result.get('status') != 'ok' or not any(
+                isinstance(row, dict) and row.get('url') == args.url for row in fallback_result.get('items', []))):
+            fallback_result = None
+        archived = bool(fallback_result)
+        if not boundary and not fallback_result and direct.get('returncode') != 0 and identifier:
+            fallback_dir = base / 'web-public'
+            fallback = invoke(scripts.parent / 'web' / 'research_web_public.py',
+                              ['--url', args.url, '--timeout', str(args.timeout), '--output-dir', str(fallback_dir)], fallback_dir)
+            fallback_result = load(fallback_dir / 'result.json') if not fallback['returncode'] else None
+            attempts.append({'stage': 'web_public', 'returncode': fallback['returncode']})
         items = [row for row in ((fallback_result or {}).get("items") or [])
-                 if isinstance(row, dict) and row.get("text")]
+                 if isinstance(row, dict) and row.get("text") and row.get("url") == args.url]
         if items:
-            selected = {"route": "agent_reach_public_web_read",
+            selected = {"route": "agent_reach_public_web_read" if archived else "web_public",
                         "items": [{"url": row.get("url"), "text": row.get("text")} for row in items],
                         "backend": (fallback_result or {}).get("backend")}
             if archive_result and archive_result.get("status") == "ok":
@@ -132,6 +144,7 @@ def run(args):
         "schema": SCHEMA, "retrieved_at": utc_now(), "url": args.url,
         "status": "ok" if selected else "failed",
         "selected": selected, "attempts": attempts,
+        "stop_reason": "PLATFORM_BLOCKED" if boundary else None,
         "complete": False,
         "limitations": [
             "Public reader results and archive snapshots are bounded; a reported comment count is not proof of full-tree coverage.",

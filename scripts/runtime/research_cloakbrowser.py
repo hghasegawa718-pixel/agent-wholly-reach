@@ -83,12 +83,31 @@ def utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def existing_browser():
+    """Resolve installed executables only. Do not install or open any profile."""
+    for key in ('DEEP_RESEARCH_CLOAKBROWSER_EXE', 'CLOAKBROWSER_EXE'):
+        if os.environ.get(key) and Path(os.environ[key]).is_file():
+            return Path(os.environ[key])
+    for root in (_SKILL_ROOT, _SKILL_ROOT.parent / 'deep-research-loop'):
+        exe = root / 'vendor/browser/chromium/chrome.exe'
+        if exe.is_file():
+            return exe
+    try:
+        home = Path.home()
+    except RuntimeError:
+        return None
+    return next(iter(sorted((home / '.agent-reach/cloak-binaries').glob('chromium-*/chrome.exe'), reverse=True)), None)
+
+
 def find_python() -> str:
     """Return a python in the cloakbrowser venv, or empty string."""
     explicit = os.environ.get("CLOAKBROWSER_PYTHON", "").strip()
     if explicit and Path(explicit).is_file():
         return explicit
-    home = Path.home()
+    try:
+        home = Path.home()
+    except RuntimeError:
+        return ''
     candidates = [
         home / ".agent-reach" / "tools" / "cloakbrowser" / "venv" / "Scripts" / "python.exe",
         home / ".agent-reach" / "tools" / "cloakbrowser" / "venv" / "bin" / "python",

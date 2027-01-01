@@ -15,7 +15,8 @@
     "review_submit": "python scripts/drl.py cworkbench --call review_submit --payload -",
     "review_start": "independent reviewer process",
     "binding_source": "generic-cli-host-bind",
-    "next": "Use an isolated independent reviewer process with the issued prompt. Set DRL_WORKBENCH_ROLE=reviewer only in the reviewer process; pass JSON on stdin. Do not search journals. Unless a trusted host hook auto-binds the ticket, use python scripts/drl.py cworkbench --call review_bind --payload - with the real reviewer session ID before reading the snapshot or submitting. If unavailable, leave the review pending."
+    "next": "Use an isolated independent reviewer process with the issued prompt. Set DRL_WORKBENCH_ROLE=reviewer only in the reviewer process; pass JSON on stdin. Do not search journals. Unless a trusted host hook auto-binds the ticket, use python scripts/drl.py cworkbench --call review_bind --payload - with the real reviewer session ID before reading the snapshot or submitting. If unavailable, leave the review pending.",
+    "search": "python scripts/drl.py cworkbench --call search --payload -"
   },
   "enforcement_level": "advisory",
   "e2e_evidence": "none"

@@ -171,31 +171,11 @@ def _node_modules() -> Path:
 
 
 def _cloak_exe() -> Path:
-    try:
-        from research_agent_reach_setup import find_browser
-        found = find_browser()
-        if found:
-            return Path(found)
-    except Exception:
-        pass
-    from _safe_extract import safe_extract_zip, user_cache_dir
-    base = user_cache_dir("cloak-browser")
-    candidate = base / "chrome.exe"
-    if not candidate.is_file():
-        archive = SKILL_ROOT / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip"
-        if not archive.is_file():
-            for cand in (
-                SKILL_ROOT.parent / "deep-research-loop" / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip",
-                Path.home() / ".codex" / "skills" / "deep-research-loop" / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip",
-            ):
-                if cand.is_file():
-                    archive = cand
-                    break
-        if archive.is_file():
-            safe_extract_zip(archive, base, ready_marker="chrome.exe")
-    if not candidate.is_file():
-        raise RuntimeError("cloak_browser_unavailable")
-    return candidate
+    from research_cloakbrowser import existing_browser
+    path = existing_browser()
+    if not path:
+        raise RuntimeError('cloak_browser_unavailable')
+    return path
 
 
 def run(args: argparse.Namespace) -> int:

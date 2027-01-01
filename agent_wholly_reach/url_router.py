@@ -41,14 +41,10 @@ BODY_READERS: dict[str, tuple[str, ...]] = {
     "reddit.com": ("reddit_post_body",),
     # GitHub and V2EX expose anonymous JSON APIs; both sit in the body lane because what they
     # return is content (repo metadata + README, topic body), not comments.
-    # YouTube: subtitle/transcript via yt-dlp (cookie-aware) or Invidious mirrors.
-    # Note: in the current environment every path is gated (see
-    # references/youtube-subtitle-diagnosis.md); the rung stays registered so a cookie file
-    # or a future yt-dlp fix takes effect without a code change.
-    "youtube.com": ("youtube_subtitle",),
-    "youtu.be": ("youtube_subtitle",),
+    # Video detail is separate from the explicitly requested subtitle track.
+    "youtube.com": ("youtube_video",),
+    "youtu.be": ("youtube_video",),
     "github.com": ("github",),
-    # Xueqiu: quote/search/hot_stocks via the anonymous xq_a_token bootstrap.
     "xueqiu.com": ("xueqiu",),
     "v2ex.com": ("v2ex",),
     "redd.it": ("reddit_post_body",),
@@ -106,7 +102,8 @@ PATH_BODY: tuple[tuple[str, tuple[str, ...]], ...] = (
     # while research_zhihu_question reads .RichText out of the hydrated DOM (measured: 4 items,
     # ok=True, despite the document request answering 403).
     (r"^https?://(?:www\.)?zhihu\.com/question/\d+", ("zhihu_question", "zhihu_question_answer_corpus")),
-    (r"^https?://(?:www\.)?bilibili\.com/(?:video|read)/",
+    (r"^https?://(?:www\.)?bilibili\.com/video/", ("bilibili_video",)),
+    (r"^https?://(?:www\.)?bilibili\.com/read/",
      ("bilibili_article_media", "bilibili_article")),
     (r"^https?://(?:www\.)?xiaohongshu\.com/explore/", ("xhs_ssr_note", "xhs_ssr_state")),
     (r"^https?://mp\.weixin\.qq\.com/", ("wechat_mp_article",)),
@@ -125,6 +122,51 @@ PATH_COMMENT: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"^https?://(?:www\.)?instagram\.com/", ("instagram_anon_comments",)),
     (r"^https?://(?:www\.)?facebook\.com/", ("facebook_permalink_comments",)),
 )
+
+
+def public_target(url):
+    """Exact objects only. Keep post, listing, profile and video lanes distinct."""
+    try:
+        p = urlsplit(url if '://' in url else 'https://' + url)
+        if p.scheme not in ('http', 'https') or p.username is not None or p.port not in (None, 443):
+            return None
+    except ValueError:
+        return None
+    host = (p.hostname or '').lower()
+    if host in ('www.instagram.com','instagram.com'):
+        name = p.path.strip('/').lower()
+        if (re.fullmatch(r'[a-z0-9_][a-z0-9_.]{0,29}',name) and '..' not in name and
+                name not in {'accounts','p','reel','reels','direct','explore','stories','login','challenge','web','about'}):
+            return 'instagram_union',['--action','profile','--username',name]
+    if host in ('x.com','www.x.com','twitter.com','www.twitter.com'):
+        name = p.path.strip('/').lower()
+        if re.fullmatch('[a-z0-9_]{1,15}',name) and name not in {'i','home','explore','search','login','settings','notifications','messages','intent','compose','signup','account','share','hashtag','tos','privacy'}:
+            return 'x_union',['--action','profile','--username',name]
+    if host in ('xiaohongshu.com','www.xiaohongshu.com') and re.fullmatch(r'/(?:explore|discovery/item|search_result)/[0-9a-f]{24}/?',p.path):
+        return 'xhs_union',['--action','read','--url','https://www.xiaohongshu.com'+p.path]
+    for domain, pattern, channel in (
+        ('redd.it', r'/[A-Za-z0-9]{4,20}/?', 'reddit_public'),
+        ('reddit.com', r'/comments/[A-Za-z0-9]{4,20}/?', 'reddit_public'),
+        ('github.com', r'/[\w.-]+/[\w.-]+(?:/(?:issues|pull)/\d+)?/?', 'github_public'),
+        ('reddit.com', r'/r/[a-zA-Z0-9_]+/comments/[a-zA-Z0-9]+(?:/[^/]*)?/?', 'reddit_public'),
+        ('b23.tv', r'/[A-Za-z0-9_-]{1,64}/?', 'bilibili_video'),
+        ('v2ex.com', r'/(?:t/[0-9]+|(?:member|go)/[\w.-]+)/?', 'v2ex'),
+        ('xueqiu.com', r'/S/[^/]+/?', 'xueqiu'),
+        ('linkedin.com', r'/jobs/view/[^/]+/?', 'linkedin_jobs'),
+        ('zhipin.com', r'/job_detail/[^/]+\.html', 'boss_jobs'),
+        ('facebook.com', r'/[A-Za-z0-9.]+/?', 'facebook'),
+        ('bilibili.com', r'/video/(?:BV[\w]{10}|av\d+)/?', 'bilibili_video'),
+        ('youtube.com', r'/(?:watch|(?:shorts|embed|live)/[\w-]{11})/?', 'youtube_video'),
+        ('youtu.be', r'/[\w-]{11}/?', 'youtube_video'),
+    ):
+        if (host == domain or host.endswith('.' + domain)) and re.fullmatch(pattern, p.path):
+            return channel, ['--url', p._replace(scheme='https').geturl()]
+    if host in ('www.v2ex.com', 'v2ex.com') and p.path in ('', '/') and p.query == 'tab=hot':
+        return 'v2ex', []
+    sub = re.fullmatch(r'/r/([a-zA-Z0-9_]{2,21})/?', p.path)
+    if sub and host in ('reddit.com', 'www.reddit.com', 'old.reddit.com'):
+        return 'reddit_public', ['--subreddit', sub[1]]
+    return None
 
 
 def _runnable(names: list[str]) -> list[str]:
@@ -163,6 +205,10 @@ def _match(url: str, path_rules, host_rules: dict[str, tuple[str, ...]]) -> list
 
 def body_adapters(url: str) -> list[str]:
     """Adapters that can return the page's own text for this URL."""
+    target = public_target(url)
+    if target:
+        from .channels import by_name
+        return [by_name(target[0]).script.removeprefix('research_').removesuffix('.py')]
     return _match(url, PATH_BODY, BODY_READERS)
 
 

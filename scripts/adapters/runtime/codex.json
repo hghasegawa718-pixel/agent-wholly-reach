@@ -15,7 +15,8 @@
     "review_submit": "mcp__drlrev__review_submit",
     "review_start": "spawn_agent",
     "binding_source": "codex-host-bind",
-    "next": "Use an isolated spawn_agent with the issued prompt. Unless a trusted host hook binds the ticket, use mcp__drl__review_bind with the real reviewer session ID before reading the snapshot or submitting. If unavailable, leave the review pending."
+    "next": "Use an isolated spawn_agent with the issued prompt. Unless a trusted host hook binds the ticket, use mcp__drl__review_bind with the real reviewer session ID before reading the snapshot or submitting. If unavailable, leave the review pending.",
+    "search": "mcp__drl__search"
   },
   "enforcement_level": "advisory",
   "e2e_evidence": "none"

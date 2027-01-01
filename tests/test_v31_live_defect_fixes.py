@@ -74,7 +74,7 @@ def test_find_parallel_aggregation_and_markdown_export(capsys):
         return ([], {"platform": plat, "status": "empty", "count": 0,
                      "stop_reason": "LOGIN_REQUIRED", "elapsed_seconds": 0.2})
 
-    with mock.patch.object(cli, "_find_one_platform", side_effect=fake_one):
+    with mock.patch.object(cli, "_find_aggregate", side_effect=fake_one):
         rc = cli.main(["find", "TAITO 初音", "--platforms", "bilibili,weibo", "--format", "json"])
     assert rc == 0
     out = json.loads(capsys.readouterr().out)

@@ -21,7 +21,7 @@ def test_default_find_expands_to_every_registered_platform(capsys):
         calls.append(plat)
         return [], {"platform": plat, "status": "empty", "count": 0,
                     "stop_reason": "EMPTY", "elapsed_seconds": 0.0}
-    with mock.patch.object(cli, "_find_one_platform", side_effect=fake_one):
+    with mock.patch.object(cli, "_find_aggregate", side_effect=fake_one):
         cli.main(["find", "静音键盘", "--format", "json"])
     out = json.loads(capsys.readouterr().out)
     assert set(out["platforms"]) == set(bk.available_platforms())
