@@ -127,10 +127,8 @@ def _python_package(distribution: str, module: str) -> dict:
         present = spec is not None
         version = importlib.metadata.version(distribution) if present else ''
         origin = Path(spec.origin).resolve() if present and spec.origin else None
-        vendor = (Path(__file__).resolve().parents[1] / 'vendor' / 'python').resolve()
-        bundled = bool(origin and origin.is_relative_to(vendor))
-        return {'ok': present, 'detail': (version or ('installed' if present else 'not installed')) + (' [bundled]' if bundled else ''),
-                'source': 'bundled' if bundled else 'python'}
+        return {'ok': present, 'detail': version or ('installed' if present else 'not installed'),
+                'source': 'python', 'origin': str(origin) if origin else None}
     except (ImportError, ValueError, OSError) as exc:
         return {'ok': False, 'detail': type(exc).__name__, 'source': 'python'}
 
@@ -147,8 +145,8 @@ def _runtime_health(name: str) -> dict:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         result = module.health()
-        return {'ok': bool(result.get('ok')), 'source': 'bundled' if result.get('ok') else 'runtime-health',
-                'detail': 'bundled local dependency health verified' if result.get('ok') else str(result.get('hint') or result.get('error') or 'not ready')[:160]}
+        return {'ok': bool(result.get('ok')), 'source': 'runtime-health',
+                'detail': 'local dependency health verified' if result.get('ok') else str(result.get('hint') or result.get('error') or 'not ready')[:160]}
     except Exception as exc:
         return {'ok': False, 'detail': type(exc).__name__, 'source': 'runtime-health'}
 
@@ -199,11 +197,7 @@ def _tool(name: str, version_flag: str, required_for: str) -> dict:
     row = {"name": name, "required_for": required_for, "ok": False}
     if restricted_host():
         return {**row, "source": "restricted", "detail": "external processes disabled"}
-    own = Path(__file__).resolve().parents[1]
-    source, argv = rt.resolve(name, own)
-    if source == 'managed' and any(Path(part).is_absolute() and Path(part).resolve().is_relative_to((own / 'assets').resolve())
-                                  for part in argv if isinstance(part, str)):
-        source = 'bundled'
+    source, argv = rt.resolve(name, Path(__file__).resolve().parents[1])
     row["source"] = source
     if not argv:
         return {**row, "detail": "no compatible runtime found"}
@@ -254,6 +248,22 @@ def checks() -> list[dict]:
          "detail": "OPTIONAL: alternative scraping tier; Crawl4AI/Jina are already available. "
                    "present/absent only; value never read"},
     ]
+    # General-purpose runtimes are deliberately not bundled.  The doctor is
+    # read-only: it reports what is missing and where an agent can fetch the
+    # current native release before re-running the diagnostic.
+    latest = {
+        'node': 'https://nodejs.org/dist/index.json',
+        'ffmpeg': 'https://github.com/BtbN/FFmpeg-Builds/releases/latest',
+        'ffprobe': 'https://github.com/BtbN/FFmpeg-Builds/releases/latest',
+        'tesseract': 'https://github.com/tesseract-ocr/tesseract/releases/latest',
+        'python requests': 'https://github.com/psf/requests/releases/latest',
+        'python pillow': 'https://github.com/python-pillow/Pillow/releases/latest',
+        'node mdream': 'https://github.com/harlan-zw/mdream/releases/latest',
+        'node crawlee': 'https://github.com/apify/crawlee/releases/latest',
+    }
+    for row in rows:
+        if row['name'] in latest:
+            row['fetch_latest'] = latest[row['name']]
     try:
         from . import auth as _auth
         status = _auth.status()

@@ -4,7 +4,7 @@
   "cards": [
     {
       "path": "agent_wholly_reach/__init__.py",
-      "sha256": "a2d2b85848540117457248f3a95b0f5d98e8185a412389db612637454297d340",
+      "sha256": "d2a5c78d30f5eba3caf97fb3fd9f49a24070d744dbca3e5b4985cd54b2ac4b26",
       "scope": "package",
       "role": "support",
       "purpose": "Agent Wholly Reach - unified read-only CLI over social, primary-source, and quantitative routes.",
@@ -363,7 +363,7 @@
     },
     {
       "path": "agent_wholly_reach/doctor.py",
-      "sha256": "03c708fbd8a02dbe2d2dc46f59fd78b364725f3bbe48341003e5611e6b118009",
+      "sha256": "07e8f8e36c916004fa3d3dbf6890d19e36729ab37c6853d2c50ce4369f4ae579",
       "scope": "package",
       "role": "support",
       "purpose": "Report local tool versions and action readiness separately; explicit probes use offline fixtures.",
@@ -875,7 +875,7 @@
     },
     {
       "path": "agent_wholly_reach/portable_runtime.py",
-      "sha256": "910f951aa48389e47607c4c39e4a2dfbf2f815ec83077fcfeec308d8a526f16c",
+      "sha256": "abb15316bd54081152aabea401e8f4362cef21903bba4e2e81b3aeda93d24ec8",
       "scope": "package",
       "role": "support",
       "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
@@ -1699,7 +1699,7 @@
     },
     {
       "path": "scripts/_paths.py",
-      "sha256": "e9cf897ca78cfef622862c393c63c1d9e8c48afc133c918fbec7af6f876b6115",
+      "sha256": "fefbb079847942b0c64a5d50e5ab296e107fb30dc10b9d05796d0da7532de207",
       "scope": "root",
       "role": "support",
       "purpose": "Shared script locator: resolves research_*.py under the scripts tree.",

@@ -109,22 +109,6 @@ _MEDIA_LINUX = {
     'whisper-cli': ('asr/whisper-linux-x64/whisper-cli',
                     '83dc7b79be42a240583f83ee7f8ebfe7b5e06b527a8f217c18a1d4101d215dff'),
 }
-# Complete x64 bundles inside each skill. Linux wrappers point at the packaged
-# rpath-free binaries and packaged shared library directory; core glibc stays OS.
-# Only pinned entry points are trusted; explicit AWR_* overrides still win.
-_BUNDLED_X64 = {
-    ('windows', 'x64'): {
-        'node': ('bundled/windows-x64/node/node.exe', '8490398f5e0082772dfb0ae5a6ebdff98a97696a20cb9778b4f82eec79b6d0a1'),
-        'ffmpeg': ('bundled/windows-x64/ffmpeg/bin/ffmpeg.exe', '589e50b766d251afdf181dd664d40bd94407e200b019989fd7468c7d118a28d0'),
-        'ffprobe': ('bundled/windows-x64/ffmpeg/bin/ffprobe.exe', '02264dfa4f56baaa31e443ece8aa16d397f6b008200e7fd184d22b9009e75fd3'),
-    },
-    ('linux', 'x64'): {
-        'node': ('bundled/linux-x64/node/node', '2f822d544601dfff107f57d945b649d15c5bf6302595735a6bd9cdc7ee9669bd'),
-        'ffmpeg': ('bundled/linux-x64/ffmpeg/bin/ffmpeg', 'f6a2f8037bdc4d1accab3936a4b3499eaca457547b969099e2c490eb473381de'),
-        'ffprobe': ('bundled/linux-x64/ffprobe/bin/ffprobe', '26c544c86565a68a2e13fce9396f47bc7b0671b31d113a3e2a24a10be3f68402'),
-        'tesseract': ('bundled/linux-x64/tesseract/bin/tesseract', '6e18711eb82cf409af238b7ce12d42225b51fea43f668534956f5b5b66b595c7'),
-    },
-}
 _LANG = {
     'eng': '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2',
     'chi_sim': 'a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730',
@@ -304,12 +288,6 @@ def resolve(name, root, system=None):
             if os_id != 'windows' and sys.executable:
                 return 'managed', [sys.executable, '-I', str(local)]
     key = 'AWR_' + name.upper().replace('-', '_')
-    packed = _BUNDLED_X64.get(system, {}).get(name)
-    if packed and key not in os.environ:
-        relative, pin = packed
-        path = assets / relative
-        if _pinned(path, pin) and _usable(path, system):
-            return 'bundled', [str(path)]
     if name in (*_MEDIA, 'node', 'chrome', 'edge') and key in os.environ:
         candidates = [('configured', Path(os.environ[key]))]
     else:
