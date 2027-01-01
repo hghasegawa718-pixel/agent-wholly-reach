@@ -19,46 +19,19 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import MissingRuntime, node_browser_env, node_modules
 
-import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCHEMA = "research-zhihu-question-hot-comments-v1"
-RUNTIME_ZIP = (HERE.parent / "assets/agent-reach/runtime-tools/playwright-node-modules.zip").resolve()
 RUNNER = HERE / "research_zhihu_question_hot_comments.mjs"
 
 
 def utc_now() -> str:
     import datetime
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
-
-
-def find_node() -> str:
-    candidate = shutil.which("node")
-    if candidate:
-        return candidate
-    known = Path("C:/Program Files/nodejs/node.exe")
-    if known.is_file():
-        return str(known)
-    raise RuntimeError("node_runtime_required")
-
-
-def node_modules_dir() -> tuple[str, object | None]:
-    existing = os.environ.get("NODE_PATH")
-    if existing and (Path(existing) / "playwright" / "index.js").is_file():
-        return existing, None
-    if not RUNTIME_ZIP.is_file():
-        raise RuntimeError("bundled_playwright_runtime_missing")
-    temporary = tempfile.TemporaryDirectory(prefix="zhihu-hot-playwright-")
-    with zipfile.ZipFile(RUNTIME_ZIP) as archive:
-        for name in archive.namelist():
-            if name.startswith("node_modules/") and not name.endswith("/"):
-                target = Path(temporary.name) / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(name) as source, target.open("wb") as sink:
-                    shutil.copyfileobj(source, sink)
-    return str(Path(temporary.name) / "node_modules"), temporary
 
 
 def run(args: argparse.Namespace) -> int:
@@ -68,18 +41,16 @@ def run(args: argparse.Namespace) -> int:
         print(json.dumps({"schema": SCHEMA, "ok": False,
                           "error": "output_directory_must_be_empty"}, ensure_ascii=False))
         return 2
-    modules, temporary = node_modules_dir()
     try:
-        env = os.environ.copy()
-        env["NODE_PATH"] = modules
-        completed = subprocess.run(
-            [find_node(), str(RUNNER), args.url, str(out)],
-            env=env, capture_output=True, text=True, timeout=args.timeout,
-            encoding="utf-8", errors="replace",
-        )
-    finally:
-        if temporary is not None:
-            temporary.cleanup()
+        node, env = node_browser_env()
+    except MissingRuntime as exc:
+        print(json.dumps({"schema": SCHEMA, "ok": False, "error": str(exc)}))
+        return 2
+    completed = subprocess.run(
+        [node, str(RUNNER), args.url, str(out)],
+        env=env, capture_output=True, text=True, timeout=args.timeout,
+        encoding="utf-8", errors="replace",
+    )
     try:
         summary = json.loads(completed.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -121,3 +92,7 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def node_modules_dir():
+    return node_modules()

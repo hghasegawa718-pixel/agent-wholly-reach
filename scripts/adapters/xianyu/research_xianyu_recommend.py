@@ -19,6 +19,7 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import MissingRuntime, node_browser_env
 
 import argparse, datetime, hashlib, json, pathlib, subprocess, sys
 SCHEMA = "research-xianyu-recommend-v1"
@@ -40,7 +41,12 @@ def main(argv=None):
     cfg = {"item_id": a.item_id, "timeout": a.timeout * 1000, "scrolls": a.scrolls, "headless": a.headless}
     cfg_path = out / "browser-config.json"
     cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    proc = subprocess.run(["node", str(mjs), str(cfg_path)], capture_output=True, text=True,
+    try:
+        node, env = node_browser_env()
+    except MissingRuntime as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": str(exc)}))
+        return 2
+    proc = subprocess.run([node, str(mjs), str(cfg_path)], env=env, capture_output=True, text=True,
                           encoding="utf-8", timeout=a.timeout + 90)
     raw = proc.stdout.strip()
     (out / "browser-raw.json").write_text(raw + "\n", encoding="utf-8")
@@ -51,6 +57,7 @@ def main(argv=None):
     cards = payload.get("cards") or []
     result = {"schema": SCHEMA, "retrieved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "status": "ok" if cards else "failed", "seed_item_id": a.item_id,
+        "error": payload.get("error") or ("browser_runner_failed" if proc.returncode else None),
         "browser_url": payload.get("url"), "page_title": payload.get("title"),
         "cards": cards, "card_count": len(cards), "complete": False,
         "authentication": "anonymous_fresh_browser_context",
@@ -59,7 +66,7 @@ def main(argv=None):
                         "Card title/price/want/seller are UI hints; use research_xianyu_item_mtop.py for detail",
                         "Search page and search API still return login/security challenges"]}
     marker.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"schema": SCHEMA, "status": result["status"], "card_count": len(cards)}))
+    print(json.dumps({"schema": SCHEMA, "status": result["status"], "card_count": len(cards), "error": result["error"]}))
     return 0 if cards else 2
 if __name__ == "__main__":
     raise SystemExit(main())

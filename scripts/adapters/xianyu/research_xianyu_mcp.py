@@ -19,12 +19,14 @@ import argparse
 import datetime
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _browser_runtime import MissingRuntime, browser_exe, native_path, node_exe, rt
 
 SCHEMA = "research-xianyu-mcp-v1"
 
@@ -48,14 +50,14 @@ def find_mcp_dir() -> str:
 
 
 def find_browser() -> str:
-    if os.environ.get("XIANYU_BROWSER_PATH"):
-        return os.environ["XIANYU_BROWSER_PATH"]
-    for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-              r"C:\Program Files\Google\Chrome\Application\chrome.exe"):
-        if Path(p).is_file():
-            return p
-    return ""
+    if explicit := os.getenv("XIANYU_BROWSER_PATH"):
+        if rt.host()[0] == "termux":
+            return ""
+        return native_path(explicit)
+    try:
+        return str(browser_exe())
+    except MissingRuntime:
+        return ""
 
 
 def tool_for_mode(mode: str, query: str = "", item_id: str = "") -> tuple[str, dict[str, Any]]:
@@ -74,10 +76,11 @@ def tool_for_mode(mode: str, query: str = "", item_id: str = "") -> tuple[str, d
 
 def run_mcp(mode: str, query: str, limit: int, timeout_s: int, pages: int = 1, item_id: str = "") -> tuple[dict[str, Any] | None, str | None]:
     mcp_dir = find_mcp_dir()
-    node = shutil.which("node")
     if not mcp_dir:
         return None, "XIANYU_MCP_DIR_MISSING (clone alperien/xianyu-mcp and npm ci)"
-    if not node:
+    try:
+        node = node_exe()
+    except MissingRuntime:
         return None, "NODE_MISSING"
     tool, args = tool_for_mode(mode, query, item_id)
     args = dict(args)
@@ -93,10 +96,11 @@ def run_mcp(mode: str, query: str, limit: int, timeout_s: int, pages: int = 1, i
         args["query"] = query; args["pages"] = max(1, min(pages, 3)); args["timeout_s"] = max(15, min(timeout_s, 180))
     env = dict(os.environ)
     browser = find_browser()
-    if browser:
-        env["XIANYU_BROWSER_PATH"] = browser
-    if os.name == "nt" and not env.get("XIANYU_DISPLAY"):
-        env["XIANYU_DISPLAY"] = ":0"  # skip Linux Xvfb helper; Playwright launches windowed on Windows
+    if not browser:
+        return None, "BROWSER_MISSING (check XIANYU_BROWSER_PATH)"
+    env["XIANYU_BROWSER_PATH"] = browser
+    if sys.platform in ("win32", "darwin") and not env.get("XIANYU_DISPLAY"):
+        env["XIANYU_DISPLAY"] = ":0"  # skip Linux Xvfb helper; no Linux display helper on macOS or Windows
     env.setdefault("XIANYU_CALL_TIMEOUT_S", str(max(60, timeout_s + 15)))
     env.setdefault("XIANYU_SEARCH_BUDGET_S", str(max(30, timeout_s)))
     env.setdefault("XIANYU_RECOMMENDATIONS_BUDGET_S", "40")

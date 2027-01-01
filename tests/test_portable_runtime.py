@@ -119,3 +119,12 @@ def test_doctor_does_not_spawn_for_unavailable_tools(isolated, monkeypatch, os_i
     for tool in ('yt-dlp', 'ffmpeg', 'ffprobe', 'node'):
         assert rows[tool]['ok'] is False
         assert rows[tool]['source'] == source
+
+
+def test_bundled_linux_whisper_is_preferred_over_path(isolated, monkeypatch):
+    monkeypatch.delenv("AWR_WHISPER_CLI", raising=False)
+    monkeypatch.setattr(rt.shutil, "which", lambda *a, **kw: "/usr/bin/foreign-whisper-cli")
+    source, argv = rt.resolve("whisper-cli", ROOT, system=("linux", "x64"))
+    expected = ROOT / "assets/runtime-tools/asr/whisper-linux-x64/whisper-cli"
+    assert source == "bundled" and argv == [str(expected)]
+    assert expected.is_file() and rt.usable_executable(expected, ("linux", "x64"))

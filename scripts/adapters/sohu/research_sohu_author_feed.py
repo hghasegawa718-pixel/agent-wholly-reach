@@ -22,11 +22,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _browser_runtime import venv_interpreter
 
 SCHEMA = "research-sohu-author-feed-v1"
 RUNNER = r'''
@@ -89,20 +91,12 @@ finally:
 
 
 def find_python() -> str:
-    explicit = os.environ.get("CLOAKBROWSER_PYTHON", "").strip()
-    if explicit and Path(explicit).is_file():
-        return explicit
     home = Path.home()
-    candidates = [
-        home / ".agent-reach" / "tools" / "cloakbrowser" / "venv" / "Scripts" / "python.exe",
-        home / ".github" / "agent-reach" / "tools" / "cloakbrowser" / "venv" / "Scripts" / "python.exe",
-        home / ".agents" / "skills" / "agent-wholly-reach" / "tools" / "cloakbrowser" / "venv" / "Scripts" / "python.exe",
-        Path(r"C:\Users\hghas\.agent-reach\tools\cloakbrowser\venv\Scripts\python.exe"),
-    ]
-    for c in candidates:
-        if c.is_file():
-            return str(c)
-    return ""
+    return venv_interpreter(
+        "CLOAKBROWSER_PYTHON", home / ".agent-reach/tools/cloakbrowser/venv",
+        home / ".github/agent-reach/tools/cloakbrowser/venv",
+        home / ".agents/skills/agent-wholly-reach/tools/cloakbrowser/venv",
+    )
 
 
 def extract_items(pages: list[dict]) -> list[dict]:
@@ -142,7 +136,7 @@ def main(argv=None) -> int:
     out = Path(args.output_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     py = find_python()
-    pages, note = [], ""
+    pages, note = [], "" if py else "native Python venv missing; check CLOAKBROWSER_PYTHON"
     if py:
         with tempfile.TemporaryDirectory(prefix="sohu-author-") as td:
             runner = Path(td) / "runner.py"
@@ -169,8 +163,8 @@ def main(argv=None) -> int:
     d = (first.get("data") or {}) if isinstance(first, dict) else {}
     result = {
         "schema": SCHEMA,
-        "status": "ok" if items else "blocked",
-        "stop_reason": None if items else "WALL_SLIDER",
+        "status": "ok" if items else ("blocked" if py else "unavailable"),
+        "stop_reason": None if items else ("WALL_SLIDER" if py else "CLOAKBROWSER_UNAVAILABLE"),
         "note": note,
         "uid": args.uid,
         "pages_read": len(pages),

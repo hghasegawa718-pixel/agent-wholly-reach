@@ -4,9 +4,11 @@ from __future__ import annotations
 import os
 import json
 import sys
+import importlib.util
+import importlib.metadata
 from pathlib import Path
 
-from . import portable_runtime as rt
+from . import adapter_status as st, portable_runtime as rt
 
 try:
     import subprocess
@@ -40,6 +42,115 @@ def find_script(name: str) -> Path | None:
         if hits:
             return hits[0]
     return None
+
+
+def action_for(argv) -> str | None:
+    """Extract an adapter action, not a URL, query, or other argument value."""
+    action = None
+    for index, arg in enumerate(argv):
+        if arg == '--':
+            break
+        flag, sep, value = arg.partition('=')
+        if flag in ('--mode', '--action'):
+            action = value if sep else (argv[index + 1] if index + 1 < len(argv) else '')
+    if action is None and argv and not argv[0].startswith('-'):
+        action = argv[0]
+    return action or None
+
+
+def assess_script(target: Path | None, action=None, *, probe=False, roots=None, literal=False) -> dict:
+    """Assess the script actually selected, including explicit skill overrides."""
+    if target is None:
+        return {'status': 'MISSING_DEPENDENCY', 'reason': 'script_missing',
+                'missing': ['script'], 'evidence': []}
+    if restricted_host():
+        return {'status': 'UNSUPPORTED_PLATFORM', 'reason': 'external_processes_disabled',
+                'missing': [], 'evidence': []}
+    # Keep the original name for the assessor's symlink and containment checks.
+    path = target.absolute()
+    for root in (script_roots() if roots is None else roots):
+        directory = root.absolute()
+        if path.is_relative_to(directory):
+            skill = directory.parent
+            return st.assess(skill, path.relative_to(skill).as_posix(), action=action, probe=probe, literal=literal)
+    return {'status': 'UNVERIFIED', 'reason': 'outside_scripts_directory',
+            'missing': [], 'evidence': []}
+
+
+def assess_routes(rows, need=None, *, probe=False) -> tuple[list[dict], list[dict]]:
+    """Split actions before ranking routes. A usable read never certifies search."""
+    ready, unavailable = [], []
+    paths = {}
+    # Registry scripts use basenames; walk each root once, in find_script order.
+    from . import locate
+    names = {row['script'] for row in rows}
+    roots = script_roots() if names and locate.scripts_root() is not None else []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for name in names - paths.keys():
+            if (root / name).is_file():
+                paths[name] = root / name
+        for path in root.rglob('*.py'):
+            if path.name in names and path.is_file():
+                paths.setdefault(path.name, path)
+        if len(paths) == len(names):
+            break
+    cache = {}
+    for row in rows:
+        script = row['script']
+        target = paths.get(script)
+        actions = [need.lower()] if need else row['actions'] or [action_for(row.get('args', []))]
+        selected = []
+        for action in dict.fromkeys(actions):
+            key = (target, action)
+            if key not in cache:
+                cache[key] = assess_script(target, action, probe=probe, roots=roots, literal=True)
+            state = cache[key]
+            if state['status'] == 'READY':
+                selected.append(action)
+            else:
+                unavailable.append({**state, 'name': row['name'], 'script': script,
+                                    'action': action, 'script_present': target is not None})
+        if selected:
+            ready.append({**row, 'actions': [a for a in selected if a is not None],
+                          'status': 'READY', 'script_present': True})
+    return ready, unavailable
+
+
+def _python_package(distribution: str, module: str) -> dict:
+    """Discover an installed Python package without making network calls."""
+    if restricted_host():
+        return {'ok': False, 'detail': 'restricted', 'source': 'restricted'}
+    try:
+        spec = importlib.util.find_spec(module)
+        present = spec is not None
+        version = importlib.metadata.version(distribution) if present else ''
+        origin = Path(spec.origin).resolve() if present and spec.origin else None
+        vendor = (Path(__file__).resolve().parents[1] / 'vendor' / 'python').resolve()
+        bundled = bool(origin and origin.is_relative_to(vendor))
+        return {'ok': present, 'detail': (version or ('installed' if present else 'not installed')) + (' [bundled]' if bundled else ''),
+                'source': 'bundled' if bundled else 'python'}
+    except (ImportError, ValueError, OSError) as exc:
+        return {'ok': False, 'detail': type(exc).__name__, 'source': 'python'}
+
+
+def _runtime_health(name: str) -> dict:
+    """Run only the adapter's local dependency self-check (never remote input)."""
+    if restricted_host():
+        return {'ok': False, 'detail': 'restricted', 'source': 'restricted'}
+    path = Path(__file__).resolve().parents[1] / 'scripts/runtime' / ('research_' + name + '.py')
+    if not path.is_file():
+        return {'ok': False, 'detail': 'adapter missing', 'source': 'missing'}
+    try:
+        spec = importlib.util.spec_from_file_location('awr_doctor_health_' + name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        result = module.health()
+        return {'ok': bool(result.get('ok')), 'source': 'bundled' if result.get('ok') else 'runtime-health',
+                'detail': 'bundled local dependency health verified' if result.get('ok') else str(result.get('hint') or result.get('error') or 'not ready')[:160]}
+    except Exception as exc:
+        return {'ok': False, 'detail': type(exc).__name__, 'source': 'runtime-health'}
 
 
 def _version_tuple(text: str) -> tuple[int, ...]:
@@ -88,7 +199,11 @@ def _tool(name: str, version_flag: str, required_for: str) -> dict:
     row = {"name": name, "required_for": required_for, "ok": False}
     if restricted_host():
         return {**row, "source": "restricted", "detail": "external processes disabled"}
-    source, argv = rt.resolve(name, Path(__file__).resolve().parents[1])
+    own = Path(__file__).resolve().parents[1]
+    source, argv = rt.resolve(name, own)
+    if source == 'managed' and any(Path(part).is_absolute() and Path(part).resolve().is_relative_to((own / 'assets').resolve())
+                                  for part in argv if isinstance(part, str)):
+        source = 'bundled'
     row["source"] = source
     if not argv:
         return {**row, "detail": "no compatible runtime found"}
@@ -117,6 +232,15 @@ def checks() -> list[dict]:
         _tool("ffmpeg", "-version", "media processing"),
         _tool("ffprobe", "-version", "media inspection"),
         _tool("yt-dlp", "--version", "yt-dlp adapters"),
+        _tool("tesseract", "--version", "local OCR"),
+        _tool("whisper-cli", "--version", "local ASR (needs a verified ggml model)"),
+        {"name": "whisper model", "ok": bool(rt.whisper_model(Path(__file__).resolve().parents[1])),
+         "source": "bundled" if rt.whisper_model(Path(__file__).resolve().parents[1]) else "missing",
+         "detail": "verified ggml-base" if rt.whisper_model(Path(__file__).resolve().parents[1]) else "no compatible verified ggml model"},
+        {"name": "python requests", **_python_package("requests", "requests"), "required_for": "HTTP media adapter dependencies"},
+        {"name": "python pillow", **_python_package("pillow", "PIL.Image"), "required_for": "local OCR preprocessing"},
+        {"name": "node mdream", **_runtime_health("mdream"), "required_for": "HTML to Markdown conversion"},
+        {"name": "node crawlee", **_runtime_health("crawlee"), "required_for": "Crawlee 4 runtime compatibility"},
         {"name": "OPENROUTER_API_KEY", "ok": bool(os.environ.get("OPENROUTER_API_KEY")),
          "optional": True,
          "detail": "OPTIONAL: only for the openrouter LLM-assisted adapter; core reading "

@@ -1,4 +1,4 @@
-"""Read public Facebook posts, comments and reactions with the bundled fb CLI.
+"""Read public Facebook posts, comments and reactions with the verified fb CLI.
 
 The fb 0.3.0 binary reads Relay data that facebook.com ships to a signed-out
 browser. This adapter pins tier 0, uses a fresh per-run data directory, makes
@@ -31,8 +31,10 @@ import subprocess
 from typing import Any
 from urllib.parse import urlsplit
 
+from _special_cli import require_cli
+
 SCHEMA = "research-facebook-cli-v1"
-ASSET = _SKILL_ROOT / "assets/facebook-cli/fb.exe"
+ASSET = _SKILL_ROOT / "assets/facebook-cli/fb.exe"  # bundled asset location, never a PATH fallback
 FACEBOOK_HOSTS = {"www.facebook.com", "facebook.com", "m.facebook.com", "mbasic.facebook.com"}
 PROXY = re.compile(r"^https?://[^\s/]+:\d+$")
 
@@ -113,13 +115,10 @@ def main(argv=None) -> int:
         return 2
     try:
         url = validate_url(args.url)
+        cli = require_cli("fb", _SKILL_ROOT)
     except ValueError as exc:
         print(json.dumps({"schema": SCHEMA, "status": "failed",
                           "error": str(exc)}, ensure_ascii=True))
-        return 2
-    if not ASSET.is_file():
-        print(json.dumps({"schema": SCHEMA, "status": "failed",
-                          "error": "bundled_fb_binary_missing"}, ensure_ascii=True))
         return 2
     output.mkdir(parents=True, exist_ok=True)
     data_dir = output / "fb-data"
@@ -127,8 +126,10 @@ def main(argv=None) -> int:
     receipts = []
     try:
         for command in ("post", "comments", "reactions"):
-            receipts.append(invoke(ASSET, command, url, output, data_dir,
+            receipts.append(invoke(cli.path, command, url, output, data_dir,
                                    args.proxy, args.limit, args.timeout))
+            if cli.source == "configured" and receipts[-1]["error"]:
+                break
     except (OSError, subprocess.TimeoutExpired) as exc:
         result = {"schema": SCHEMA, "status": "failed", "url": url,
                   "error": {"code": type(exc).__name__}, "retrieved_at": utc_now(),
@@ -138,8 +139,9 @@ def main(argv=None) -> int:
         print(json.dumps(result, ensure_ascii=True))
         return 2
     post = first(receipts[0]["parsed"])
-    comments = receipts[1]["parsed"] if isinstance(receipts[1]["parsed"], list) else []
-    reactions = receipts[2]["parsed"] if isinstance(receipts[2]["parsed"], list) else []
+    groups = {r["command"]: r["parsed"] for r in receipts if isinstance(r["parsed"], list)}
+    comments = groups.get("comments", [])
+    reactions = groups.get("reactions", [])
     counts = post.get("counts") or {}
     errors = [{"command": row["command"], **row["error"]} for row in receipts if row["error"]]
     post_record = {
@@ -158,8 +160,9 @@ def main(argv=None) -> int:
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "url": url,
         "status": "ok" if post_record["id"] and not errors else "failed",
-        "tool": {"name": "bundled-facebook-cli-0.3.0", "read_only": True,
-                 "tier": 0, "binary_sha256": sha256(ASSET.read_bytes())},
+        "tool": {"name": f"{cli.source}-facebook-cli-{cli.version}", "read_only": True,
+                 "source": cli.source, "version": cli.version,
+                 "tier": 0, "binary_sha256": cli.sha256},
         "authentication": "none", "cookies_read": False,
         "data_directory": "per_run_local", "proxy_used": bool(args.proxy),
         "post": post_record, "comments": comment_rows,

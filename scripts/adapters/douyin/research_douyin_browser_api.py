@@ -34,6 +34,7 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 SKILL_ROOT = _SKILL_ROOT
 sys.path.insert(0, str(HERE))
+from _browser_runtime import MissingRuntime, browser_exe
 from research_xhs_browser import PW_MJS, _node_exe, _node_modules  # noqa: E402
 
 SCHEMA = "research-douyin-browser-api-v1"
@@ -126,16 +127,17 @@ def main(argv=None) -> int:
         return 2
     try:
         vid = video_id(args.url)
-        modules = _node_modules()
         node = _node_exe()
+        browser_path = str(browser_exe())
+        modules = _node_modules()
     except Exception as exc:
         print(json.dumps({"schema": SCHEMA, "status": "failed",
-                          "error": f"runtime_unavailable:{type(exc).__name__}"}, ensure_ascii=True))
+                          "error": str(exc) if isinstance(exc, MissingRuntime) else f"runtime_unavailable:{type(exc).__name__}"}, ensure_ascii=True))
         return 2
     out.mkdir(parents=True, exist_ok=True)
     js = FETCH_JS.replace("PAGES", str(args.pages)).replace("COUNT", str(args.count)).replace("AWEME_ID", json.dumps(vid))
     task = {"url": f"https://www.douyin.com/video/{vid}", "headless": True, "persist": False,
-            "waitUntil": "domcontentloaded", "timeout": args.timeout,
+            "waitUntil": "domcontentloaded", "timeout": args.timeout, "executablePath": browser_path,
             "actions": [{"type": "wait", "ms": args.wait_ms},
                         {"type": "evaluate", "js": js, "label": "comments"}],
             "extract": {"title": True, "url": True, "text": False}}

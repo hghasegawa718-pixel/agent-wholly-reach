@@ -1,6 +1,6 @@
 """Scrapy adapter - isolated Scrapy framework crawl for one URL (optional same-domain following).
 
-Runtime: vendor/runtime/scrapy/Lib/site-packages (isolated subprocess; no import into the main process).
+Runtime: a native scrapy environment (isolated subprocess; no import into the main process).
 Scrapy is a framework (BSD-3-Clause); this adapter runs a small generic Spider, captures each
 response's status/title/text plus basic HTML length, and never executes JavaScript itself.
 
@@ -29,35 +29,20 @@ while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
 _SKILL_ROOT = _ROOT.parent
 
 
-def _skill_roots() -> list[Path]:
-    roots = [_SKILL_ROOT]
-    cands = [
-        _SKILL_ROOT.parent / "deep-research-loop",
-        Path.home() / ".codex" / "skills" / "deep-research-loop",
-        Path.home() / ".agents" / "skills" / "deep-research-loop",
-    ]
-    for c in cands:
-        try:
-            if c.exists() and c.resolve() not in [x.resolve() for x in roots]:
-                roots.append(c)
-        except OSError:
-            pass
-    return roots
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach.native_packages import package_dir
 
 
 def runtime_dir() -> Path | None:
-    for base in _skill_roots():
-        for rel in ("vendor/runtime/scrapy/Lib/site-packages", "vendor/runtime/scrapy/site-packages"):
-            p = base / rel
-            if p.is_dir() and (p / "scrapy").is_dir():
-                return p
-    return None
+    return package_dir(_SKILL_ROOT, "scrapy")
 
 
 def _child_env(sp: Path) -> dict[str, str]:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
-    env["PYTHONPATH"] = str(sp) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env["PYTHONPATH"] = str(sp)
+    env["PYTHONNOUSERSITE"] = "1"
     env.setdefault("SCRAPY_SETTINGS_MODULE", "")
     return env
 
@@ -75,7 +60,7 @@ def health() -> dict[str, Any]:
     sp = runtime_dir()
     if sp is None:
         return {"ok": False, "error": "NEED_SETUP", "runtime": "scrapy",
-                "hint": "Install isolated Scrapy runtime into vendor/runtime/scrapy/Lib/site-packages"}
+                "hint": "Install isolated Scrapy runtime for the current Python interpreter"}
     version = _version(sp)
     return {"ok": bool(version), "runtime": str(sp), "scrapy_version": version,
             "optional_js": False}
@@ -176,7 +161,7 @@ def run(url: str, max_pages: int = 1, timeout: float = 30.0) -> dict[str, Any]:
     sp = runtime_dir()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     if sp is None:
-        return {"ok": False, "error": "NEED_SETUP", "hint": "vendor/runtime/scrapy not installed"}
+        return {"ok": False, "error": "NEED_SETUP", "hint": "native scrapy package not installed"}
     with tempfile.TemporaryDirectory(prefix="drl-scrapy-") as td:
         runner = Path(td) / "runner.py"
         out_file = Path(td) / "out.json"
@@ -189,6 +174,8 @@ def run(url: str, max_pages: int = 1, timeout: float = 30.0) -> dict[str, Any]:
                 cwd=td, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=max(30, int(timeout * max_pages + 20)),
             )
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "TIMEOUT", "target": url}
         try:

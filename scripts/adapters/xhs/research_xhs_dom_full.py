@@ -18,6 +18,8 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import (MissingRuntime, browser_exe as _cloak_exe,
+                              node_exe as _node_exe, node_modules as _node_modules)
 
 
 import argparse
@@ -29,15 +31,11 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
-import zipfile
 
 HERE = Path(__file__).resolve().parent
 SKILL_ROOT = _SKILL_ROOT
 sys.path.insert(0, str(HERE))
 PW_MJS = SKILL_ROOT / "assets" / "browser-bridge" / "pw.mjs"
-PW_ZIP = (SKILL_ROOT / "assets" / "agent-reach" / "runtime-tools"
-          / "playwright-node-modules.zip")
 SCHEMA = "research-xhs-dom-full-v1"
 
 DEEP_EXTRACT_JS = r"""(async (opts) => {
@@ -145,39 +143,6 @@ DEEP_EXTRACT_JS = r"""(async (opts) => {
 })(%s)"""
 
 
-def _node_exe() -> str:
-    import shutil
-    found = shutil.which("node")
-    if found:
-        return found
-    for candidate in (r"C:/Program Files/nodejs/node.exe", r"C:/Program Files (x86)/nodejs/node.exe"):
-        if Path(candidate).is_file():
-            return candidate
-    raise RuntimeError("node_not_found")
-
-
-def _node_modules() -> Path:
-    explicit = os.environ.get("PLAYWRIGHT_NODE_MODULES")
-    if explicit and (Path(explicit) / "playwright" / "package.json").is_file():
-        return Path(explicit)
-    from _safe_extract import safe_extract_zip, user_cache_dir
-    base = user_cache_dir("playwright-modules")
-    modules = base / "node_modules"
-    if not (modules / "playwright" / "package.json").is_file():
-        safe_extract_zip(PW_ZIP, base, ready_marker="node_modules/playwright/package.json")
-    if not (modules / "playwright" / "package.json").is_file():
-        raise RuntimeError("playwright_node_modules_unavailable")
-    return modules
-
-
-def _cloak_exe() -> Path:
-    from research_cloakbrowser import existing_browser
-    path = existing_browser()
-    if not path:
-        raise RuntimeError('cloak_browser_unavailable')
-    return path
-
-
 def run(args: argparse.Namespace) -> int:
     out = Path(args.output_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -198,11 +163,11 @@ def run(args: argparse.Namespace) -> int:
         ],
     }
     try:
-        modules = _node_modules()
-        node = _node_exe()
         cloak = _cloak_exe()
+        node = _node_exe()
+        modules = _node_modules()
     except Exception as exc:
-        result["error"] = f"runtime_unavailable:{type(exc).__name__}"
+        result["error"] = str(exc) if isinstance(exc, MissingRuntime) else f"runtime_unavailable:{type(exc).__name__}"
         (out / "xhs-dom-full-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"schema": SCHEMA, "status": "failed", "error": result["error"]}))
         return 2

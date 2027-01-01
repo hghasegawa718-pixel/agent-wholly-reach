@@ -12,13 +12,15 @@ import argparse
 import datetime
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _browser_runtime import venv_interpreter
 
 SCHEMA = "research-smzdm-search-v1"
 RUNNER = r'''
@@ -63,15 +65,7 @@ def now() -> str:
 
 
 def find_python() -> str:
-    explicit = os.environ.get("CLOAKBROWSER_PYTHON", "").strip()
-    if explicit and Path(explicit).is_file():
-        return explicit
-    home = Path.home()
-    for cand in (home / ".agent-reach/tools/cloakbrowser/venv/Scripts/python.exe",
-                 home / ".agent-reach/tools/cloakbrowser/venv/bin/python"):
-        if cand.is_file():
-            return str(cand)
-    return ""
+    return venv_interpreter("CLOAKBROWSER_PYTHON", Path.home() / ".agent-reach/tools/cloakbrowser/venv")
 
 
 def normalize_links(payload: dict[str, Any], limit: int) -> list[dict[str, Any]]:

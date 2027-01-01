@@ -1,4 +1,4 @@
-"""Read public TikTok metadata with the bundled tiktok-cli binary, anonymously.
+"""Read public TikTok metadata with the verified tiktok-cli binary, anonymously.
 
 Only documented read commands are exposed. The adapter never imports user
 cookies, browser profiles or login state. Signed CDN URLs and any site-issued
@@ -33,18 +33,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from _special_cli import require_cli
+
 SCHEMA = "research-tiktok-cli-v1"
-ASSET_DIR = _SKILL_ROOT / "assets" / "tiktok-cli"
-_BINARY_CANDIDATES = [
-    ASSET_DIR / "tt.exe",
-    _SKILL_ROOT / "assets" / "tiktok-cli-0.2.1" / "tt.exe",
-    _SKILL_ROOT.parent / "deep-research-loop" / "assets" / "tiktok-cli" / "tt.exe",
-    _SKILL_ROOT.parent / "deep-research-loop" / "assets" / "tiktok-cli-0.2.1" / "tt.exe",
-    Path.home() / ".codex" / "skills" / "deep-research-loop" / "assets" / "tiktok-cli" / "tt.exe",
-    Path.home() / ".codex" / "skills" / "deep-research-loop" / "assets" / "tiktok-cli-0.2.1" / "tt.exe",
-]
-BINARY = next((p for p in _BINARY_CANDIDATES if p.is_file() and (p.parent / "manifest.json").is_file()), ASSET_DIR / "tt.exe")
-MANIFEST = BINARY.parent / "manifest.json"
 MODES = {"video", "raw", "user", "posts", "comments", "replies", "search",
          "users", "hashtag", "sound", "trending", "discover"}
 ID_RE = re.compile(r"^[A-Za-z0-9_@\-]{1,120}$")
@@ -124,10 +115,11 @@ def parse_records(stdout: bytes) -> tuple[list[Any], int]:
 
 
 def build_command(mode: str, target: str | None, limit: int,
-                  timeout: int, data_dir: Path) -> list[str]:
+                  timeout: int, data_dir: Path, binary: Path | None = None) -> list[str]:
     if mode not in MODES:
         raise ValueError("unsupported_tiktok_cli_mode")
-    command = [str(BINARY), mode]
+    # The placeholder is for command previews only; run() passes a validated absolute path.
+    command = [str(binary) if binary else "<verified-tt>", mode]
     if target:
         command.append(target)
     command.extend(["-o", "jsonl", "--quiet", "--no-cache", "--retries", "0",
@@ -137,15 +129,11 @@ def build_command(mode: str, target: str | None, limit: int,
 
 
 def run(args: argparse.Namespace) -> int:
-    if not BINARY.is_file() or not MANIFEST.is_file():
-        raise ValueError("bundled_tiktok_cli_missing")
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    digest = sha256(BINARY.read_bytes())
-    if digest != manifest["binary_sha256"]:
-        raise ValueError("bundled_tiktok_cli_digest_mismatch")
     if args.mode not in MODES:
         raise ValueError("unsupported_tiktok_cli_mode")
     target = (args.target or "").strip() or None
+    if target and target.startswith("-"):
+        raise ValueError("invalid_target")
     id_only_modes = {"video", "raw", "comments", "replies"}
     if target and args.mode in id_only_modes and not ID_RE.fullmatch(target):
         raise ValueError("invalid_target")
@@ -158,11 +146,12 @@ def run(args: argparse.Namespace) -> int:
     output = Path(args.output_dir)
     if output.exists() and any(output.iterdir()):
         raise ValueError("output_directory_not_empty")
+    cli = require_cli("tt", _SKILL_ROOT)
     output.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="tt-cli-data-") as temp:
         data_dir = Path(temp)
-        command = build_command(args.mode, target, args.limit, args.timeout, data_dir)
+        command = build_command(args.mode, target, args.limit, args.timeout, data_dir, cli.path)
         env = os.environ.copy()
         for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy",
                     "ALL_PROXY", "all_proxy"):
@@ -187,20 +176,20 @@ def run(args: argparse.Namespace) -> int:
     text_err = stderr.decode("utf-8", "replace")
     walled = any(marker.lower() in text_err.lower() for marker in WAF_MARKERS)
     rows, unparsed = parse_records(stdout)
-    status = "ok" if completed.returncode == 0 and not timed_out else (
+    status = "ok" if completed.returncode == 0 and not timed_out and any(rows) and not walled else (
         "walled" if walled else "failed")
     result = {
         "schema": SCHEMA,
         "status": status,
         "retrieved_at": utc_now(),
-        "tool": {"name": manifest["name"], "version": manifest["version"],
-                 "commit": manifest["commit"], "sha256": digest,
-                 "license": manifest["license"], "upstream": manifest["upstream"]},
+        "tool": {"name": "tiktok-cli", "version": cli.version, "source": cli.source,
+                 "commit": cli.commit, "sha256": cli.sha256,
+                 "license": "Apache-2.0", "upstream": "https://github.com/tamnd/tiktok-cli"},
         "request": {"mode": args.mode, "target": target, "limit": args.limit,
                     "proxy_used": args.proxy is not None,
                     "credential": "none", "session_imported": False},
-        "command": ["<temp-data-dir>" if part == str(data_dir) else part
-                    for part in command],
+        "command": [cli.path.name] + ["<temp-data-dir>" if part == str(data_dir) else part
+                                      for part in command[1:]],
         "execution": {"returncode": completed.returncode, "timed_out": timed_out,
                       "stdout_bytes": len(stdout), "stdout_sha256": sha256(stdout),
                       "stderr_bytes": len(stderr), "stderr_sha256": sha256(stderr),

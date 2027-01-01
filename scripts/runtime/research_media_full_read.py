@@ -63,8 +63,6 @@ def is_image_url(url: str) -> bool:
 
 
 DIRECT_VIDEO_RE = re.compile(r"\.(?:mp4|webm|m4v|mov|avi|mkv|mp3|m4a|wav|ogg)(?:\?|$)", re.I)
-OCR_ROOT = _SKILL_ROOT / "assets" / "runtime-tools" / "ocr" / "tesseract"
-OCR_TESSDATA = OCR_ROOT / "tessdata"
 
 
 def utc_now() -> str:
@@ -119,28 +117,64 @@ def run_json(command: list[str], timeout: int) -> dict[str, Any]:
 
 
 def run_ocr(path: Path, languages: str, psm: int, timeout: int) -> dict[str, Any]:
-    """Extract visible text from a retained image with the bundled OCR runtime."""
-    exe = OCR_ROOT / ("tesseract.exe" if os.name == "nt" else "tesseract")
-    first_lang = languages.split("+", 1)[0]
-    if rt.restricted() or timeout <= 0 or not exe.is_file() or not (OCR_TESSDATA / (first_lang + ".traineddata")).is_file():
-        return {"status": "runtime_unavailable", "engine": "bundled_tesseract_5.5.3",
-                "languages": languages, "psm": psm}
-    command = [str(exe), str(path), "stdout", "--tessdata-dir", str(OCR_TESSDATA),
+    """Only use OCR when every requested language is available locally."""
+    source, command = rt.resolve("tesseract", _SKILL_ROOT)
+    data = rt.tessdata_dir(_SKILL_ROOT, languages) if command else None
+    engine = "bundled_tesseract_5.5.3" if source == "bundled" else "tesseract"
+    info = {"engine": engine, "source": source, "languages": languages, "psm": psm}
+    if timeout <= 0 or not command or data is None:
+        reason = "disabled" if timeout <= 0 else ("tesseract" if not command else "tessdata")
+        return {**info, "status": "runtime_unavailable", "reason": reason}
+    command = [*command, str(path), "stdout", "--tessdata-dir", str(data),
                "-l", languages, "--psm", str(psm)]
     env = os.environ.copy()
-    env["TESSDATA_PREFIX"] = str(OCR_TESSDATA)
+    env["TESSDATA_PREFIX"] = str(data)
     try:
         proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"status": "failed", "engine": "bundled_tesseract_5.5.3",
-                "languages": languages, "psm": psm, "error": type(exc).__name__}
+        return {**info, "status": "failed", "error": type(exc).__name__}
+    # Tesseract can exit zero after silently falling back to just one language.
+    if proc.returncode or "Failed loading language" in proc.stderr or "Error opening data file" in proc.stderr:
+        return {**info, "status": "failed", "error": "ocr_failed"}
     text = proc.stdout[:12000]
-    return {"status": "ok" if proc.returncode == 0 else "failed",
-            "engine": "bundled_tesseract_5.5.3", "languages": languages, "psm": psm,
+    return {**info, "status": "ok",
             "bytes": len(proc.stdout.encode("utf-8", errors="replace")),
             "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
             "text": text}
+
+
+def run_asr(audio_path: Path, ffmpeg: list[str], seconds: int, timeout: int) -> dict[str, Any]:
+    """Return optional fields only; missing/failed ASR never replaces pending review."""
+    if seconds <= 0 or timeout <= 0:
+        return {"asr_status": "disabled"}
+    source, command = rt.resolve("whisper-cli", _SKILL_ROOT)
+    model = rt.whisper_model(_SKILL_ROOT) if command else None
+    if not command or not model or not ffmpeg:
+        reason = "whisper-cli" if not command else ("whisper_model" if not model else "ffmpeg")
+        return {"asr_status": "runtime_unavailable", "asr_reason": reason}
+    out = audio_path.parent
+    wav = out / "audio-asr.wav"
+    text_path = out / "transcript.txt"
+    if wav.exists() or wav.is_symlink() or text_path.exists() or text_path.is_symlink():
+        return {"asr_status": "failed", "asr_reason": "existing_output"}
+    try:
+        subprocess.run([*ffmpeg, "-n", "-v", "error", "-t", str(seconds), "-i", str(audio_path),
+                        "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav)],
+                       capture_output=True, check=True, timeout=timeout)
+        if not wav.is_file() or wav.stat().st_size <= 44:
+            return {"asr_status": "failed", "asr_reason": "empty_audio"}
+        subprocess.run([*command, "-m", str(model), "-f", str(wav), "-l", "zh", "-otxt", "-of",
+                        str(text_path.with_suffix(""))], capture_output=True, check=True, timeout=timeout)
+        with text_path.open(encoding="utf-8", errors="replace") as stream:
+            text = stream.read(12000)
+        if not text.strip():
+            return {"asr_status": "failed", "asr_reason": "empty_transcript"}
+        return {"asr_status": "ok", "asr_source": source, "asr_model": model.name,
+                "asr_seconds": seconds, "transcription": text, "transcript_file": text_path.name,
+                "transcript_sha256": sha(text_path)}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"asr_status": "failed", "asr_reason": type(exc).__name__}
 
 
 def visual_review(out: Path, images: list[Path], videos: list[Path] | None = None,
@@ -243,7 +277,10 @@ def main(argv=None) -> int:
     video_dir = out / "downloaded"
     video_dir.mkdir(exist_ok=True)
     direct_media_path = None
-    local_direct = bool(args.local_file and Path(args.local_file).is_file())
+    if args.local_file and not Path(args.local_file).is_file():
+        print(json.dumps({"schema": SCHEMA, "ok": False, "error": "local_file_missing"}))
+        return 2
+    local_direct = bool(args.local_file)
     direct_url = bool(DIRECT_VIDEO_RE.search(urllib.parse.urlsplit(args.url).path))
     if local_direct or direct_url:
         if local_direct:
@@ -347,29 +384,7 @@ def main(argv=None) -> int:
                     audio = {"file": str(audio_path.relative_to(out)), "bytes": audio_path.stat().st_size,
                              "sha256": sha(audio_path), "transcription": "pending_agent_review",
                              "extraction": "aac_reencode"}
-                    asr_root = _SKILL_ROOT / "assets" / "runtime-tools" / "asr"
-                    cli = asr_root / "whisper" / "Release" / (
-                        "whisper-cli.exe" if os.name == "nt" else "whisper-cli")
-                    model = asr_root / "ggml-base.bin"
-                    if cli.is_file() and model.is_file() and args.asr_seconds > 0 and ffmpeg:
-                        wav = out / "audio-asr.wav"
-                        proc_asr = subprocess.run([*ffmpeg, "-y", "-v", "error", "-t", str(args.asr_seconds),
-                                                   "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(wav)],
-                                                  capture_output=True, text=True, encoding="utf-8",
-                                                  errors="replace", timeout=args.timeout)
-                        if proc_asr.returncode == 0 and wav.is_file():
-                            prefix = out / "transcript"
-                            proc_cli = subprocess.run([str(cli), "-m", str(model), "-f", str(wav),
-                                                       "-l", "zh", "-otxt", "-of", str(prefix)],
-                                                      capture_output=True, text=True, encoding="utf-8",
-                                                      errors="replace", timeout=args.timeout)
-                            text_path = out / "transcript.txt"
-                            if proc_cli.returncode == 0 and text_path.is_file():
-                                audio["transcription"] = text_path.read_text(encoding="utf-8", errors="replace")[:12000]
-                                audio["transcript_file"] = text_path.name
-                                audio["transcript_sha256"] = sha(text_path)
-                                audio["asr_model"] = model.name
-                                audio["asr_seconds"] = args.asr_seconds
+                    audio.update(run_asr(audio_path, ffmpeg, args.asr_seconds, args.timeout))
     frame_ocr: list[dict[str, Any]] = []
     for index, frame in enumerate(frames, 1):
         row = run_ocr(out / frame["file"], args.ocr_languages, 11, args.ocr_timeout)

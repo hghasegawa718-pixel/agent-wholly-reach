@@ -40,7 +40,7 @@ def test_restricted_host_never_spawns(monkeypatch, os_id):
     rc, data = invoke('doctor')
     assert rc == cli.EXIT_OK and data['host'] == {'os': os_id, 'arch': 'arm64', 'restricted': True}
     tools = [r for r in data['checks'] if r.get('required_for')]
-    assert len(tools) == 4 and all(r['source'] == 'restricted' and not r['ok'] for r in tools)
+    assert len(tools) == 10 and all(r['source'] == 'restricted' and not r['ok'] for r in tools)
     assert invoke('route', '--platform', 'youtube')[0] == cli.EXIT_OK
     assert invoke('channels', '--check', '--platform', 'youtube')[1]['restricted']
     for args in [('run', 'youtube'), ('platforms', '--probe'), ('check', 'youtube')]:
@@ -79,11 +79,15 @@ def test_tool_prefix_and_local_root(monkeypatch, os_id):
         return SimpleNamespace(returncode=0, stdout='2026.10.26\n', stderr='')
 
     monkeypatch.setattr(rt, 'resolve', resolve)
+    monkeypatch.setattr(rt, 'whisper_model', lambda *a: None)
+    monkeypatch.setattr(doctor, '_python_package', lambda *a: {'ok': True, 'detail': 'fixture', 'source': 'fixture'})
+    monkeypatch.setattr(doctor, '_runtime_health', lambda *a: {'ok': True, 'detail': 'fixture', 'source': 'fixture'})
     monkeypatch.setattr(doctor.subprocess, 'run', probe)
     rc, data = invoke('doctor')
     assert rc == cli.EXIT_OK and not data['host']['restricted']
-    assert sorted(seen) == ['ffmpeg', 'ffprobe', 'node', 'yt-dlp']
+    assert sorted(seen) == ['ffmpeg', 'ffprobe', 'node', 'tesseract', 'whisper-cli', 'yt-dlp']
     rows = {r['name']: r for r in data['checks']}
     assert rows['yt-dlp']['source'] == 'python' and rows['yt-dlp']['detail'] == '2026.10.26'
     assert not rows['ffprobe']['ok'] and rows['ffprobe']['source'] == 'PATH'
     assert rows['node']['source'] == 'missing' and 'node' in data['summary']
+    assert not rows['whisper model']['ok'] and rows['whisper-cli']['source'] == 'missing'

@@ -24,6 +24,7 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import native_path, rt
 
 
 import argparse
@@ -37,7 +38,6 @@ from typing import Any
 SCHEMA = "research-facebook-permalink-comments-v1"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 # author line, relative time, like count are all in innerText; the id is in the href
 TIME_RE = re.compile(r"(?:\b(\d+)([smhdwy])\b|\b(Just now)\b)\s*$", re.I)
@@ -84,11 +84,22 @@ def main(argv: list[str] | None = None) -> int:
     gated = False
     launch = {"headless": not args.headed,
               "args": ["--no-sandbox", "--disable-blink-features=AutomationControlled"]}
-    if Path(EDGE).exists():
-        launch["executable_path"] = EDGE
-
+    source, browser_argv = rt.resolve("browser", _SKILL_ROOT)
+    if source == "restricted":
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "browser_unsupported_platform"}))
+        return 2
     with sync_playwright() as p:
-        browser = p.chromium.launch(**launch)
+        if browser_argv:
+            launch["executable_path"] = browser_argv[0]
+        elif not native_path(p.chromium.executable_path):
+            print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "browser_not_found"}))
+            return 2
+        try:
+            browser = p.chromium.launch(**launch)
+        except Exception as exc:
+            print(json.dumps({"schema": SCHEMA, "status": "failed",
+                              "error": f"browser_launch_failed:{type(exc).__name__}"}))
+            return 2
         ctx_kwargs: dict[str, Any] = {"user_agent": UA,
                                       "viewport": {"width": 1400, "height": 1400},
                                       "locale": "en-US"}

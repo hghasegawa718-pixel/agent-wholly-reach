@@ -1,6 +1,6 @@
 # 全量脚本分类与工作合同
 
-登记版本：AWR；共 388 个逐路径合同。由 `capabilities/registry.json` 确定性生成。
+登记版本：AWR；共 392 个逐路径合同。由 `capabilities/registry.json` 确定性生成。
 
 ## 选型规则
 
@@ -633,10 +633,10 @@
 - **职责与触发**：发现候选 · smzdm_search；需要 discovery；前置 query
 - **Needs / input modes**：`discovery`；default[query]
 - **Outputs**：candidate-list candidate-list.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：按查询核实目标地址和实际来源。外站索引只产生线索。；`historical_only`；SHA-256 `c431d2dd68c0d31f4970035d3b74c710f1921fa516997a27fb17ffa382370f57`。
+- **验收 / history**：按查询核实目标地址和实际来源。外站索引只产生线索。；`historical_only`；SHA-256 `5b60d55877cebcc7c1c98261e7777d2d2a152dd0d03af21a5b61072d9f7c5e75`。
 
 ### `scripts/adapters/smzdm/research_smzdm_comments.py`
 
@@ -688,10 +688,10 @@
 - **职责与触发**：公开列表待核 · tumblr_public；需要 feed；前置 blog
 - **Needs / input modes**：`feed`；default[blog]
 - **Outputs**：feed-items feed.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：公开订阅窗口，只验证时间和帖子链接。；`historical_only`；SHA-256 `ed1fb700c12ee724bdb08c95a0c560ae9c9a762d006223e1ed6dbef814d9627d`。
+- **验收 / history**：公开订阅窗口，只验证时间和帖子链接。；`historical_only`；SHA-256 `af35e6ce9e3a5d9b2bb56bb7ffe26a60b1abc1cdd3853421592dad8e6152292c`。
 
 ### `scripts/adapters/tumblr/research_tumblr_reply_union.py`
 
@@ -842,10 +842,10 @@
 - **职责与触发**：发现候选 · weibo_search；需要 discovery；前置 query
 - **Needs / input modes**：`discovery`；default[query]
 - **Outputs**：candidate-list candidate-list.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：核对关键词与命中帖子；热榜和推荐流不算检索。；`conflict_help_only`；SHA-256 `47fb5b663f30542429ced7116d00e7c1735020f12faabd8db8bf0c38f6732989`。
+- **验收 / history**：核对关键词与命中帖子；热榜和推荐流不算检索。；`conflict_help_only`；SHA-256 `5163731e3dfc3bdb3af6feb7b82d9036825b04d74bcaba66f8a04214e7c9600a`。
 
 ### `scripts/adapters/weibo/research_weibo_receipt_union.py`
 
@@ -1051,10 +1051,10 @@
 - **职责与触发**：根评论 · zhihu_question_hot_comments；需要 roots；前置 url
 - **Needs / input modes**：`roots`；default[url]
 - **Outputs**：comment-rows comment-rows.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：明确标注为热评窗口，不推断全量。；`conflict_help_only`；SHA-256 `706d4a639242970469e0062d647dde40280749c7e3374cf78fd3728c5f011c64`。
+- **验收 / history**：明确标注为热评窗口，不推断全量。；`conflict_help_only`；SHA-256 `282d06dccf7faf33ea092b2e7e8df78911214ef09d2a1351f3914f328aec7d92`。
 
 ### `scripts/engine/research_global_breadth.py`
 
@@ -1183,10 +1183,10 @@
 - **职责与触发**：文档与表格 · markitdown；需要 convert；前置 document
 - **Needs / input modes**：`convert`；default[document]
 - **Outputs**：converted-document convert.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/native_packages.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：对本地文档转换后抽查表格、标题、缺页，不能独立证明事实。；`historical_only`；SHA-256 `8ebf8d4178f89e4e0f5d0915c686dc89e26646a1848fa3b71ceb14f1af8e539e`。
+- **验收 / history**：对本地文档转换后抽查表格、标题、缺页，不能独立证明事实。；`historical_only`；SHA-256 `8a845c398b967bfdf60c09f09a35c810cfd7ecbd541c71d8a8304db1f4daa303`。
 
 ### `scripts/runtime/research_public_index.py`
 
@@ -1219,7 +1219,7 @@
 - **Dependencies**：`agent_wholly_reach/portable_runtime.py；scripts/runtime/research_video_ytdlp.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：只用已有本地原件，帧与声音分别保留时间码和人工核对。；`historical_only`；SHA-256 `80e80af14ff0863e78e9812bb489113ba1d25cdef3326288f4072de9476ddf72`。
+- **验收 / history**：只用已有本地原件，帧与声音分别保留时间码和人工核对。；`historical_only`；SHA-256 `78c5b0c40ca44b49c2b07f1ef7130e2cd8b286451668f02fc8ced584cbb0c437`。
 
 ### `scripts/runtime/research_pdf_text.py`
 
@@ -1238,10 +1238,10 @@
 - **职责与触发**：处理已经取得的本地 HTML；仅推荐 --html 文件或标准输入模式。；需要 markdown 且已有本地 HTML；不需重新下载。
 - **Needs / input modes**：`markdown`；markdown-from-html[html]
 - **Outputs**：analysis analysis-report.v1 @ input hashes plus derived result；markdown-document markdown.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：只转换已有公开 HTML，检查正文与引用保留。；`historical_only`；SHA-256 `ce89203307268de61aa0129f0a7246413c9ec1dbbfc8f0919487c97a0c38aa1f`。
+- **验收 / history**：只转换已有公开 HTML，检查正文与引用保留。；`historical_only`；SHA-256 `544f14ecba0ac3aa87ccba333299baa38d862a5cde18fc6c4991e4e168cb845f`。
 
 ### `scripts/runtime/research_crawl4ai.py`
 
@@ -1260,10 +1260,10 @@
 - **职责与触发**：基础设施或专项 · crawlee；从一个公开入口用 Cheerio 跟随同域链接，不执行 JS；核对各页 URL 与请求上限。
 - **Needs / input modes**：`static-site`；default[public-seed,same-domain,page-budget,crawlee-ready]
 - **Outputs**：task-result result.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,hard-request-cap,http-401,http-403,http-429,js-required,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：maxRequestsPerCrawl 约束处理请求条目；底层重试与跳转不是严格的网络请求上限。按实际页逐项验收。；`historical_only`；SHA-256 `8dae6c806871604c2de7d3c5810ee153679b77054d7fe233f71ca14c8f6c504c`。
+- **验收 / history**：maxRequestsPerCrawl 约束处理请求条目；底层重试与跳转不是严格的网络请求上限。按实际页逐项验收。；`historical_only`；SHA-256 `60ec59cc873a569f7db2c47fc8d4586053033db0f0a135b405a411ed29124ef2`。
 
 ### `scripts/runtime/research_scrapy.py`
 
@@ -1271,10 +1271,10 @@
 - **职责与触发**：基础设施或专项 · scrapy；按单个公开入口读取同域静态 HTML；记录逐页 URL、正文、状态和实际页数。
 - **Needs / input modes**：`static-site`；default[public-seed,same-domain,page-budget,scrapy-ready]
 - **Outputs**：task-result result.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/native_packages.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,hard-request-cap,http-401,http-403,http-429,js-required,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：核对实际返回页数和同域范围。此适配器可能提前入队多条链接，不保证 HTTP 请求数严格不超过 max-pages。；`historical_only`；SHA-256 `75122a059a42483c2883efb618be65f0f2038d2108548f9b2ad926c03a3922a6`。
+- **验收 / history**：核对实际返回页数和同域范围。此适配器可能提前入队多条链接，不保证 HTTP 请求数严格不超过 max-pages。；`historical_only`；SHA-256 `fb4080889d96f9619a4202e9f2bdb04073ddb44dea3aa834353324964ac30e80`。
 
 ### `scripts/runtime/research_autoscraper.py`
 
@@ -1282,10 +1282,10 @@
 - **职责与触发**：从公开 URL 学习或复用字段提取规则；有公开页面 URL，并有已保存模型或页面上可见的示例值；已有合适模型时优先复用。
 - **Needs / input modes**：`structured`；reuse-model[public-url,saved-model]；learn-visible-value[public-url,example]
 - **Outputs**：structured-records structured.v1 @ returned items plus retained raw receipt
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/native_packages.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：区分精确匹配和相似匹配；零字段不算已取得数据。离线 HTML 不是此 CLI 的输入。；`historical_only`；SHA-256 `bf2768770786cc000b838babc54647f7b05dd20918c565d3aa9bdf91efafc299`。
+- **验收 / history**：区分精确匹配和相似匹配；零字段不算已取得数据。离线 HTML 不是此 CLI 的输入。；`historical_only`；SHA-256 `f55776e7c33e26cb98ed79a5ead076d4fe8dd04de46ccea91d0dfa983205efe8`。
 
 ### `scripts/runtime/research_pdf_layout.py`
 
@@ -1394,10 +1394,10 @@
 - **职责与触发**：根评论 · douyin_comments；存在 roots 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：核对目标和根评 ID、去重数及可见范围。；`historical_only`；SHA-256 `6b946eff8c16517cf31faf37676ca6f7c7b19316f6260abc28ae84f3d25e804b`。
+- **验收 / history**：核对目标和根评 ID、去重数及可见范围。；`historical_only`；SHA-256 `65da724a11fdcb3a3744e7834ff203be5892ba5a4d59aaa642896a6333f26916`。
 
 ### `scripts/adapters/douyin/research_douyin_comments_pages.py`
 
@@ -1438,10 +1438,10 @@
 - **职责与触发**：媒体线索 · douyin_video；存在 media-index 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：只登记媒体线索；不得把封面、文字和元数据当视听核验。；`historical_only`；SHA-256 `022f96824f05c4f29d431582111d982785c78492023950b00015eaa789f73c6a`。
+- **验收 / history**：只登记媒体线索；不得把封面、文字和元数据当视听核验。；`historical_only`；SHA-256 `80e16e5417331515d53dd340b0c749a7d822d3d535415ba4522c23aab729fd6f`。
 
 ### `scripts/adapters/douyin/research_douyin_video_media.py`
 
@@ -1485,7 +1485,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`historical_only`；SHA-256 `7f3b477fd7f8f8be3707b403437b94085c565f31e87b8a5fe51a438de614ff12`。
+- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`historical_only`；SHA-256 `b6dec8735881964eef8bd3125b2626cff7ba67d9457b74e4cabf73d70cdbbef3`。
 
 ### `scripts/adapters/facebook/research_facebook_jina_comments.py`
 
@@ -1515,10 +1515,10 @@
 - **职责与触发**：根评论 · facebook_permalink_comments；存在 roots 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：核对目标和根评 ID、去重数及可见范围。；`historical_only`；SHA-256 `5bffd686a3b358aaa01d2d9e4dbad1a28b84f1cf14275e87d179b5736253be08`。
+- **验收 / history**：核对目标和根评 ID、去重数及可见范围。；`historical_only`；SHA-256 `d5e0a1697e938d268db263982b7f0b3a376e9229d57e0684d31f7641dfbd154e`。
 
 ### `scripts/adapters/fliggy/research_fliggy_detail.py`
 
@@ -1614,10 +1614,10 @@
 - **职责与触发**：评论候选 · instagram_ssr_comments；存在 roots 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：仅作评论线索，逐条核验是否来自目标。；`historical_only`；SHA-256 `cc38c825d3fc1fa3863ef8d521c8e657ffcbc5a2732b72c21ce80c5580c52a64`。
+- **验收 / history**：仅作评论线索，逐条核验是否来自目标。；`historical_only`；SHA-256 `58865b512a15e78afcbd2deb2b6f9117b686029c46c85ab34cc545dbb862ce02`。
 
 ### `scripts/adapters/instagram/research_instagram_toolzer_union.py`
 
@@ -1911,10 +1911,10 @@
 - **职责与触发**：基础设施或专项 · upstream_cli；需要 runtime-evaluation 时核对运行时合同和依赖；仅供人工审阅。
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py；agent_wholly_reach/native_packages.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：仅核实本地依赖、版本和输出格式，不能证明目标可用。；`historical_only`；SHA-256 `ed49e467c6a563aaafa83268942547d620848326ecabaa4641680df11e532002`。
+- **验收 / history**：仅核实本地依赖、版本和输出格式，不能证明目标可用。；`historical_only`；SHA-256 `5ac98c0bc9fc621d2be50e44510d89e49d00a31b037002b1ae49d3bbb1792b9d`。
 
 ### `scripts/runtime/research_video_ytdlp.py`
 
@@ -1947,7 +1947,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`historical_only`；SHA-256 `71bae6192c9dc7eda4b37b50578d03a71f1403f2b5be9ba427c4820ac32eca47`。
+- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`historical_only`；SHA-256 `015a48b7c9a08ae97992020313326a3c842a98c6a1f5806e3c39298d9cc24781`。
 
 ### `scripts/adapters/tiktok/research_tiktok_cli_meta.py`
 
@@ -1958,7 +1958,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：只核对公开元数据和目标 ID，不能代表原文或媒体。；`historical_only`；SHA-256 `79dc56c48a9265af78b8071056bcb15a915104041634c80bc5bf6073e3c993ad`。
+- **验收 / history**：只核对公开元数据和目标 ID，不能代表原文或媒体。；`historical_only`；SHA-256 `39d1333e1c318806728249004a4238be9c37928c370e3fb7971bf828f6e10ec4`。
 
 ### `scripts/adapters/tiktok/research_tiktok_comments.py`
 
@@ -1988,10 +1988,10 @@
 - **职责与触发**：线程取证待核 · tumblr_notes；存在 thread-check 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：核对帖子类型、父子关系与实际窗口；不得假定离线合并。；`historical_only`；SHA-256 `ad244e6a4f7e0ea8b62902dcc2d09f5e732a571dd979dc9e115bfdf9ef5afbea`。
+- **验收 / history**：核对帖子类型、父子关系与实际窗口；不得假定离线合并。；`historical_only`；SHA-256 `38ca6f887a363e36b382855be654f4a7a3e04c9709de2775da12fdd152548a70`。
 
 ### `scripts/adapters/tumblr/research_tumblr_post_media.py`
 
@@ -2123,7 +2123,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`historical_only`；SHA-256 `980c78449006e161113aed9c2fa3fd94fc2c1bfcb7480097ae4feeab5e6a5c4d`。
+- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`historical_only`；SHA-256 `9875992dad3046b1f9637bad7feb3d418175edc0f7f532d603cd78ee0cc881b4`。
 
 ### `scripts/adapters/x/research_x_public.py`
 
@@ -2186,10 +2186,10 @@
 - **职责与触发**：仅线索或索引 · xhs_notes；存在 discovery 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：只作候选链接；拒绝将摘要当正文。；`historical_only`；SHA-256 `c410e3e2f98faaed47384da26c98a6c3e7db98272a7d78c50a935eb69d1cd78f`。
+- **验收 / history**：只作候选链接；拒绝将摘要当正文。；`historical_only`；SHA-256 `20aae546b278574e19a20ea21157118a41f250b8c9c75e71346aa94c1be01e2b`。
 
 ### `scripts/adapters/xhs/research_xhs_public.py`
 
@@ -2197,10 +2197,10 @@
 - **职责与触发**：复合入口待核 · xhs_public；存在 multi-mode 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`version_changed`；SHA-256 `c113f80d6330338a8c7a621cea718f2b29aa3ed121997c7d4ec6b73c42e0bbb2`。
+- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`version_changed`；SHA-256 `51bbeca3c0baa1740eb82ff800874a92c0cc90b8317b335ccaeac5ec4f3ff7c3`。
 
 ### `scripts/adapters/xhs/research_xhs_ssr_note.py`
 
@@ -2230,10 +2230,10 @@
 - **职责与触发**：复合入口待核 · xianyu_mcp；存在 multi-mode 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`version_changed`；SHA-256 `415d416f97ce28d757df574129d83c99593b7056361c54b2e1cb6ab7a2a5e015`。
+- **验收 / history**：按实际子模式拆分回执，不能把相邻对象的内容记在目标名下。；`version_changed`；SHA-256 `294be871a8b358d5b574fcd629d7eb3d7a92c520d6d0412f4631608dd4a25bc8`。
 
 ### `scripts/adapters/xianyu/research_xianyu_recommend.py`
 
@@ -2241,10 +2241,10 @@
 - **职责与触发**：仅线索或索引 · xianyu_recommend；存在 discovery 缺口时仅供核对审计卡；不直接派单
 - **Needs / input modes**：`无独立业务 need`；inspect-card[contract-review]
 - **Outputs**：review-note manual-review.v1 @ card path and reviewed contract
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Keep as documentation lead until required facts are supplied.；boundary: Record the known boundary; do not schedule a network action.；runtime: Record runtime unavailability; keep the capability unverified.；empty: Retain the gap; a missing observation is not an empty result.；partial: Report the bounded window and do not claim completeness.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：只作候选链接；拒绝将摘要当正文。；`historical_only`；SHA-256 `a851a8e38d7d91ff87cdf5fb4ff65d30abb95b42329bd044573da4f4c2509d33`。
+- **验收 / history**：只作候选链接；拒绝将摘要当正文。；`historical_only`；SHA-256 `40d81cccb7c7ae0b5e894ff254af13c6b67f17ec5b5316ec80cafcca520b2768`。
 
 ### `scripts/adapters/youtube/research_youtube_invidious_direct_tree.py`
 
@@ -2507,10 +2507,10 @@
 - **职责与触发**：访问或专项边界登记 · douyin_browser_api；仅登记，人工复核适用性；不加入自动候选
 - **Needs / input modes**：`无独立业务 need`；inspect-boundary[manual-policy-review]
 - **Outputs**：boundary-review boundary-review.v1 @ boundary card path
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `03db92e1695ff85d7a766558f47b48ad3c67b75a94e48bff2321db8cfccba963`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `833e61a1097e4e09fd88e17be9bb74a95031e6156f9cbe5da783b0e00b908a13`。
 
 ### `scripts/adapters/douyin/research_douyin_child_replies_sfkj.py`
 
@@ -2628,10 +2628,10 @@
 - **职责与触发**：访问或专项边界登记 · kuaishou_amagi_comments；仅登记，人工复核适用性；不加入自动候选
 - **Needs / input modes**：`无独立业务 need`；inspect-boundary[manual-policy-review]
 - **Outputs**：boundary-review boundary-review.v1 @ boundary card path
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `1cbb8619c8966a100e2edc62308ac7def7bb670ef18b2f0ef53eb110e196c7e8`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `ac832a473d32e5eda7708b7ad75275fa8e8f5555f8d81a63859dda0ce3dff9b7`。
 
 ### `scripts/adapters/kuaishou/research_kuaishou_dom_comments.py`
 
@@ -3046,10 +3046,10 @@
 - **职责与触发**：访问或专项边界登记 · sohu_author_feed；仅登记，人工复核适用性；不加入自动候选
 - **Needs / input modes**：`无独立业务 need`；inspect-boundary[manual-policy-review]
 - **Outputs**：boundary-review boundary-review.v1 @ boundary card path
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`conflict_help_only`；SHA-256 `19e6789cef965e4cf8f7bdf8a2661e57911a2daea8afcb52fe8b864796b3ac16`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`conflict_help_only`；SHA-256 `63fdcc8036fbd26c373cfa3813933d9160f11af8a9d782c00978f12dd4eeef5b`。
 
 ### `scripts/adapters/tiktok/research_tiktok_region_gate.py`
 
@@ -3211,10 +3211,10 @@
 - **职责与触发**：访问或专项边界登记 · xhs_browser；仅登记，人工复核适用性；不加入自动候选
 - **Needs / input modes**：`无独立业务 need`；inspect-boundary[manual-policy-review]
 - **Outputs**：boundary-review boundary-review.v1 @ boundary card path
-- **Dependencies**：`scripts/runtime/research_cloakbrowser.py`；exclusive group：`无`
+- **Dependencies**：`scripts/runtime/research_cloakbrowser.py；scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `8a4633d8aba37512f8b6826dff1203cf5f47980a5a3b0e1f5e4f05b7a736bf66`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `e52c7406cefe6fb8f79c80b94670d57263693475a33900b53a12bc918339e3dd`。
 
 ### `scripts/adapters/xhs/research_xhs_comments_guest.py`
 
@@ -3233,10 +3233,10 @@
 - **职责与触发**：访问或专项边界登记 · xhs_dom_full；仅登记，人工复核适用性；不加入自动候选
 - **Needs / input modes**：`无独立业务 need`；inspect-boundary[manual-policy-review]
 - **Outputs**：boundary-review boundary-review.v1 @ boundary card path
-- **Dependencies**：`scripts/runtime/research_cloakbrowser.py`；exclusive group：`无`
+- **Dependencies**：`scripts/runtime/research_cloakbrowser.py；scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `66794c5f889907b97958e329a943ba6aca94b7cf695a5bd8b85ee702204a595a`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `f22e3821d7fdb48ad291209bff73d792655fb0ba221287cbac1e537983592dfa`。
 
 ### `scripts/adapters/xhs/research_xhs_rednote_comments.py`
 
@@ -3266,10 +3266,10 @@
 - **职责与触发**：访问或专项边界登记 · zhihu_question；仅登记，人工复核适用性；不加入自动候选
 - **Needs / input modes**：`无独立业务 need`；inspect-boundary[manual-policy-review]
 - **Outputs**：boundary-review boundary-review.v1 @ boundary card path
-- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Dependencies**：`scripts/adapters/_browser_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`conflict_help_only`；SHA-256 `56d8d01d48513dd9261aa5a86778b913fa9bb063911c6b144ee25f21502b214b`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`conflict_help_only`；SHA-256 `e2c3895b502bf17379db94de96b698605ee3a56fe091b6e12a2f7faac42e7b9d`。
 
 ## diagnostic（17）
 
@@ -3460,7 +3460,18 @@
 - **Failure branches**：input: Do not run until the triggering error receipt exists.；boundary: Explain and preserve the boundary; do not reopen collection.；runtime: Record diagnostic failure independently of source failure.；empty: Do not treat missing diagnostic evidence as source emptiness.；partial: State exactly which failure facts remain unknown.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
 - **验收 / history**：只记录原因和边界，不能证明目标无数据。；`historical_only`；SHA-256 `b9e9b67bad5ec9b6032f60b6a00b4564cffc637e6bd7170ccf5eb1d9092300ba`。
 
-## support（51）
+## support（55）
+
+### `agent_wholly_reach/adapter_status.py`
+
+- **Category / scope / role**：`support-adapter-status` / `package` / `support`；target：`通用/未限定`。
+- **职责与触发**：Diagnose action-specific host compatibility and distinguish runtime evidence from live results.；由依赖它的入口间接加载
+- **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
+- **Outputs**：internal-component support-component.v1 @ parent workflow output
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py；agent_wholly_reach/native_packages.py`；exclusive group：`无`
+- **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
+- **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
+- **验收 / history**：Check host-specific tests and action evidence. Not a standalone route.；`not_tested`；SHA-256 `e5b69c190da70c992863c3fba40a193aa851db5df89780ca1f42a450c06d58f7`。
 
 ### `scripts/adapters/bilibili/research_bilibili_wbi_core.py`
 
@@ -3548,7 +3559,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`historical_only`；SHA-256 `43908a715e486be2a4037af599cd61c4a6f968172a726080b8e23a2661bc938c`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`historical_only`；SHA-256 `b1bc6f366ad6c27fa44717a137f71dc687cef68d7636cf6754a54467d28cc5c3`。
 
 ### `scripts/adapters/zhihu/research_zhihu_question_hot_comments.mjs`
 
@@ -3559,7 +3570,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`conflict_help_only`；SHA-256 `d9b56f66a5795e99c76020bd88395fa9beebc5806aa4a9ccc37e5df0b78455f9`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`conflict_help_only`；SHA-256 `065033a9da2c1e7c2700f0db9b1aa2219f5006b88e9d9ed93fbc0794f176df7b`。
 
 ### `agent_wholly_reach/artifact_cli.py`
 
@@ -3594,6 +3605,17 @@
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
 - **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `a86861a84764adbac296336cc3438b2b53275fd409ad41f7c0978b035e7943b5`。
 
+### `scripts/adapters/_browser_runtime.py`
+
+- **Category / scope / role**：`support-browser-runtime` / `amap` / `support`；target：`通用/未限定`。
+- **职责与触发**：Discover host-compatible browser, Node and virtual environments.；由依赖它的入口间接加载
+- **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
+- **Outputs**：internal-component support-component.v1 @ parent workflow output
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
+- **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
+- **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
+- **验收 / history**：Check host-specific tests and action evidence. Not a standalone route.；`not_tested`；SHA-256 `6e29d9ccafe9d886246ad2b9169d18a2ccea02ed43cf9d45da43dc098487c7d8`。
+
 ### `agent_wholly_reach/bypass_kernel.py`
 
 - **Category / scope / role**：`support-bypass-kernel-py-bypass-kernel` / `package` / `support`；target：`通用/未限定`。
@@ -3625,18 +3647,18 @@
 - **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `41a9e4eec7b62ae2478ad4f4c6ac6dbe4ab6caa8be83588051fb8f2cecb05956`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `4d524a97644e9183282860f67bd8cfa4ca3006b1c2f4c54d74666593731b31f8`。
 
 ### `agent_wholly_reach/doctor.py`
 
 - **Category / scope / role**：`support-doctor-py-doctor` / `package` / `support`；target：`通用/未限定`。
-- **职责与触发**：Local readiness checks without reading secrets.；由依赖它的入口间接加载
+- **职责与触发**：Report local tool versions and action readiness separately; explicit probes use offline fixtures.；由依赖它的入口间接加载
 - **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
 - **Outputs**：internal-component support-component.v1 @ parent workflow output
 - **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `2e3e563d6b72d6fa5741620be35a9bf2e705922697f512b1d3f39cb667b9d9a7`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `03c708fbd8a02dbe2d2dc46f59fd78b364725f3bbe48341003e5611e6b118009`。
 
 ### `agent_wholly_reach/egress.py`
 
@@ -3702,7 +3724,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `d2a5c78d30f5eba3caf97fb3fd9f49a24070d744dbca3e5b4985cd54b2ac4b26`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `a2d2b85848540117457248f3a95b0f5d98e8185a412389db612637454297d340`。
 
 ### `agent_wholly_reach/local_evidence.py`
 
@@ -3726,6 +3748,17 @@
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
 - **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `9061d7689d626001bd32ad7957e02197a0395f33ca24ae4174c4559793503c30`。
 
+### `agent_wholly_reach/native_packages.py`
+
+- **Category / scope / role**：`support-native-packages` / `package` / `support`；target：`通用/未限定`。
+- **职责与触发**：Resolve local Python package layouts for the running interpreter.；由依赖它的入口间接加载
+- **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
+- **Outputs**：internal-component support-component.v1 @ parent workflow output
+- **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
+- **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
+- **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
+- **验收 / history**：Check host-specific tests and action evidence. Not a standalone route.；`not_tested`；SHA-256 `ee4f5f3ee4affc2c608794fc22087c173f264dd639a4f9ccd2371282389e043c`。
+
 ### `scripts/_paths.py`
 
 - **Category / scope / role**：`support-paths-py-paths` / `root` / `support`；target：`通用/未限定`。
@@ -3735,7 +3768,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`historical_only`；SHA-256 `fefbb079847942b0c64a5d50e5ab296e107fb30dc10b9d05796d0da7532de207`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`historical_only`；SHA-256 `e9cf897ca78cfef622862c393c63c1d9e8c48afc133c918fbec7af6f876b6115`。
 
 ### `agent_wholly_reach/plain_api.py`
 
@@ -3768,7 +3801,18 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：Check portable runtime tests and host diagnostics. Discovery alone is not execution.；`not_tested`；SHA-256 `5aa8c87131f39ef464f91b9f5ca67ce199aa6cd568e97de4eaaa7b1acf74ca72`。
+- **验收 / history**：Check portable runtime tests and host diagnostics. Discovery alone is not execution.；`not_tested`；SHA-256 `910f951aa48389e47607c4c39e4a2dfbf2f815ec83077fcfeec308d8a526f16c`。
+
+### `scripts/adapters/_special_cli.py`
+
+- **Category / scope / role**：`support-portable-runtime` / `package` / `support`；target：`通用/未限定`。
+- **职责与触发**：Host-specific portability support and dependency discovery.；由依赖它的入口间接加载
+- **Needs / input modes**：`无独立业务 need`；load-from-parent[parent-workflow]
+- **Outputs**：internal-component support-component.v1 @ parent workflow output
+- **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
+- **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
+- **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
+- **验收 / history**：Run its focused portability tests; discovery is not live platform proof.；`not_tested`；SHA-256 `e7cf03d021a636db686a028b4e074c232d5f3e5282467b7154aded8946bbc032`。
 
 ### `agent_wholly_reach/proxy.py`
 
@@ -4245,7 +4289,7 @@
 - **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `0a5b2ff597a7b70fa014734b6bce96bd76c7035809066ff06462d295a3bebcf7`。
+- **验收 / history**：检查依赖与版本差异，不作业务验证。；`not_tested`；SHA-256 `2df6274b656a6bd03be91eb3ce96f9ebaecdf577edd63e80ea6702f8a3282268`。
 
 ### `bootstrap.ps1`
 

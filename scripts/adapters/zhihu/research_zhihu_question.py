@@ -27,6 +27,7 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import venv_interpreter
 
 
 import argparse
@@ -143,23 +144,10 @@ def find_cloak_python() -> str:
     Order: explicit env var -> vendored runtime -> agent-reach's own install. Vendored comes
     before agent-reach so the skill works on a machine without agent-reach.
     """
-    explicit = os.environ.get("CLOAKBROWSER_PYTHON", "").strip()
-    if explicit and Path(explicit).is_file():
-        return explicit
-
-    candidates = [
-        VENDOR / "cloakbrowser-runtime" / "Scripts" / "python.exe",
-        VENDOR / "cloakbrowser-runtime" / "bin" / "python",
-    ]
-    home = Path.home()
-    candidates += [
-        home / ".agent-reach" / "tools" / "cloakbrowser" / "venv" / "Scripts" / "python.exe",
-        home / ".agent-reach" / "tools" / "cloakbrowser" / "venv" / "bin" / "python",
-    ]
-    for cand in candidates:
-        if cand.is_file():
-            return str(cand)
-    return ""
+    return venv_interpreter(
+        "CLOAKBROWSER_PYTHON", VENDOR / "cloakbrowser-runtime",
+        Path.home() / ".agent-reach/tools/cloakbrowser/venv",
+    )
 
 
 def find_cloak_chromium() -> str:

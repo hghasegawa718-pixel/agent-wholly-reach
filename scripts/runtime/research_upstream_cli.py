@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -29,82 +28,61 @@ _ROOT = _THIS.parent
 while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
     _ROOT = _ROOT.parent
 _SKILL_ROOT = _ROOT.parent
+
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
+from agent_wholly_reach.native_packages import package_dir
 _ALIASES = {"crwl": "crawl4ai", "scrapling": "scrapling"}
 
 
-def _roots() -> list[Path]:
-    roots = [_SKILL_ROOT]
-    for c in (_SKILL_ROOT.parent / "deep-research-loop", Path.home() / ".codex" / "skills" / "deep-research-loop", Path.home() / ".agents" / "skills" / "deep-research-loop"):
-        try:
-            if c.exists() and c.resolve() not in [x.resolve() for x in roots]:
-                roots.append(c)
-        except OSError:
-            pass
-    return roots
-
-
 def _vendor(rel: str) -> Path | None:
-    for r in _roots():
-        p = r / "vendor" / rel
-        if p.exists():
-            return p
-    return None
+    path = _SKILL_ROOT / 'vendor' / rel
+    return path if path.exists() else None
 
 
 def _py_env(paths: list[Path]) -> dict[str, str]:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
-    existing = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = os.pathsep.join(str(p) for p in paths) + (os.pathsep + existing if existing else "")
+    env["PYTHONNOUSERSITE"] = "1"
+    env["PYTHONPATH"] = os.pathsep.join(str(p) for p in paths)
     return env
 
 
-def _node() -> str:
-    for cand in (shutil.which("node"), shutil.which("node.exe")):
-        if cand:
-            return cand
-    for r in _roots():
-        for hit in (r / "vendor").rglob("node.exe"):
-            return str(hit)
-    raise RuntimeError("node executable not found")
-
-
-def _python_entry(module: str, prog: str, arg: str) -> str:
-    # -c receives the remaining argv after the script code; rebuild sys.argv[0] for click/argparse.
-    if arg == "module":
-        return ""
-    return f"import sys; sys.argv=[{prog!r}]+sys.argv[1:]; from {module} import main; main()"
-
-
 def resolve(tool: str) -> tuple[list[str], dict[str, str], str] | None:
+    if rt.restricted():
+        return None
     key = _ALIASES.get(tool.lower(), tool.lower())
     if key == "scrapy":
-        sp = _vendor("runtime/scrapy/Lib/site-packages")
+        sp = package_dir(_SKILL_ROOT, "scrapy")
         if not sp:
             return None
         return [sys.executable, "-m", "scrapy"], _py_env([sp]), "Scrapy CLI"
     if key == "markitdown":
-        sp = _vendor("runtime/markitdown/Lib/site-packages")
+        sp = package_dir(_SKILL_ROOT, "markitdown")
         if not sp:
             return None
         return [sys.executable, "-m", "markitdown"], _py_env([sp]), "MarkItDown CLI"
     if key == "scrapling":
-        sp = _vendor("runtime/scrapling")
+        sp = package_dir(_SKILL_ROOT, "scrapling")
         if not sp:
             return None
         return [sys.executable, "-c", "import sys; sys.argv=['scrapling']+sys.argv[1:]; from scrapling.cli import main; main()"], _py_env([sp]), "Scrapling CLI"
     if key == "crawl4ai":
-        cp = _vendor("runtime/crawl4ai/Lib/site-packages")
-        ex = _vendor("runtime/extract/Lib/site-packages")
-        sc = _vendor("runtime/scrapling")
+        cp = package_dir(_SKILL_ROOT, "crawl4ai")
+        ex = package_dir(_SKILL_ROOT, "extract")
+        sc = package_dir(_SKILL_ROOT, "scrapling")
         if not cp:
             return None
         return [sys.executable, "-c", "import sys; sys.argv=['crwl']+sys.argv[1:]; from crawl4ai.cli import cli; cli()"], _py_env([p for p in (cp, ex, sc) if p]), "Crawl4AI CLI (crwl)"
     if key == "crawlee":
         cli = _vendor("node/crawlee/node_modules/crawlee/cli.js")
         if not cli:
+            cli = _SKILL_ROOT / 'node_modules/crawlee/cli.js'
+        _, node = rt.resolve('node', _SKILL_ROOT)
+        if not node or not cli.is_file():
             return None
-        return [_node(), str(cli)], os.environ.copy(), "Crawlee CLI (project scaffold/runner)"
+        return [*node, str(cli)], os.environ.copy(), "Crawlee CLI (project scaffold/runner)"
     return None
 
 
@@ -135,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     env["PYTHONUTF8"] = "1"
     try:
         return subprocess.run(cmd, env=env, cwd=os.getcwd()).returncode
+    except OSError as exc:
+        print(f"Cannot start upstream CLI: {exc}", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         return 130
 

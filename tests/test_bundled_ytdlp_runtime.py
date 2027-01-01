@@ -26,6 +26,7 @@ def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(rt, 'runtime_home', lambda: tmp_path / 'managed')
     monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: None)
     monkeypatch.setattr(rt, 'module_available', lambda *a: False)
+    monkeypatch.setenv('DRL_STATE_HOME', str(tmp_path / 'state'))
     monkeypatch.delenv('PREFIX', raising=False)
 
 
@@ -69,8 +70,14 @@ def test_search_uses_resolved_command_without_path(offline, monkeypatch, system,
 
 
 def test_registry_planner_schedules_bundled_search(offline):
+    from agent_wholly_reach import adapter_status as status
     data = planner.load()
-    assert 'yt-dlp' in planner.runtime_facts()
+    assert planner.runtime_facts() == set()  # discovery alone is not verified execution
+    absent = planner.plan(data, 'youtube', ['search'], ['query'], 'video')
+    assert absent['runtime_facts'] == [] and absent['next_steps'] == []
+    probed = status.assess(ROOT, 'scripts/adapters/youtube/research_youtube_video.py', 'search', probe=True)
+    assert probed['status'] == 'READY' and probed['remote_tested'] is False, probed
+    assert planner.runtime_facts() == {'yt-dlp'}
     route = planner.route_text(data, '在 YouTube 搜索 NASA 视频', ['query'])
     assert route['state'] == 'candidate'
     assert 'yt-dlp' in route['routes'][0]['have']

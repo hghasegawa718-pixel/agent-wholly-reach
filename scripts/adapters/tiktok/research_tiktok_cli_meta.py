@@ -1,8 +1,8 @@
-"""Read one public TikTok video record with the bundled Apache-2.0 tt CLI.
+"""Read one public TikTok video record with the verified Apache-2.0 tt CLI.
 
 Anonymous wrapper: no user cookies, login state, tokens or browser profiles.
 It passes an explicit browser User-Agent and an optional caller-supplied proxy,
-records the bundled binary digest, and classifies the tool's WAF exit code
+records the selected binary digest, and classifies the tool's WAF exit code
 without retrying or bypassing it.
 """
 
@@ -33,6 +33,9 @@ import tempfile
 from typing import Any
 
 
+from _special_cli import require_cli
+from agent_wholly_reach import portable_runtime as rt
+
 SCHEMA = "research-tiktok-cli-meta-v1"
 TOOL_VERSION = "0.2.1"
 TOOL_SHA256 = "c135de98863278018f5bb2c8c8307c9a4402b2c2c75d8932014ecb3e388ed424"
@@ -52,16 +55,13 @@ def digest(raw: bytes) -> str:
 
 
 def bundled_binary() -> Path:
-    root = _SKILL_ROOT / "assets"
-    candidates = [
-        root / "tiktok-cli" / "tt.exe",
-        root / "tiktok-cli-0.2.1" / "tt.exe",
-    ]
-    path = next((c for c in candidates if c.is_file()), None)
-    if path is None:
-        raise FileNotFoundError("bundled tt.exe is missing")
+    """Legacy release check. Do not run any external version probes here."""
+    source, argv = rt.resolve("tt", _SKILL_ROOT)
+    if source != "bundled" or len(argv) != 1:
+        raise FileNotFoundError("bundled tt is missing")
+    path = Path(argv[0])
     if digest(path.read_bytes()) != TOOL_SHA256:
-        raise ValueError("bundled tt.exe digest does not match the release record")
+        raise ValueError("bundled tt digest does not match the release record")
     return path
 
 
@@ -177,7 +177,10 @@ def _tikwm_detail(target: str, timeout: int) -> tuple[dict[str, Any] | None, byt
 
 def run(args: argparse.Namespace) -> int:
     target = parse_target(args.url)
-    binary = bundled_binary()
+    cli = require_cli("tt", _SKILL_ROOT)
+    if cli.source == "bundled" and cli.sha256 != TOOL_SHA256:
+        raise ValueError("bundled_tiktok_cli_digest_mismatch")
+    binary = cli.path
     output = Path(args.output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -217,7 +220,11 @@ def run(args: argparse.Namespace) -> int:
             record = parsed[0] if isinstance(parsed, list) and parsed else parsed
         except (UnicodeDecodeError, json.JSONDecodeError):
             status, stop_reason, record = "failed", "invalid_json", None
-    if status != "ok":
+        if cli.source == "configured" and status == "ok" and (
+                not isinstance(record, dict) or not record.get("id")):
+            status, stop_reason, record = "failed", "invalid_video_record", None
+    # A configured native binary gets one request, never a second source.
+    if status != "ok" and cli.source == "bundled":
         # tt video endpoint can be WAF-walled while the same public page's
         # universal-data blob (tt raw) is readable. Try that bounded fallback.
         try:
@@ -241,7 +248,7 @@ def run(args: argparse.Namespace) -> int:
                                 "sha256": digest(raw_payload)}
         except Exception:
             pass
-    if status != "ok":
+    if status != "ok" and cli.source == "bundled":
         tw_record, tw_raw, tw_meta = _tikwm_detail(target, args.timeout)
         if tw_raw:
             (output / "tiktok-tikwm.json").write_bytes(tw_raw)
@@ -258,9 +265,10 @@ def run(args: argparse.Namespace) -> int:
         "target": target,
         "tool": {
             "name": "tamnd/tiktok-cli",
-            "version": TOOL_VERSION,
-            "binary": "assets/tiktok-cli-0.2.1/tt.exe",
-            "sha256": TOOL_SHA256,
+            "version": cli.version,
+            "source": cli.source,
+            "binary": binary.relative_to(_SKILL_ROOT).as_posix() if cli.source == "bundled" else binary.name,
+            "sha256": cli.sha256,
             "license": "Apache-2.0",
         },
         "anonymous": True,
@@ -317,7 +325,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not 5 <= args.timeout <= 120:
         parser.error("timeout must be 5-120")
-    return run(args)
+    try:
+        return run(args)
+    except ValueError as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": str(exc)}))
+        return 2
 
 
 if __name__ == "__main__":

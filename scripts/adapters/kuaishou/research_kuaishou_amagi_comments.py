@@ -16,6 +16,7 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import native_path, node_exe
 
 
 import argparse
@@ -78,7 +79,7 @@ def run(args):
     photo_id = photo_id_from_url(args.url or args.photo_id)
     if not RUNTIME.is_file():
         raise FileNotFoundError("bundled amagi runtime missing")
-    node = shutil.which(args.node or "node")
+    node = node_exe() if not args.node or args.node == "node" else native_path(shutil.which(args.node) or "")
     if not node:
         raise RuntimeError("node_executable_missing")
 

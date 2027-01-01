@@ -1,0 +1,65 @@
+name: Native adapter fixtures
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Local fixtures (${{ matrix.os }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, os: linux, arch: x64}
+          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64}
+          - {runner: macos-15, os: macos, arch: arm64}
+          - {runner: windows-2025, os: windows, arch: x64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+      AWR_BYPASS: '0'
+      AWR_NO_SIGN_REPLAY: '1'
+      AWR_NO_ESCALATE: '1'
+      DRL_NO_EGRESS_RETRY: '1'
+      DRL_DASHBOARD: 'off'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Install FFmpeg on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg
+      - name: Install FFmpeg on macOS
+        if: runner.os == 'macOS'
+        run: command -v ffmpeg && command -v ffprobe || brew install ffmpeg
+      - name: Install FFmpeg on Windows
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Install only the adapter's Python dependency
+        run: |
+          python -B -I -m pip install --only-binary=:all: "requests>=2.32.5,<3"
+      - name: Harness contracts (not platform evidence)
+        run: python -B -I tests/test_native_adapter_smoke.py
+      - name: Run actual local adapter actions
+        if: success() || failure()
+        run: python -B -I tests/native_adapter_smoke.py --expect-host ${{ matrix.os }} --expect-arch ${{ matrix.arch }} --output "${{ runner.temp }}/native-report.json"
+      - name: Upload per-host evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.runner }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-report.json
+          if-no-files-found: error
+          retention-days: 14

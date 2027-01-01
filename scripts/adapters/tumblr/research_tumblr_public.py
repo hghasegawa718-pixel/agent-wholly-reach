@@ -26,18 +26,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from research_public_text import parse_tumblr_rss, read_tumblr_public_rss  # noqa: E402
-from research_agent_reach_setup import (  # noqa: E402
-    bundled_node,
-    find_browser,
-    runtime_environment,
-)
+from _browser_runtime import MissingRuntime, node_browser_env
 
 
 SCHEMA = "research-tumblr-public-rss-v1"
@@ -57,11 +52,11 @@ def browser_rss(blog, timeout, proxy=None):
             "content": None,
             "complete": False,
         }
-    browser = find_browser()
-    node = bundled_node() or shutil.which("node")
-    if not browser or not node:
+    try:
+        node, env = node_browser_env()
+    except MissingRuntime as exc:
         return {
-            "receipt": {"outcome": "browser_runtime_unavailable", "status": None},
+            "receipt": {"outcome": "browser_runtime_unavailable", "status": None, "error": str(exc)},
             "content": None,
             "complete": False,
         }
@@ -80,7 +75,7 @@ def browser_rss(blog, timeout, proxy=None):
         ],
         "extract": {"text": False, "title": False, "url": True},
     }
-    env = runtime_environment(os.environ.copy())
+    task["executablePath"] = env["RESEARCH_PUBLIC_BROWSER_EXE"]
     completed = subprocess.run(
         [str(node), str(bridge)],
         input=json.dumps(task, ensure_ascii=False),

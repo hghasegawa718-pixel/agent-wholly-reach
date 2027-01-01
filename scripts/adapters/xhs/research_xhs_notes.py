@@ -20,6 +20,7 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import MissingRuntime, node_browser_env
 
 
 import argparse
@@ -28,7 +29,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 from urllib.parse import parse_qs, urlsplit
@@ -41,14 +41,6 @@ SCHEMA = "research-xhs-notes-v1"
 NOTE_ID = re.compile(r"(?:discovery/item|explore)/([0-9a-f]{24})")
 SECURITY_MARKERS = ("300012", "网络存在风险", "安全验证", "captcha", "访问异常")
 LOGIN_MARKERS = ("登录后查看全部评论", "手机号登录", "扫码登录")
-
-
-def _setup():
-    try:
-        from research_agent_reach_setup import bundled_node, runtime_environment
-        return str(bundled_node()), runtime_environment()
-    except (ImportError, OSError, ValueError):
-        return "node", dict(__import__("os").environ)
 
 
 def _browser_script(explicit=None):
@@ -172,11 +164,11 @@ def main(argv=None):
         return 2
     out.mkdir(parents=True, exist_ok=True)
 
-    node, env = _setup()
-    script = _browser_script(args.browser_script)
-    if not shutil.which(node) and not Path(node).is_file():
-        print(json.dumps({"schema": SCHEMA, "status": "failed",
-                          "error": "node_not_found"}, ensure_ascii=True))
+    try:
+        node, env = node_browser_env()
+        script = _browser_script(args.browser_script)
+    except (MissingRuntime, ValueError) as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": str(exc)}))
         return 2
 
     final_url, note_urls, feed_title = discover(

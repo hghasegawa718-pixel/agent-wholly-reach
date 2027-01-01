@@ -1,4 +1,4 @@
-"""Read public X surfaces with the bundled x-cli binary, anonymously.
+"""Read public X surfaces with the verified x-cli binary, anonymously.
 
 Only tier 0 syndication/oEmbed and tier 1 site-minted guest GraphQL are
 exposed. The adapter never imports session cookies, never invokes auth,
@@ -34,10 +34,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from _special_cli import require_cli
+
 SCHEMA = "research-x-cli-v1"
-ASSET_DIR = _SKILL_ROOT / "assets" / "x-cli"
-MANIFEST = ASSET_DIR / "manifest.json"
-BINARY = ASSET_DIR / "x.exe"
 HANDLE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 POST_ID = re.compile(r"^[0-9]{1,25}$")
 PROXY = re.compile(r"^https?://[^\s/:]+:\d+$")
@@ -130,16 +129,10 @@ def build_command(mode: str, target: str, limit: int, guest: bool,
 
 
 def run(args: argparse.Namespace) -> int:
-    if not BINARY.is_file() or not MANIFEST.is_file():
-        raise ValueError("bundled_x_cli_missing")
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    digest = sha256(BINARY.read_bytes())
-    if digest != manifest.get("binary_sha256"):
-        raise ValueError("bundled_x_cli_digest_mismatch")
     mode = args.mode
     if mode not in MODES:
         raise ValueError("unsupported_x_cli_mode")
-    target = (args.handle if mode == "timeline" else args.post_id or "").strip()
+    target = ((args.handle if mode == "timeline" else args.post_id) or "").strip()
     if not target:
         raise ValueError("target_required")
     if mode == "timeline" and not HANDLE.fullmatch(target.lstrip("@")):
@@ -152,12 +145,13 @@ def run(args: argparse.Namespace) -> int:
     output = Path(args.output_dir)
     if output.exists() and any(output.iterdir()):
         raise ValueError("output_directory_not_empty")
+    cli = require_cli("x", _SKILL_ROOT)
     output.mkdir(parents=True, exist_ok=True)
     completed: subprocess.CompletedProcess[bytes] | None = None
     with tempfile.TemporaryDirectory(prefix="x-cli-data-") as temp:
         data_dir = Path(temp)
         command = build_command(mode, target, args.limit, args.guest,
-                                args.timeout, data_dir, BINARY)
+                                args.timeout, data_dir, cli.path)
         env = os.environ.copy()
         env.pop("HTTP_PROXY", None); env.pop("HTTPS_PROXY", None)
         env.pop("http_proxy", None); env.pop("https_proxy", None)
@@ -186,17 +180,17 @@ def run(args: argparse.Namespace) -> int:
         unique.setdefault(key, row)
     result = {
         "schema": SCHEMA,
-        "status": "ok" if completed.returncode == 0 and not timed_out else "failed",
+        "status": "ok" if completed.returncode == 0 and not timed_out and any(rows) else "failed",
         "retrieved_at": utc_now(),
-        "tool": {"name": manifest["name"], "version": manifest["version"],
-                 "commit": manifest["commit"], "sha256": digest,
-                 "license": manifest["license"], "upstream": manifest["upstream"]},
+        "tool": {"name": "x-cli", "version": cli.version, "source": cli.source,
+                 "commit": cli.commit, "sha256": cli.sha256,
+                 "license": "AGPL-3.0", "upstream": "https://github.com/tamnd/x-cli"},
         "request": {"mode": mode, "target": target, "guest": args.guest,
                     "limit": args.limit, "proxy_used": proxy is not None,
                     "tier_cap": 1 if args.guest else 0,
                     "credential": "none", "session_imported": False},
-        "command": ["<temp-data-dir>" if part == str(data_dir) else part
-                    for part in command],
+        "command": [cli.path.name] + ["<temp-data-dir>" if part == str(data_dir) else part
+                                      for part in command[1:]],
         "execution": {"returncode": completed.returncode, "timed_out": timed_out,
                       "stdout_bytes": len(stdout), "stdout_sha256": sha256(stdout),
                       "stderr_bytes": len(stderr), "stderr_sha256": sha256(stderr)},

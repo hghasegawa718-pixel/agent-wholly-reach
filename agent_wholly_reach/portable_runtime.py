@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 import hashlib
+import json
 import os
 from pathlib import Path
-import platform
 import shutil
 import sys
 import sysconfig
@@ -18,7 +18,11 @@ TOOLS = ('yt-dlp', 'ffmpeg', 'ffprobe', 'node')
 def host(platform_id=None, machine=None, env=None):
     env = os.environ if env is None else env
     pid = (platform_id or sys.platform).lower()
-    cpu = (machine or platform.machine() or 'unknown').lower()
+    # platform.machine() may fall back to launching external tools on some hosts.
+    if machine is None:
+        machine = (os.uname().machine if hasattr(os, 'uname') else
+                   env.get('PROCESSOR_ARCHITEW6432') or env.get('PROCESSOR_ARCHITECTURE'))
+    cpu = (machine or 'unknown').lower()
     arch = {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64', 'i686': 'x86', 'i386': 'x86'}.get(cpu, cpu)
     if pid in ('ios', 'ipados', 'tvos', 'watchos') or (pid == 'darwin' and (
             cpu.startswith(('iphone', 'ipad', 'ipod')) or hasattr(sys, 'getiosversion') or env.get('IPHONEOS_DEPLOYMENT_TARGET') and env.get('SIMULATOR_DEVICE_NAME'))):
@@ -88,9 +92,189 @@ def verified(root, path):
         return False
 
 
-def _usable(path, windows):
-    return (path.is_file() and (path.suffix.lower() == '.exe' if windows else
-            path.suffix.lower() not in {'.exe', '.bat', '.cmd'} and os.access(path, os.X_OK)))
+# These pins are independent of the installation and the contents of PATH.
+_CLI = {
+    'x': (('x-cli',), 'd2de422a7d7efd169d07fcdc59e2060392190874b81bb55db5d5881a2c61bb92'),
+    'fb': (('facebook-cli',), 'ce5fb5ab0538fcf206c48645d56863133fd1e105e5a82b6b98d4acaecc6909ce'),
+    'tt': (('tiktok-cli', 'tiktok-cli-0.2.1'), 'c135de98863278018f5bb2c8c8307c9a4402b2c2c75d8932014ecb3e388ed424'),
+}
+_MEDIA = {
+    'tesseract': ('ocr/tesseract/tesseract.exe', 'c66f0f12ed76f6aa455dac97684bbc86756d6a732380bee09122454cfda3f420'),
+    'whisper-cli': ('asr/whisper/Release/whisper-cli.exe', '5d6dfed3346283b7deda6059540903c9fcffb438bdb9691dbbef8703215e74ab'),
+}
+# Official whisper.cpp b5907 Ubuntu x64 CPU release. Keep the shared libraries
+# beside the CLI ($ORIGIN rpath); the executable digest is the trust anchor,
+# mirroring the pinned Windows whisper-cli.exe rather than trusting PATH.
+_MEDIA_LINUX = {
+    'whisper-cli': ('asr/whisper-linux-x64/whisper-cli',
+                    '83dc7b79be42a240583f83ee7f8ebfe7b5e06b527a8f217c18a1d4101d215dff'),
+}
+# Complete x64 bundles inside each skill. Linux wrappers point at the packaged
+# rpath-free binaries and packaged shared library directory; core glibc stays OS.
+# Only pinned entry points are trusted; explicit AWR_* overrides still win.
+_BUNDLED_X64 = {
+    ('windows', 'x64'): {
+        'node': ('bundled/windows-x64/node/node.exe', '8490398f5e0082772dfb0ae5a6ebdff98a97696a20cb9778b4f82eec79b6d0a1'),
+        'ffmpeg': ('bundled/windows-x64/ffmpeg/bin/ffmpeg.exe', '589e50b766d251afdf181dd664d40bd94407e200b019989fd7468c7d118a28d0'),
+        'ffprobe': ('bundled/windows-x64/ffmpeg/bin/ffprobe.exe', '02264dfa4f56baaa31e443ece8aa16d397f6b008200e7fd184d22b9009e75fd3'),
+    },
+    ('linux', 'x64'): {
+        'node': ('bundled/linux-x64/node/node', '2f822d544601dfff107f57d945b649d15c5bf6302595735a6bd9cdc7ee9669bd'),
+        'ffmpeg': ('bundled/linux-x64/ffmpeg/bin/ffmpeg', 'f6a2f8037bdc4d1accab3936a4b3499eaca457547b969099e2c490eb473381de'),
+        'ffprobe': ('bundled/linux-x64/ffprobe/bin/ffprobe', '26c544c86565a68a2e13fce9396f47bc7b0671b31d113a3e2a24a10be3f68402'),
+        'tesseract': ('bundled/linux-x64/tesseract/bin/tesseract', '6e18711eb82cf409af238b7ce12d42225b51fea43f668534956f5b5b66b595c7'),
+    },
+}
+_LANG = {
+    'eng': '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2',
+    'chi_sim': 'a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730',
+}
+_BASE_MODEL = '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe'
+_BROWSERS = ('browser', 'chrome', 'edge')
+TOOLS += (*_BROWSERS, 'python', *_MEDIA, *_CLI)
+
+
+def _pinned(path, digest):
+    try:
+        if not path.is_absolute() or path.is_symlink() or not path.is_file() or len(digest) != 64:
+            return False
+        st = path.stat()
+        return _digest(path, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino) == digest.lower()
+    except (OSError, ValueError):
+        return False
+
+
+def _usable(path, system, *, native=False):
+    """Reject known foreign formats/architectures. Not a version or functionality probe."""
+    os_id, arch = system
+    try:
+        if not path.is_absolute() or not path.is_file():
+            return False
+        if os_id == 'windows':
+            if path.suffix.lower() != '.exe':
+                return False
+        elif path.suffix.lower() in {'.exe', '.bat', '.cmd', '.ps1'} or not os.access(path, os.X_OK):
+            return False
+        with path.open('rb') as stream:
+            head = stream.read(4096)
+            if os_id == 'windows':
+                if len(head) < 64 or not head.startswith(b'MZ'):
+                    return False
+                stream.seek(int.from_bytes(head[60:64], 'little'))
+                pe = stream.read(24)
+                return (len(pe) == 24 and pe.startswith(b'PE\0\0') and
+                        int.from_bytes(pe[4:6], 'little') == {'x64': 0x8664, 'x86': 332, 'arm64': 0xaa64}.get(arch)
+                        and not pe[23] & 0x20)  # IMAGE_FILE_DLL
+        if head.startswith(b'#!'):
+            # Linux browser packages and Python entry points often use launchers.
+            return not native and head[2:].lstrip().startswith(b'/') and b'\0' not in head.split(b'\n', 1)[0]
+        if os_id == 'macos':
+            cpu = {'x64': 0x1000007, 'arm64': 0x100000c}.get(arch)
+            if head[:4] in (b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'):
+                count = int.from_bytes(head[4:8], 'big')
+                stride = 20 if head[3] == 190 else 32
+                return 0 < count <= 32 and len(head) >= 8 + count * stride and any(
+                    int.from_bytes(head[i:i+4], 'big') == cpu for i in range(8, 8 + count * stride, stride))
+            return (len(head) >= 32 and head.startswith(b'\xcf\xfa\xed\xfe') and
+                    int.from_bytes(head[4:8], 'little') == cpu and int.from_bytes(head[12:16], 'little') == 2)
+        if len(head) < 52 or not head.startswith(b'\x7fELF') or head[5] != 1:
+            return False
+        machine = {'x64': (2, 62), 'arm64': (2, 183), 'x86': (1, 3), 'armv7l': (1, 40), 'riscv64': (2, 243)}
+        android = b'/system/bin/linker' in head or b'/apex/com.android.runtime/bin/linker' in head
+        return ((head[4], int.from_bytes(head[18:20], 'little')) == machine.get(arch) and
+                int.from_bytes(head[16:18], 'little') in (2, 3) and android == (os_id == 'termux'))
+    except (OSError, ValueError, OverflowError):
+        return False
+
+
+def usable_executable(path, system=None):
+    """Check an absolute launcher path statically; does not attest trust or capability."""
+    system = system or host()
+    return bool(path) and not restricted(system) and _usable(Path(path), system)
+
+
+def venv_python(directory, system=None):
+    """Keep the venv symlink itself: resolving it can select the base interpreter."""
+    system = system or host()
+    if restricted(system):
+        return None
+    paths = ('Scripts/python.exe',) if system[0] == 'windows' else ('bin/python', 'bin/python3')
+    for relative in paths:
+        path = Path(directory).absolute() / relative
+        if _usable(path, system):
+            return path
+    return None
+
+
+def _cli(name, root, system):
+    # Never invoke an arbitrary X server or another program to discover what it is.
+    dirs, pin = _CLI[name]
+    key = 'AWR_' + name.upper() + '_CLI'
+    if key in os.environ:
+        path = Path(os.environ[key])
+        if (_usable(path, system, native=True) and _pinned(path, os.getenv(key + '_SHA256', ''))
+                and not path.resolve().is_relative_to((root / 'assets').resolve())):
+            return 'configured', [str(path)]
+        return 'missing', []
+    if system == ('windows', 'x64'):
+        for directory in dirs:
+            path = root / 'assets' / directory / (name + '.exe')
+            if not _pinned(path, pin) or not _usable(path, system, native=True):
+                continue
+            if not path.resolve().is_relative_to(root.resolve()):
+                continue
+            if name in ('x', 'tt'):
+                try:
+                    manifest = json.loads(path.with_name('manifest.json').read_text(encoding='utf-8'))
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(manifest, dict) or manifest.get('binary_sha256') != pin:
+                    continue
+            return 'bundled', [str(path)]
+    return 'missing', []
+
+
+def _candidates(name, root, system):
+    os_id, arch = system
+    windows = os_id == 'windows'
+    exe = name + ('.exe' if windows else '')
+    home = runtime_home()
+    if name == 'python':
+        for folder in (root / '.venv', home / 'venv'):
+            if path := venv_python(folder, system):
+                yield 'venv', path
+        if sys.executable:
+            yield 'python', Path(sys.executable)
+    if name == 'yt-dlp':
+        for folder in (root / '.venv', home / 'venv'):
+            yield 'venv', folder / ('Scripts' if windows else 'bin') / exe
+    elif name in ('node', 'ffmpeg', 'ffprobe') and system == ('windows', 'x64'):
+        yield 'managed', home / 'tools' / ('node' if name == 'node' else 'ffmpeg/bin') / exe
+    if os_id == 'termux' and os.getenv('PREFIX'):
+        yield 'PATH', Path(os.environ['PREFIX']) / 'bin' / exe
+    aliases = {'edge': ('msedge.exe',), 'chrome': ('chrome.exe',)} if windows else {
+        'edge': ('microsoft-edge', 'microsoft-edge-stable', 'msedge'),
+        'chrome': ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'chrome'),
+        'node': ('node', 'nodejs'), 'python': ('python3', 'python'),
+    }
+    for program in aliases.get(name, (exe,)):
+        if found := shutil.which(program):
+            yield 'PATH', Path(found)
+        if os_id == 'macos':
+            for base in ('/opt/homebrew/bin', '/usr/local/bin'):
+                yield 'system', Path(base) / program
+    if windows:
+        relative = {'chrome': 'Google/Chrome/Application/chrome.exe', 'edge': 'Microsoft/Edge/Application/msedge.exe',
+                    'node': 'nodejs/node.exe', 'tesseract': 'Tesseract-OCR/tesseract.exe'}
+        if name in relative:
+            for key in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'):
+                if base := os.getenv(key):
+                    yield 'system', Path(base) / relative[name]
+    elif os_id == 'macos' and name in _BROWSERS:
+        apps = ('Google Chrome', 'Chromium') if name == 'chrome' else ('Microsoft Edge',)
+        for base in (Path('/Applications'), Path.home() / 'Applications'):
+            for app in apps:
+                yield 'system', base / (app + '.app') / 'Contents/MacOS' / app
 
 
 def resolve(name, root, system=None):
@@ -98,37 +282,106 @@ def resolve(name, root, system=None):
     if name not in TOOLS:
         raise ValueError('Unknown runtime tool')
     system = system or host()
-    if restricted(system):
+    if restricted(system) or (system[0] == 'termux' and name in _BROWSERS):
         return 'restricted', []
+    root = Path(root).absolute()
+    if name in _CLI:
+        return _cli(name, root, system)
+    if name == 'browser':
+        configured = [item for item in ('chrome', 'edge') if 'AWR_' + item.upper() in os.environ]
+        for item in configured or ('chrome', 'edge'):
+            source, argv = resolve(item, root, system)
+            if argv:
+                return source, argv
+        return 'missing', []
     os_id, arch = system
-    windows = os_id == 'windows'
-    exe = name + ('.exe' if windows else '')
-    root = Path(root)
+    assets = root / 'assets/runtime-tools'
     if name == 'yt-dlp' and (asset := asset_name(system)):
-        local = root / 'assets/runtime-tools' / asset
+        local = assets / asset
         if verified(root, local):
-            if windows:
+            if os_id == 'windows' and _usable(local, system):
                 return ('bundled' if arch == 'x64' else 'managed'), [str(local)]
-            if sys.executable:
+            if os_id != 'windows' and sys.executable:
                 return 'managed', [sys.executable, '-I', str(local)]
-    home = runtime_home()
-    candidates = []
-    if name == 'yt-dlp':
-        bindir = 'Scripts' if windows else 'bin'
-        candidates += [('venv', folder / bindir / exe) for folder in (root / '.venv', home / 'venv')]
-    elif system == ('windows', 'x64'):
-        folder = 'node' if name == 'node' else 'ffmpeg/bin'
-        candidates.append(('managed', home / 'tools' / folder / exe))
-    if os_id == 'termux' and os.environ.get('PREFIX'):
-        candidates.append(('PATH', Path(os.environ['PREFIX']) / 'bin' / exe))
+    key = 'AWR_' + name.upper().replace('-', '_')
+    packed = _BUNDLED_X64.get(system, {}).get(name)
+    if packed and key not in os.environ:
+        relative, pin = packed
+        path = assets / relative
+        if _pinned(path, pin) and _usable(path, system):
+            return 'bundled', [str(path)]
+    if name in (*_MEDIA, 'node', 'chrome', 'edge') and key in os.environ:
+        candidates = [('configured', Path(os.environ[key]))]
+    else:
+        if name in _MEDIA and system == ('windows', 'x64'):
+            relative, pin = _MEDIA[name]
+            if _pinned(assets / relative, pin) and _usable(assets / relative, system):
+                return 'bundled', [str(assets / relative)]
+        if name in _MEDIA_LINUX and system == ('linux', 'x64'):
+            relative, pin = _MEDIA_LINUX[name]
+            if _pinned(assets / relative, pin) and _usable(assets / relative, system, native=True):
+                return 'bundled', [str(assets / relative)]
+        candidates = _candidates(name, root, system)
     for source, path in candidates:
-        if path.is_absolute() and _usable(path, windows):
+        # PATH and explicit configuration cannot promote a corrupt managed asset.
+        if _usable(path, system) and not path.resolve().is_relative_to(assets.resolve()):
             return source, [str(path)]
-    found = shutil.which(exe)
-    if found and Path(found).is_absolute() and _usable(Path(found), windows):
-        # A corrupt managed file must not become trusted just because it is also on PATH.
-        if Path(found).resolve().parent != (root / 'assets/runtime-tools').resolve():
-            return 'PATH', [found]
     if name == 'yt-dlp' and module_available():
         return 'python', [sys.executable, '-I', '-m', 'yt_dlp']
     return 'missing', []
+
+
+def tessdata_dir(root, languages='eng+chi_sim', system=None):
+    """Find one directory containing ALL requested language packs, without running OCR."""
+    system = system or host()
+    parts = languages.split('+')
+    if restricted(system) or not all(lang.isascii() and lang.replace('_', '').isalnum() for lang in parts):
+        return None
+    bundled = Path(root).absolute() / 'assets/runtime-tools/ocr/tesseract/tessdata'
+    if 'TESSDATA_PREFIX' in os.environ:
+        candidates = [Path(os.environ['TESSDATA_PREFIX'])]
+    else:
+        candidates = [bundled]
+        _, cmd = resolve('tesseract', root, system)
+        if cmd:
+            folder = Path(cmd[0]).parent
+            candidates.extend([folder / 'tessdata', folder.parent / 'share/tessdata'])
+        if system[0] == 'linux':
+            candidates.extend(Path('/usr/share') / rel for rel in
+                              ('tesseract-ocr/5/tessdata', 'tesseract-ocr/4.00/tessdata', 'tessdata'))
+    for folder in candidates:
+        if not folder.is_absolute() or not folder.is_dir():
+            continue
+        try:
+            managed = folder.resolve() == bundled.resolve()
+            for lang in parts:
+                file = folder / (lang + '.traineddata')
+                if managed and not _pinned(file, _LANG.get(lang, '')):
+                    break
+                if not file.is_file() or file.stat().st_size < 1024:
+                    break
+                with file.open('rb') as stream:
+                    if not 1 <= int.from_bytes(stream.read(4), 'little') <= 128:
+                        break
+            else:
+                return folder
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def whisper_model(root, system=None):
+    """Use verified platform-independent ggml weights. Never download a model."""
+    if restricted(system):
+        return None
+    bundled = Path(root).absolute() / 'assets/runtime-tools/asr/ggml-base.bin'
+    path = Path(os.getenv('AWR_WHISPER_MODEL', str(bundled)))
+    try:
+        pin = _BASE_MODEL if path.resolve() == bundled.resolve() else os.getenv('AWR_WHISPER_MODEL_SHA256', _BASE_MODEL)
+        if _pinned(path, pin) and path.stat().st_size >= 1 << 20:
+            with path.open('rb') as stream:
+                if stream.read(4) == b'lmgg':
+                    return path
+    except (OSError, ValueError):
+        pass
+    return None

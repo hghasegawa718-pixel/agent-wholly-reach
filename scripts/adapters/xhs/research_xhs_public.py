@@ -23,6 +23,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _browser_runtime import MissingRuntime, executable, rt as portable, venv_interpreter
+
 SCHEMA = "research-xhs-public-v1"
 
 
@@ -43,13 +46,18 @@ def find_tool() -> Path | None:
 
 
 def find_python() -> str:
-    if os.environ.get("XHS_PUBLIC_PYTHON"):
-        return os.environ["XHS_PUBLIC_PYTHON"]
-    for p in (Path.home() / ".agent-reach/tools/cloakbrowser/venv/Scripts/python.exe",
-              Path.home() / ".agent-reach/tools/cloakbrowser/venv/bin/python"):
-        if p.is_file():
-            return str(p)
-    return sys.executable
+    py = venv_interpreter("XHS_PUBLIC_PYTHON", Path.home() / ".agent-reach/tools/cloakbrowser/venv")
+    if not py and os.getenv("XHS_PUBLIC_PYTHON"):
+        raise MissingRuntime("xhs_public_python_invalid")
+    return py or executable("python")
+
+
+def browser_channel() -> str:
+    # Upstream accepts Playwright channels, not arbitrary executable paths.
+    for tool, channel in (("edge", "msedge"), ("chrome", "chrome")):
+        if portable.resolve(tool, Path(__file__).resolve().parents[3])[1]:
+            return channel
+    raise MissingRuntime("browser_not_found")
 
 
 def normalize_note(rec: dict[str, Any]) -> dict[str, Any]:
@@ -121,16 +129,21 @@ def main(argv: list[str] | None = None) -> int:
         (out / "xhs-public-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"schema": SCHEMA, "status": "adapter_missing"})); return 2
     rt = out / "xhs_public_raw"; rt.mkdir(parents=True, exist_ok=True)
-    cmd = [find_python(), "-X", "utf8", str(tool), args.mode]
+    try:
+        cmd = [find_python(), "-X", "utf8", str(tool), args.mode]
+        channel = browser_channel()
+    except MissingRuntime as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": str(exc)}))
+        return 2
     if args.mode == "note":
         cmd += [args.url.strip()]
     elif args.mode == "user":
         cmd += [target_user]
     else:
         cmd += ["--limit", str(max(1, min(args.limit, 50)))]
-    cmd += ["--out", str(rt), "--browser", "msedge", "--no-raw", "--profile", str(rt / "guest_profile")]
+    cmd += ["--out", str(rt), "--browser", channel, "--no-raw", "--profile", str(rt / "guest_profile")]
     if args.mode in ("note", "user"):
-        # Visible Edge window is required for guest comment XHRs / profile
+        # Visible browser window is required for guest comment XHRs / profile
         # notes to render; headless runs returned 0 comments or hung on user.
         cmd += ["--show"]
     err = None; proc_out = ""

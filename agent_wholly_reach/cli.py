@@ -38,7 +38,8 @@ from . import __version__, auth, escalation, evidence, formatters, locate, proxy
 from . import bypass_kernel
 from .channels import CHANNELS, by_name, platform_for
 from . import portable_runtime as rt
-from .doctor import checks, find_script, restricted_host, subprocess
+from .doctor import (action_for, assess_routes, assess_script, checks, find_script,
+                     restricted_host, subprocess)
 
 TIMEOUT_SECONDS = 900
 OUTPUT_CAP = 8 * 1024 * 1024
@@ -330,6 +331,13 @@ def _spawn(cmd: list[str], env: dict, timeout: int) -> tuple[int, str, str, bool
     """
     if restricted_host():
         return EXIT_ERROR, "", "UNSUPPORTED_PLATFORM: external processes disabled", False
+    # Some legacy commands invoke adapters directly, without _run_script.
+    if cmd and cmd[0] == sys.executable:
+        index = 3 if cmd[1:3] == ['-X', 'utf8'] else 1
+        if index < len(cmd) and str(cmd[index]).endswith('.py'):
+            state = assess_script(Path(cmd[index]), action_for(cmd[index + 1:]), literal=True)
+            if state['status'] != 'READY':
+                return EXIT_ERROR, '', f"{state['status']}: {state['reason']}", False
     kwargs: dict = {}
     if os.name == "nt":
         kwargs["creationflags"] = 0x00000200  # CREATE_NEW_PROCESS_GROUP
@@ -430,6 +438,10 @@ def _run_script(script_name: str, argv: list[str], platform: str = "",
         sugg = f" Did you mean: {', '.join(close)}?" if close else ""
         return {"ok": False, "error": {"code": "NEED_SETUP",
                 "hint": f"route or script '{script_name}' not found.{sugg} Run `channels` to list valid names."}}
+    state = assess_script(target, action_for(argv), literal=True)
+    if state['status'] != 'READY':
+        return {'ok': False, 'script': script_name, 'readiness': state,
+                'error': {'code': state['status'], 'hint': state['reason']}}
     public_only = target.name in _PUBLIC_SCRIPTS or bool(getattr(_THREAD_PROXY, 'anonymous_only', False))
     if public_only:
         forbidden = {'--persist', '--cookies-file', '--cookies-from-browser', '--authorized'}
@@ -543,7 +555,7 @@ def _help_text(script: str) -> str:
         return _HELP_CACHE[script]
     target = find_script(script)
     text = ""
-    if target is not None:
+    if target is not None and assess_script(target)['status'] == 'READY':
         try:
             proc = subprocess.run([sys.executable, str(target), "--help"], text=True,
                                   encoding="utf-8", errors="replace", capture_output=True, timeout=30)
@@ -871,6 +883,10 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
         script = _find_script(scripts_dir, name)
         if not script.is_file():
             tried.append({"adapter": name, "ok": False, "error": "script_missing"})
+            continue
+        state = assess_script(script, {'body': 'body', 'comment': 'comments'}.get(_lane))
+        if state['status'] != 'READY':
+            tried.append({'adapter': name, 'ok': False, 'error': state['status'], 'readiness': state})
             continue
         _remaining = _deadline - _time.monotonic()
         if _remaining <= 5:
@@ -1215,6 +1231,11 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
                                "note": route.note, "count": 0})
             continue
         argv = list(extra)
+        state = assess_script(find_script(script), action_for(argv), literal=True)
+        if state['status'] != 'READY':
+            route_rows.append({'channel': route.channel, 'status': 'skipped_unavailable',
+                               'readiness': state, 'error': state['status'], 'count': 0})
+            continue
         for flag, value in (route.deep_extra if deep and route.deep_extra else route.extra):
             if _supports(script, flag):
                 eff_val = value
@@ -4550,7 +4571,7 @@ def _cmd_get_many(args) -> int:
 # --------------------------------------------------------------------------- 3.1 unified routing & analyze
 
 
-def _route_row(r: registry.Route, root: Path | None = None) -> dict:
+def _route_row(r: registry.Route) -> dict:
     row = {
         "name": r.name,
         "platform": r.platform,
@@ -4562,8 +4583,6 @@ def _route_row(r: registry.Route, root: Path | None = None) -> dict:
         "needs": list(r.needs),
         "notes": r.notes,
     }
-    if root is not None:
-        row["script_present"] = (root / r.script).is_file() or (find_script(r.script) is not None)
     return row
 
 
@@ -4606,15 +4625,16 @@ def _cmd_route(args) -> int:
             "error": {"code": "UNKNOWN_PLATFORM", "hint": f"unknown platform: {args.platform}"},
             "platforms": registry.platforms(),
         })
-    ladder = {m: [r.name for r in rows if r.access_mode == m] for m in registry.ACCESS_ORDER}
+    ready, unavailable = assess_routes([_route_row(r) for r in rows], getattr(args, 'need', None))
+    ladder = {m: [r['name'] for r in ready if r['access_mode'] == m] for m in registry.ACCESS_ORDER}
     return emit({
         "ok": True,
         "schema": "awr-route-v1",
         "platform": args.platform,
         "need": getattr(args, "need", None),
         "ladder": ladder,
-        "routes": [_route_row(r) for r in rows],
-        "result_count": len(rows),
+        "routes": ready, "unavailable": unavailable,
+        "result_count": len(ready), "executed": False,
         "policy": "walk the ladder top-down; label every result with access_mode; "
                   "authorized layers never count as anonymous coverage",
     })
@@ -4983,7 +5003,7 @@ def main(argv=None) -> int:
     ch.add_argument("--access-mode", choices=registry.ACCESS_ORDER, default="",
                     help="filter 3.1 unified routes by access layer")
     ch.add_argument("--check", action="store_true",
-                    help="verify every route script exists on disk")
+                    help="check local adapter readiness for each registered action")
     ch.add_argument("--compact", action="store_true",
                     help="agent-facing terse JSON (name+level only)")
     ch.add_argument("--all", action="store_true", help="include deprecated legacy channels")
@@ -5015,7 +5035,8 @@ def main(argv=None) -> int:
     an.add_argument("--budget", type=int, default=90)
     an.add_argument("--format", choices=("json", "md"), default="json")
     an.add_argument("--save", default="", help="save output to file path")
-    sub.add_parser("doctor", help="check environment (scripts, python, node, ffmpeg, ffprobe, yt-dlp)")
+    doctor = sub.add_parser("doctor", help="check adapter readiness and local runtime versions")
+    doctor.add_argument('--probe', action='store_true', help='also run supported offline adapter probes')
     wl = sub.add_parser("walls", help="platform capability boundaries and evidence")
     wl.add_argument("platform", nargs="?", default="",
                     help="optional platform name substring to filter (e.g. 小红书, xhs)")
@@ -5282,16 +5303,15 @@ def main(argv=None) -> int:
             rlist = [r for r in registry.ROUTES
                      if (not args.platform or r.platform == args.platform or args.platform.lower() in r.name.lower())
                      and (not args.access_mode or r.access_mode == args.access_mode)]
-            out_rows = [_route_row(r, root) for r in rlist]
-            res = {"ok": True, "schema": "awr-channels-v1", "count": len(out_rows), "channels": out_rows}
+            out_rows, unavailable = assess_routes([_route_row(r) for r in rlist])
+            res = {"ok": True, "schema": "awr-channels-v1", "count": len(out_rows),
+                   "channels": out_rows, "unavailable": unavailable}
             if args.check:
                 if root is None:
-                    for row in out_rows:
-                        row["script_present"] = False
                     res["error"] = {"code": "ADAPTER_MISSING", "hint": "No scripts directory found; run locate."}
-                missing = [r["script"] for r in out_rows if not r["script_present"]]
-                res.update(ok=root is not None and not missing, missing=sorted(set(missing)),
-                           check_scope="script_presence", restricted=restricted_host(),
+                missing = [r["script"] for r in unavailable if not r["script_present"]]
+                res.update(ok=root is not None and not unavailable, missing=sorted(set(missing)),
+                           check_scope="adapter_actions", restricted=restricted_host(),
                            skill_scripts=str(root) if root else None)
             return emit(res)
         rows = [
@@ -5305,15 +5325,17 @@ def main(argv=None) -> int:
             rows = [r for r in rows if needle in r["name"].lower()]
         if args.level:
             rows = [r for r in rows if r["level"] == args.level]
+        rows, unavailable = assess_routes(rows)
         if getattr(args, "compact", False):
-            return emit({"ok": True, "schema": "awr-channels-compact-v1",
+            return emit({"ok": True, "schema": "awr-channels-compact-v1", "unavailable": unavailable,
                          "count": len(rows),
                          "channels": [{"name": r["name"], "level": r["level"]} for r in rows]})
         return emit({"ok": True, "schema": "awr-channels-v1",
-                     "count": len(rows), "channels": rows})
+                     "count": len(rows), "channels": rows, "unavailable": unavailable})
 
     if args.cmd == "doctor":
         rows = checks()
+        ready, unavailable = assess_routes([_route_row(r) for r in registry.ROUTES], probe=args.probe)
         egress = proxy.system_proxy()
         rows.append({"name": "egress proxy", "ok": True,
                      "optional": True,
@@ -5334,7 +5356,8 @@ def main(argv=None) -> int:
         if optional_missing:
             summary += "; optional (not required): " + ", ".join(optional_missing)
         return emit({"ok": ok, "schema": "awr-doctor-v1", "host": host,
-                     "summary": summary, "checks": rows,
+                     "summary": summary, "checks": rows, "adapter_probe": args.probe,
+                     "adapters": ready, "unavailable": unavailable,
                      "reachability": bypass_kernel.matrix_summary(),
                      "version": __version__})
 
@@ -5488,6 +5511,10 @@ def main(argv=None) -> int:
             return emit({"ok": False, "schema": "awr-check-v1",
                          "error": {"code": "NEED_SETUP",
                          "hint": f"script not found: {script}"}})
+        state = assess_script(target, action_for(tail), literal=True)
+        if state['status'] != 'READY':
+            return emit({'ok': False, 'schema': 'awr-check-v1', 'readiness': state,
+                         'error': {'code': state['status'], 'hint': state['reason']}})
         try:
             proc = subprocess.run([sys.executable, str(target), *tail, "--help"],
                                   text=True, encoding="utf-8", errors="replace",
@@ -5497,6 +5524,7 @@ def main(argv=None) -> int:
                          "error": {"code": "RUN_FAILED", "hint": type(exc).__name__}})
         return emit({"ok": proc.returncode == 0, "schema": "awr-check-v1",
                      "channel": args.channel, "script": script,
+                     "check_scope": "help_only", "readiness": state, "executed": False,
                      "platform": platform, "script_path": str(target),
                      "usage_head": (proc.stdout or proc.stderr or "")[:800]})
 

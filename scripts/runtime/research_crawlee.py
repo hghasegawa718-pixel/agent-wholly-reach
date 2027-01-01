@@ -16,7 +16,6 @@ import argparse
 import datetime
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,43 +29,29 @@ while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
     _ROOT = _ROOT.parent
 _SKILL_ROOT = _ROOT.parent
 
-
-def _skill_roots() -> list[Path]:
-    roots = [_SKILL_ROOT]
-    for c in (_SKILL_ROOT.parent / "deep-research-loop", Path.home() / ".codex" / "skills" / "deep-research-loop"):
-        try:
-            if c.exists() and c.resolve() not in [x.resolve() for x in roots]:
-                roots.append(c)
-        except OSError:
-            pass
-    return roots
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
 
 
 def crawlee_dir() -> Path | None:
-    for base in _skill_roots():
-        p = base / "vendor/node/crawlee/node_modules/crawlee"
-        if (p / "package.json").is_file():
-            return p
+    for relative in ('vendor/node/crawlee/node_modules/crawlee', 'node_modules/crawlee'):
+        package = _SKILL_ROOT / relative
+        if (package / 'package.json').is_file():
+            return package
     return None
 
 
 def _node_exe() -> tuple[str | None, str]:
-    """Prefer system node on PATH; fall back to a vendored node.exe if present."""
-    for cand in [shutil.which("node"), shutil.which("node.exe")]:
-        if cand and Path(cand).is_file():
-            try:
-                v = subprocess.run([cand, "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
-                return cand, v
-            except Exception:
-                pass
-    for base in _skill_roots():
-        for cand in base.glob("vendor/**/node.exe"):
-            try:
-                v = subprocess.run([str(cand), "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
-                return str(cand), v
-            except Exception:
-                continue
-    return None, ""
+    _, argv = rt.resolve('node', _SKILL_ROOT)
+    if len(argv) == 1:
+        try:
+            proc = subprocess.run([*argv, '--version'], capture_output=True, text=True, timeout=10)
+            if proc.returncode == 0 and proc.stdout.startswith('v'):
+                return argv[0], proc.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None, ''
 
 
 def _entry(cdir: Path) -> Path | None:
@@ -102,11 +87,23 @@ def health() -> dict[str, Any]:
     node, nv = _node_exe()
     entry = _entry(cdir) if cdir else None
     ok_node = bool(node) and _version_tuple(nv) >= (22, 15, 0)
-    return {"ok": bool(cdir and entry and ok_node), "runtime": str(cdir) if cdir else None,
+    ok = False
+    issue = "missing module, runner or compatible Node"
+    if cdir and entry and ok_node and _THIS.with_name('research_crawlee_runner.mjs').is_file():
+        try:
+            check = subprocess.run([node, '--input-type=module', '-e',
+                                    'const m = await import(process.argv[1]); '
+                                    'if (typeof m.CheerioCrawler !== "function") process.exit(1)',
+                                    entry.as_uri()], capture_output=True, timeout=40)
+            ok = check.returncode == 0
+            issue = f"Crawlee import failed (exit {check.returncode})"
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            issue = type(exc).__name__
+    return {"ok": ok, "runtime": str(cdir) if cdir else None,
             "crawlee_version": _version(cdir) if cdir else "", "node": node, "node_version": nv,
             "node_min": ">=22.15.0", "entry": str(entry) if entry else None,
             "optional_browser": False,
-            "hint": None if (cdir and entry and ok_node) else "Install crawlee 4 into vendor/node/crawlee and ensure Node >=22.15 (or vendor a node.exe)."}
+            "hint": None if ok else issue + ": Verify the local Crawlee 4 module and native Node >=22.15."}
 
 
 def run(url: str, max_pages: int = 1, timeout: float = 30.0) -> dict[str, Any]:

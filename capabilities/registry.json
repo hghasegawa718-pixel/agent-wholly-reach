@@ -4,7 +4,7 @@
   "cards": [
     {
       "path": "agent_wholly_reach/__init__.py",
-      "sha256": "d2a5c78d30f5eba3caf97fb3fd9f49a24070d744dbca3e5b4985cd54b2ac4b26",
+      "sha256": "a2d2b85848540117457248f3a95b0f5d98e8185a412389db612637454297d340",
       "scope": "package",
       "role": "support",
       "purpose": "Agent Wholly Reach - unified read-only CLI over social, primary-source, and quantitative routes.",
@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "41a9e4eec7b62ae2478ad4f4c6ac6dbe4ab6caa8be83588051fb8f2cecb05956",
+      "sha256": "4d524a97644e9183282860f67bd8cfa4ca3006b1c2f4c54d74666593731b31f8",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -363,10 +363,10 @@
     },
     {
       "path": "agent_wholly_reach/doctor.py",
-      "sha256": "2e3e563d6b72d6fa5741620be35a9bf2e705922697f512b1d3f39cb667b9d9a7",
+      "sha256": "03c708fbd8a02dbe2d2dc46f59fd78b364725f3bbe48341003e5611e6b118009",
       "scope": "package",
       "role": "support",
-      "purpose": "Local readiness checks without reading secrets.",
+      "purpose": "Report local tool versions and action readiness separately; explicit probes use offline fixtures.",
       "trigger": "由依赖它的入口间接加载",
       "needs": [],
       "requires": [
@@ -875,7 +875,7 @@
     },
     {
       "path": "agent_wholly_reach/portable_runtime.py",
-      "sha256": "5aa8c87131f39ef464f91b9f5ca67ce199aa6cd568e97de4eaaa7b1acf74ca72",
+      "sha256": "910f951aa48389e47607c4c39e4a2dfbf2f815ec83077fcfeec308d8a526f16c",
       "scope": "package",
       "role": "support",
       "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
@@ -1646,7 +1646,7 @@
     },
     {
       "path": "capabilities/plan.py",
-      "sha256": "0a5b2ff597a7b70fa014734b6bce96bd76c7035809066ff06462d295a3bebcf7",
+      "sha256": "2df6274b656a6bd03be91eb3ce96f9ebaecdf577edd63e80ea6702f8a3282268",
       "scope": "package",
       "role": "maintenance",
       "purpose": "Offline capability routing. Never imports or starts the scripts being inspected.",
@@ -1699,7 +1699,7 @@
     },
     {
       "path": "scripts/_paths.py",
-      "sha256": "fefbb079847942b0c64a5d50e5ab296e107fb30dc10b9d05796d0da7532de207",
+      "sha256": "e9cf897ca78cfef622862c393c63c1d9e8c48afc133c918fbec7af6f876b6115",
       "scope": "root",
       "role": "support",
       "purpose": "Shared script locator: resolves research_*.py under the scripts tree.",
@@ -5434,7 +5434,7 @@
     },
     {
       "path": "scripts/adapters/douyin/research_douyin_browser_api.py",
-      "sha256": "03db92e1695ff85d7a766558f47b48ad3c67b75a94e48bff2321db8cfccba963",
+      "sha256": "833e61a1097e4e09fd88e17be9bb74a95031e6156f9cbe5da783b0e00b908a13",
       "scope": "douyin",
       "role": "review",
       "purpose": "访问或专项边界登记 · douyin_browser_api",
@@ -5468,7 +5468,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -5536,7 +5538,7 @@
     },
     {
       "path": "scripts/adapters/douyin/research_douyin_comments.py",
-      "sha256": "6b946eff8c16517cf31faf37676ca6f7c7b19316f6260abc28ae84f3d25e804b",
+      "sha256": "65da724a11fdcb3a3744e7834ff203be5892ba5a4d59aaa642896a6333f26916",
       "scope": "douyin",
       "role": "manual",
       "purpose": "根评论 · douyin_comments",
@@ -5570,7 +5572,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -6008,7 +6012,7 @@
     },
     {
       "path": "scripts/adapters/douyin/research_douyin_video.py",
-      "sha256": "022f96824f05c4f29d431582111d982785c78492023950b00015eaa789f73c6a",
+      "sha256": "80e16e5417331515d53dd340b0c749a7d822d3d535415ba4522c23aab729fd6f",
       "scope": "douyin",
       "role": "manual",
       "purpose": "媒体线索 · douyin_video",
@@ -6042,7 +6046,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -6212,7 +6218,7 @@
     },
     {
       "path": "scripts/adapters/facebook/research_facebook_cli.py",
-      "sha256": "7f3b477fd7f8f8be3707b403437b94085c565f31e87b8a5fe51a438de614ff12",
+      "sha256": "b6dec8735881964eef8bd3125b2626cff7ba67d9457b74e4cabf73d70cdbbef3",
       "scope": "facebook",
       "role": "manual",
       "purpose": "复合入口待核 · facebook_cli",
@@ -6416,7 +6422,7 @@
     },
     {
       "path": "scripts/adapters/facebook/research_facebook_permalink_comments.py",
-      "sha256": "5bffd686a3b358aaa01d2d9e4dbad1a28b84f1cf14275e87d179b5736253be08",
+      "sha256": "d5e0a1697e938d268db263982b7f0b3a376e9229d57e0684d31f7641dfbd154e",
       "scope": "facebook",
       "role": "manual",
       "purpose": "根评论 · facebook_permalink_comments",
@@ -6450,7 +6456,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -7481,7 +7489,7 @@
     },
     {
       "path": "scripts/adapters/instagram/research_instagram_ssr_comments.py",
-      "sha256": "cc38c825d3fc1fa3863ef8d521c8e657ffcbc5a2732b72c21ce80c5580c52a64",
+      "sha256": "58865b512a15e78afcbd2deb2b6f9117b686029c46c85ab34cc545dbb862ce02",
       "scope": "instagram",
       "role": "manual",
       "purpose": "评论候选 · instagram_ssr_comments",
@@ -7515,7 +7523,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -7685,7 +7695,7 @@
     },
     {
       "path": "scripts/adapters/kuaishou/research_kuaishou_amagi_comments.py",
-      "sha256": "1cbb8619c8966a100e2edc62308ac7def7bb670ef18b2f0ef53eb110e196c7e8",
+      "sha256": "ac832a473d32e5eda7708b7ad75275fa8e8f5555f8d81a63859dda0ce3dff9b7",
       "scope": "kuaishou",
       "role": "review",
       "purpose": "访问或专项边界登记 · kuaishou_amagi_comments",
@@ -7719,7 +7729,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -10965,7 +10977,7 @@
     },
     {
       "path": "scripts/adapters/smzdm/research_smzdm_search.py",
-      "sha256": "c431d2dd68c0d31f4970035d3b74c710f1921fa516997a27fb17ffa382370f57",
+      "sha256": "5b60d55877cebcc7c1c98261e7777d2d2a152dd0d03af21a5b61072d9f7c5e75",
       "scope": "smzdm",
       "role": "candidate",
       "purpose": "发现候选 · smzdm_search",
@@ -11001,7 +11013,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -11027,7 +11041,7 @@
     },
     {
       "path": "scripts/adapters/sohu/research_sohu_author_feed.py",
-      "sha256": "19e6789cef965e4cf8f7bdf8a2661e57911a2daea8afcb52fe8b864796b3ac16",
+      "sha256": "63fdcc8036fbd26c373cfa3813933d9160f11af8a9d782c00978f12dd4eeef5b",
       "scope": "sohu",
       "role": "review",
       "purpose": "访问或专项边界登记 · sohu_author_feed",
@@ -11061,7 +11075,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -11129,7 +11145,7 @@
     },
     {
       "path": "scripts/adapters/tiktok/research_tiktok_cli.py",
-      "sha256": "71bae6192c9dc7eda4b37b50578d03a71f1403f2b5be9ba427c4820ac32eca47",
+      "sha256": "015a48b7c9a08ae97992020313326a3c842a98c6a1f5806e3c39298d9cc24781",
       "scope": "tiktok",
       "role": "manual",
       "purpose": "复合入口待核 · tiktok_cli",
@@ -11180,7 +11196,7 @@
     },
     {
       "path": "scripts/adapters/tiktok/research_tiktok_cli_meta.py",
-      "sha256": "79dc56c48a9265af78b8071056bcb15a915104041634c80bc5bf6073e3c993ad",
+      "sha256": "39d1333e1c318806728249004a4238be9c37928c370e3fb7971bf828f6e10ec4",
       "scope": "tiktok",
       "role": "manual",
       "purpose": "详情元数据 · tiktok_cli_meta",
@@ -11601,7 +11617,7 @@
     },
     {
       "path": "scripts/adapters/tumblr/research_tumblr_notes.py",
-      "sha256": "ad244e6a4f7e0ea8b62902dcc2d09f5e732a571dd979dc9e115bfdf9ef5afbea",
+      "sha256": "38ca6f887a363e36b382855be654f4a7a3e04c9709de2775da12fdd152548a70",
       "scope": "tumblr",
       "role": "manual",
       "purpose": "线程取证待核 · tumblr_notes",
@@ -11635,7 +11651,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -11831,7 +11849,7 @@
     },
     {
       "path": "scripts/adapters/tumblr/research_tumblr_public.py",
-      "sha256": "ed1fb700c12ee724bdb08c95a0c560ae9c9a762d006223e1ed6dbef814d9627d",
+      "sha256": "af35e6ce9e3a5d9b2bb56bb7ffe26a60b1abc1cdd3853421592dad8e6152292c",
       "scope": "tumblr",
       "role": "candidate",
       "purpose": "公开列表待核 · tumblr_public",
@@ -11869,7 +11887,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -13554,7 +13574,7 @@
     },
     {
       "path": "scripts/adapters/weibo/research_weibo_search.py",
-      "sha256": "47fb5b663f30542429ced7116d00e7c1735020f12faabd8db8bf0c38f6732989",
+      "sha256": "5163731e3dfc3bdb3af6feb7b82d9036825b04d74bcaba66f8a04214e7c9600a",
       "scope": "weibo",
       "role": "candidate",
       "purpose": "发现候选 · weibo_search",
@@ -13592,7 +13612,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -14143,7 +14165,7 @@
     },
     {
       "path": "scripts/adapters/x/research_x_cli.py",
-      "sha256": "980c78449006e161113aed9c2fa3fd94fc2c1bfcb7480097ae4feeab5e6a5c4d",
+      "sha256": "9875992dad3046b1f9637bad7feb3d418175edc0f7f532d603cd78ee0cc881b4",
       "scope": "x",
       "role": "manual",
       "purpose": "复合入口待核 · x_cli",
@@ -14675,7 +14697,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_browser.py",
-      "sha256": "8a4633d8aba37512f8b6826dff1203cf5f47980a5a3b0e1f5e4f05b7a736bf66",
+      "sha256": "e52c7406cefe6fb8f79c80b94670d57263693475a33900b53a12bc918339e3dd",
       "scope": "xhs",
       "role": "review",
       "purpose": "访问或专项边界登记 · xhs_browser",
@@ -14710,7 +14732,8 @@
       ],
       "dependencies": {
         "local_scripts": [
-          "scripts/runtime/research_cloakbrowser.py"
+          "scripts/runtime/research_cloakbrowser.py",
+          "scripts/adapters/_browser_runtime.py"
         ],
         "optional": []
       },
@@ -14830,7 +14853,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_dom_full.py",
-      "sha256": "66794c5f889907b97958e329a943ba6aca94b7cf695a5bd8b85ee702204a595a",
+      "sha256": "f22e3821d7fdb48ad291209bff73d792655fb0ba221287cbac1e537983592dfa",
       "scope": "xhs",
       "role": "review",
       "purpose": "访问或专项边界登记 · xhs_dom_full",
@@ -14865,7 +14888,8 @@
       ],
       "dependencies": {
         "local_scripts": [
-          "scripts/runtime/research_cloakbrowser.py"
+          "scripts/runtime/research_cloakbrowser.py",
+          "scripts/adapters/_browser_runtime.py"
         ],
         "optional": []
       },
@@ -14934,7 +14958,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_notes.py",
-      "sha256": "c410e3e2f98faaed47384da26c98a6c3e7db98272a7d78c50a935eb69d1cd78f",
+      "sha256": "20aae546b278574e19a20ea21157118a41f250b8c9c75e71346aa94c1be01e2b",
       "scope": "xhs",
       "role": "manual",
       "purpose": "仅线索或索引 · xhs_notes",
@@ -14968,7 +14992,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -14985,7 +15011,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_public.py",
-      "sha256": "c113f80d6330338a8c7a621cea718f2b29aa3ed121997c7d4ec6b73c42e0bbb2",
+      "sha256": "51bbeca3c0baa1740eb82ff800874a92c0cc90b8317b335ccaeac5ec4f3ff7c3",
       "scope": "xhs",
       "role": "manual",
       "purpose": "复合入口待核 · xhs_public",
@@ -15019,7 +15045,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -15304,7 +15332,7 @@
     },
     {
       "path": "scripts/adapters/xianyu/research_xianyu_mcp.py",
-      "sha256": "415d416f97ce28d757df574129d83c99593b7056361c54b2e1cb6ab7a2a5e015",
+      "sha256": "294be871a8b358d5b574fcd629d7eb3d7a92c520d6d0412f4631608dd4a25bc8",
       "scope": "xianyu",
       "role": "manual",
       "purpose": "复合入口待核 · xianyu_mcp",
@@ -15338,7 +15366,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -15355,7 +15385,7 @@
     },
     {
       "path": "scripts/adapters/xianyu/research_xianyu_recommend.mjs",
-      "sha256": "43908a715e486be2a4037af599cd61c4a6f968172a726080b8e23a2661bc938c",
+      "sha256": "b1bc6f366ad6c27fa44717a137f71dc687cef68d7636cf6754a54467d28cc5c3",
       "scope": "xianyu",
       "role": "support",
       "purpose": "JS 配套 · xianyu_recommend",
@@ -15406,7 +15436,7 @@
     },
     {
       "path": "scripts/adapters/xianyu/research_xianyu_recommend.py",
-      "sha256": "a851a8e38d7d91ff87cdf5fb4ff65d30abb95b42329bd044573da4f4c2509d33",
+      "sha256": "40d81cccb7c7ae0b5e894ff254af13c6b67f17ec5b5316ec80cafcca520b2768",
       "scope": "xianyu",
       "role": "manual",
       "purpose": "仅线索或索引 · xianyu_recommend",
@@ -15440,7 +15470,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -16205,7 +16237,7 @@
     },
     {
       "path": "scripts/adapters/zhihu/research_zhihu_question.py",
-      "sha256": "56d8d01d48513dd9261aa5a86778b913fa9bb063911c6b144ee25f21502b214b",
+      "sha256": "e2c3895b502bf17379db94de96b698605ee3a56fe091b6e12a2f7faac42e7b9d",
       "scope": "zhihu",
       "role": "review",
       "purpose": "访问或专项边界登记 · zhihu_question",
@@ -16239,7 +16271,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -16307,7 +16341,7 @@
     },
     {
       "path": "scripts/adapters/zhihu/research_zhihu_question_hot_comments.mjs",
-      "sha256": "d9b56f66a5795e99c76020bd88395fa9beebc5806aa4a9ccc37e5df0b78455f9",
+      "sha256": "065033a9da2c1e7c2700f0db9b1aa2219f5006b88e9d9ed93fbc0794f176df7b",
       "scope": "zhihu",
       "role": "support",
       "purpose": "JS 配套 · zhihu_question_hot_comments",
@@ -16358,7 +16392,7 @@
     },
     {
       "path": "scripts/adapters/zhihu/research_zhihu_question_hot_comments.py",
-      "sha256": "706d4a639242970469e0062d647dde40280749c7e3374cf78fd3728c5f011c64",
+      "sha256": "282d06dccf7faf33ea092b2e7e8df78911214ef09d2a1351f3914f328aec7d92",
       "scope": "zhihu",
       "role": "candidate",
       "purpose": "根评论 · zhihu_question_hot_comments",
@@ -16396,7 +16430,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "scripts/adapters/_browser_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -17940,7 +17976,7 @@
     },
     {
       "path": "scripts/runtime/research_autoscraper.py",
-      "sha256": "bf2768770786cc000b838babc54647f7b05dd20918c565d3aa9bdf91efafc299",
+      "sha256": "f55776e7c33e26cb98ed79a5ead076d4fe8dd04de46ccea91d0dfa983205efe8",
       "scope": "*",
       "role": "candidate",
       "purpose": "从公开 URL 学习或复用字段提取规则",
@@ -17985,7 +18021,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/native_packages.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -18236,7 +18274,7 @@
     },
     {
       "path": "scripts/runtime/research_crawlee.py",
-      "sha256": "8dae6c806871604c2de7d3c5810ee153679b77054d7fe233f71ca14c8f6c504c",
+      "sha256": "60ec59cc873a569f7db2c47fc8d4586053033db0f0a135b405a411ed29124ef2",
       "scope": "generic",
       "role": "candidate",
       "purpose": "基础设施或专项 · crawlee",
@@ -18290,7 +18328,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -18823,7 +18863,7 @@
     },
     {
       "path": "scripts/runtime/research_markitdown.py",
-      "sha256": "8ebf8d4178f89e4e0f5d0915c686dc89e26646a1848fa3b71ceb14f1af8e539e",
+      "sha256": "8a845c398b967bfdf60c09f09a35c810cfd7ecbd541c71d8a8304db1f4daa303",
       "scope": "*",
       "role": "candidate",
       "purpose": "文档与表格 · markitdown",
@@ -18859,7 +18899,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/native_packages.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -18885,7 +18927,7 @@
     },
     {
       "path": "scripts/runtime/research_mdream.py",
-      "sha256": "ce89203307268de61aa0129f0a7246413c9ec1dbbfc8f0919487c97a0c38aa1f",
+      "sha256": "544f14ecba0ac3aa87ccba333299baa38d862a5cde18fc6c4991e4e168cb845f",
       "scope": "*",
       "role": "candidate",
       "purpose": "处理已经取得的本地 HTML；仅推荐 --html 文件或标准输入模式。",
@@ -18927,7 +18969,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -18943,7 +18987,7 @@
     },
     {
       "path": "scripts/runtime/research_media_full_read.py",
-      "sha256": "80e80af14ff0863e78e9812bb489113ba1d25cdef3326288f4072de9476ddf72",
+      "sha256": "78c5b0c40ca44b49c2b07f1ef7130e2cd8b286451668f02fc8ced584cbb0c437",
       "scope": "*",
       "role": "candidate",
       "purpose": "视听核验 · media_full_read",
@@ -19722,7 +19766,7 @@
     },
     {
       "path": "scripts/runtime/research_scrapy.py",
-      "sha256": "75122a059a42483c2883efb618be65f0f2038d2108548f9b2ad926c03a3922a6",
+      "sha256": "fb4080889d96f9619a4202e9f2bdb04073ddb44dea3aa834353324964ac30e80",
       "scope": "generic",
       "role": "candidate",
       "purpose": "基础设施或专项 · scrapy",
@@ -19776,7 +19820,9 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/native_packages.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -19894,7 +19940,7 @@
     },
     {
       "path": "scripts/runtime/research_upstream_cli.py",
-      "sha256": "ed49e467c6a563aaafa83268942547d620848326ecabaa4641680df11e532002",
+      "sha256": "5ac98c0bc9fc621d2be50e44510d89e49d00a31b037002b1ae49d3bbb1792b9d",
       "scope": "generic",
       "role": "manual",
       "purpose": "基础设施或专项 · upstream_cli",
@@ -19928,7 +19974,10 @@
         }
       ],
       "dependencies": {
-        "local_scripts": [],
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py",
+          "agent_wholly_reach/native_packages.py"
+        ],
         "optional": []
       },
       "exclusive_group": null,
@@ -21987,6 +22036,217 @@
         "roots",
         "replies"
       ]
+    },
+    {
+      "path": "agent_wholly_reach/adapter_status.py",
+      "sha256": "e5b69c190da70c992863c3fba40a193aa851db5df89780ca1f42a450c06d58f7",
+      "scope": "package",
+      "role": "support",
+      "purpose": "Diagnose action-specific host compatibility and distinguish runtime evidence from live results.",
+      "trigger": "由依赖它的入口间接加载",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "Check host-specific tests and action evidence. Not a standalone route.",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-adapter-status",
+      "input_modes": [
+        {
+          "name": "load-from-parent",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent workflow output"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py",
+          "agent_wholly_reach/native_packages.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Parent reports the missing dependency.",
+        "boundary": "Propagate the parent boundary without independent retry.",
+        "runtime": "Propagate a typed error to the parent; emit no source receipt.",
+        "empty": "Return the parent-defined empty value with no evidence claim.",
+        "partial": "Mark the parent result incomplete; do not upgrade its status.",
+        "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
+      }
+    },
+    {
+      "path": "agent_wholly_reach/native_packages.py",
+      "sha256": "ee4f5f3ee4affc2c608794fc22087c173f264dd639a4f9ccd2371282389e043c",
+      "scope": "package",
+      "role": "support",
+      "purpose": "Resolve local Python package layouts for the running interpreter.",
+      "trigger": "由依赖它的入口间接加载",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "Check host-specific tests and action evidence. Not a standalone route.",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-native-packages",
+      "input_modes": [
+        {
+          "name": "load-from-parent",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent workflow output"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Parent reports the missing dependency.",
+        "boundary": "Propagate the parent boundary without independent retry.",
+        "runtime": "Propagate a typed error to the parent; emit no source receipt.",
+        "empty": "Return the parent-defined empty value with no evidence claim.",
+        "partial": "Mark the parent result incomplete; do not upgrade its status.",
+        "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
+      }
+    },
+    {
+      "path": "scripts/adapters/_browser_runtime.py",
+      "sha256": "6e29d9ccafe9d886246ad2b9169d18a2ccea02ed43cf9d45da43dc098487c7d8",
+      "scope": "amap",
+      "role": "support",
+      "purpose": "Discover host-compatible browser, Node and virtual environments.",
+      "trigger": "由依赖它的入口间接加载",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "Check host-specific tests and action evidence. Not a standalone route.",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-browser-runtime",
+      "input_modes": [
+        {
+          "name": "load-from-parent",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent workflow output"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [
+          "agent_wholly_reach/portable_runtime.py"
+        ],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Parent reports the missing dependency.",
+        "boundary": "Propagate the parent boundary without independent retry.",
+        "runtime": "Propagate a typed error to the parent; emit no source receipt.",
+        "empty": "Return the parent-defined empty value with no evidence claim.",
+        "partial": "Mark the parent result incomplete; do not upgrade its status.",
+        "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
+      }
+    },
+    {
+      "path": "scripts/adapters/_special_cli.py",
+      "sha256": "e7cf03d021a636db686a028b4e074c232d5f3e5282467b7154aded8946bbc032",
+      "scope": "package",
+      "role": "support",
+      "purpose": "Host-specific portability support and dependency discovery.",
+      "trigger": "由依赖它的入口间接加载",
+      "needs": [],
+      "requires": [
+        "parent-workflow"
+      ],
+      "target": [],
+      "verify": "Run its focused portability tests; discovery is not live platform proof.",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "support"
+      ],
+      "category": "support-portable-runtime",
+      "input_modes": [
+        {
+          "name": "load-from-parent",
+          "requires": [
+            "parent-workflow"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "internal-component",
+          "schema": "support-component.v1",
+          "locator": "parent workflow output"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Parent reports the missing dependency.",
+        "boundary": "Propagate the parent boundary without independent retry.",
+        "runtime": "Propagate a typed error to the parent; emit no source receipt.",
+        "empty": "Return the parent-defined empty value with no evidence claim.",
+        "partial": "Mark the parent result incomplete; do not upgrade its status.",
+        "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
+      }
     }
   ]
 }

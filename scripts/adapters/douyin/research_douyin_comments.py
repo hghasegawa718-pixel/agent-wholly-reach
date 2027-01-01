@@ -32,6 +32,7 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import MissingRuntime, browser_exe, node_exe as _node_exe, node_modules
 
 
 import argparse
@@ -40,10 +41,8 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -70,19 +69,10 @@ def video_id(value: str) -> str:
     return match.group(1)
 
 
-def _node_exe() -> str:
-    found = shutil.which("node")
-    if found:
-        return found
-    for candidate in (r"C:/Program Files/nodejs/node.exe", r"C:/Program Files (x86)/nodejs/node.exe"):
-        if Path(candidate).is_file():
-            return candidate
-    raise RuntimeError("node_not_found")
-
-
 def _browser_runtime():
-    from research_douyin_video import cloak_exe, node_exe, node_modules
-    return node_exe(), node_modules(), cloak_exe()
+    node = _node_exe()
+    browser = browser_exe()
+    return node, node_modules(), browser
 
 
 def web_script(identifier: str, probe_replies: bool, reply_id: str | None,
@@ -270,7 +260,11 @@ def main(argv=None) -> int:
     identifier = video_id(args.url)
     out = Path(args.output_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    node, modules, browser = _browser_runtime()
+    try:
+        node, modules, browser = _browser_runtime()
+    except MissingRuntime as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": str(exc)}))
+        return 2
     task = {
         "url": "https://www.douyin.com/video/" + identifier,
         "persist": False,

@@ -76,6 +76,8 @@ python -B awr.py locate
 在当前技能根先执行 `python -B setup_runtime.py --check`。默认只做本地探测，不安装，不执行外部命令。`python -B awr.py doctor` 可进一步探测版本。纯文本和规划不需要 Windows 整包。
 
 - Windows x64 优先校验本仓随附的 yt-dlp；Windows ARM64/x86 按架构选件。macOS、Linux 和 Android 的 Termux 可用 PATH、虚拟环境或当前解释器中可隔离加载的 `yt_dlp`。缺少视频工具且确认需要时，才执行 `python -B setup_runtime.py --install-yt-dlp`，从固定版本取单文件并核验 SHA-256。非 Windows 使用 Python zipapp。
+- ASR 与 OCR 是独立运行时，不等于已安装 Python 包：`research_media_full_read.py --asr-seconds` 需要本机 `ffmpeg`、`ffprobe`、`whisper-cli` 和通过 SHA-256 核验的 ggml 模型；OCR 需要 `tesseract` 及完整语言包。所有允许本地执行的宿主都必须先满足这套依赖，缺失时保留 `MISSING_DEPENDENCY`/`UNVERIFIED`，不得当作空转写或 READY。Windows x64 资产见 [ASR 来源](assets/runtime-tools/asr/ASR-SOURCES.md)；Linux x64 的 whisper.cpp 官方 b5907 CPU `whisper-cli` 及所需 `lib*.so*` 已封装在本仓 `assets/runtime-tools/asr/whisper-linux-x64`，运行时优先于 PATH 解析并核对 CLI SHA-256；显式 `AWR_WHISPER_CLI` 仍可覆盖（模型不得只按文件名信任）。`python -B awr.py doctor` 自检会报告 `tesseract`、`whisper-cli`、模型、`ffmpeg`/`ffprobe`、Python `requests`、`Pillow`，并执行 mdream 与 Crawlee 的本地运行时 health；`setup_runtime.py --check` 只负责离线发现路径，不替代这些功能检查。真实离线 smoke 必须用合成语音夹具验证转写及哈希；只发现可执行文件、只跑 `--help` 或只有模型名都不算 ASR 通过。
+- Windows x64 与 Linux x64 的包内运行时位于 `assets/runtime-tools/bundled/{windows-x64,linux-x64}`（Node、FFmpeg/FFprobe、Tesseract 与所需库）及 `vendor/python/{win32-x64,linux-x64}`（requests、Pillow 及依赖）；两处均优先于 PATH/site-packages，哈希不符或被篡改时不回退冒用同名系统程序。`doctor` 中这些项与 Whisper、yt-dlp、mdream/Crawlee 应显示 `source=bundled`。系统依赖仅作为其它宿主或包缺失时的受控回退；不能把回退来源说成 bundled。
 - iOS/iPadOS、普通 Android 不作为本地 CLI 执行端。由用户在受信任电脑或 Termux 主机重新检查和规划，手动移交非敏感结果。详见[平台与资产表](docs/runtime-platforms.md)。
 
 ```powershell

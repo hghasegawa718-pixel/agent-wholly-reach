@@ -17,17 +17,17 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import MissingRuntime, browser_exe as cloak_exe, node_exe, node_modules
 
 import argparse, datetime, json, os
 from pathlib import Path
-import shutil, subprocess, sys, tempfile, zipfile
+import subprocess, sys
 from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 SKILL_ROOT = _SKILL_ROOT
 sys.path.insert(0, str(HERE))
 PW_MJS = SKILL_ROOT / "assets" / "browser-bridge" / "pw.mjs"
-PW_ZIP = SKILL_ROOT / "assets" / "agent-reach" / "runtime-tools" / "playwright-node-modules.zip"
 SCHEMA = "research-weibo-search-v2"
 TABS = ("实时", "热门", "视频", "图片", "用户", "话题")
 
@@ -54,41 +54,6 @@ def click_js(tab):
     return "(()=>{const e=[...document.querySelectorAll('span')].find(x=>x.children.length===0&&(x.innerText||'').trim()===" + json.dumps(tab, ensure_ascii=False) + ");if(!e)return 'none';e.click();return 'clicked';})()"
 
 
-def node_exe() -> str:
-    found = shutil.which("node")
-    if found: return found
-    for c in (r"C:/Program Files/nodejs/node.exe", r"C:/Program Files (x86)/nodejs/node.exe"):
-        if Path(c).is_file(): return c
-    raise RuntimeError("node_not_found")
-
-
-def node_modules() -> Path:
-    explicit = os.environ.get("PLAYWRIGHT_NODE_MODULES")
-    if explicit and (Path(explicit) / "playwright" / "package.json").is_file(): return Path(explicit)
-    from _safe_extract import safe_extract_zip, user_cache_dir
-    base = user_cache_dir("playwright-modules")
-    modules = base / "node_modules"
-    if not (modules / "playwright" / "package.json").is_file():
-        safe_extract_zip(PW_ZIP, base, ready_marker="node_modules/playwright/package.json")
-    return modules
-
-
-def cloak_exe() -> Path:
-    try:
-        from research_agent_reach_setup import find_browser
-        found = find_browser()
-        if found: return Path(found)
-    except Exception:
-        pass
-    from _safe_extract import safe_extract_zip, user_cache_dir
-    base = user_cache_dir("cloak-browser")
-    candidate = base / "chrome.exe"
-    if not candidate.is_file():
-        safe_extract_zip(SKILL_ROOT / "assets" / "agent-reach" / "browser" / "cloakbrowser-windows-x64.zip",
-                         base, ready_marker="chrome.exe")
-    return candidate
-
-
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--query", required=True)
@@ -110,14 +75,20 @@ def main(argv=None) -> int:
                     {"type": "evaluate", "js": EXTRACT_JS, "label": "source:tab:" + tab}]
     # topic links are collected from the first evaluation; follow a bounded subset
     # by adding actions after a second navigation pass driven below.
+    try:
+        node, browser_path = node_exe(), str(cloak_exe())
+        modules = str(node_modules())
+    except MissingRuntime as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": str(exc)}))
+        return 2
     task = {"url": start, "persist": False, "headless": True,
-            "timeout": args.timeout * 1000, "executablePath": str(cloak_exe()),
+            "timeout": args.timeout * 1000, "executablePath": browser_path,
             "waitUntil": "domcontentloaded", "actions": actions,
             "extract": {"title": True, "url": True, "text": False}}
     if args.proxy: task["proxy"] = args.proxy
-    env = os.environ.copy(); env["PLAYWRIGHT_NODE_MODULES"] = str(node_modules())
+    env = os.environ.copy(); env["PLAYWRIGHT_NODE_MODULES"] = modules
     env.pop("RESEARCH_PUBLIC_BROWSER_PROFILE", None)
-    proc = subprocess.run([node_exe(), str(PW_MJS)], input=json.dumps(task, ensure_ascii=False),
+    proc = subprocess.run([node, str(PW_MJS)], input=json.dumps(task, ensure_ascii=False),
                           text=True, encoding="utf-8", errors="replace", capture_output=True,
                           timeout=args.timeout * 3, env=env)
     (out / "browser-bridge-stdout.json").write_text(proc.stdout, encoding="utf-8", errors="replace")
@@ -126,6 +97,12 @@ def main(argv=None) -> int:
     topics = []
     try:
         browser = json.loads(proc.stdout.strip())
+    except ValueError:
+        browser = None
+    if not isinstance(browser, dict) or browser.get("ok") is not True:
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "browser_bridge_failed"}))
+        return 2
+    try:
         for row in browser.get("results") or []:
             label, value = row.get("label"), row.get("value")
             if label == "topics" and isinstance(value, str):
@@ -157,7 +134,7 @@ def main(argv=None) -> int:
         topic_task = dict(task)
         topic_task["url"] = topic_urls[0]
         topic_task["actions"] = topic_actions
-        topic_proc = subprocess.run([node_exe(), str(PW_MJS)],
+        topic_proc = subprocess.run([node, str(PW_MJS)],
                                     input=json.dumps(topic_task, ensure_ascii=False),
                                     text=True, encoding="utf-8", errors="replace",
                                     capture_output=True, timeout=args.timeout * len(topic_urls) + 90,
@@ -186,7 +163,7 @@ def main(argv=None) -> int:
               "route": "m.weibo.cn/search anonymous tabs",
               "desktop_search_requires_login": True,
               "authentication": "none", "cookies_read": False, "profile_reused": False,
-              "proxy_used": bool(args.proxy), "browser": str(cloak_exe()),
+              "proxy_used": bool(args.proxy), "browser": browser_path,
               "tabs_attempted": list(TABS), "sources": {k: len(v) for k, v in sources.items()},
               "topic_links_found": len(topics), "topic_links_followed": len(topic_urls),
               "items": items[:500], "items_returned": min(len(items), 500),

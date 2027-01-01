@@ -1,6 +1,6 @@
 """MarkItDown adapter - convert local documents or one URL to Markdown via Microsoft MarkItDown.
 
-Runtime: vendor/runtime/markitdown/Lib/site-packages (isolated subprocess).
+Runtime: a native markitdown environment (isolated subprocess).
 Supports common formats installed in this vendor: PDF, DOCX, PPTX, XLSX, HTML, CSV/JSON/TXT/XML,
 and URL conversion (MarkItDown's URL path). Not a JS browser; rendered-only pages need a browser tier.
 
@@ -29,36 +29,26 @@ while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
 _SKILL_ROOT = _ROOT.parent
 
 
-def _skill_roots() -> list[Path]:
-    roots = [_SKILL_ROOT]
-    for c in (_SKILL_ROOT.parent / "deep-research-loop", Path.home() / ".codex" / "skills" / "deep-research-loop"):
-        try:
-            if c.exists() and c.resolve() not in [x.resolve() for x in roots]:
-                roots.append(c)
-        except OSError:
-            pass
-    return roots
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach.native_packages import package_dir
 
 
 def runtime_dir() -> Path | None:
-    for base in _skill_roots():
-        for rel in ("vendor/runtime/markitdown/Lib/site-packages", "vendor/runtime/markitdown/site-packages"):
-            p = base / rel
-            if p.is_dir() and (p / "markitdown").is_dir():
-                return p
-    return None
+    return package_dir(_SKILL_ROOT, "markitdown")
 
 
 def _env(sp: Path) -> dict[str, str]:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
-    env["PYTHONPATH"] = str(sp) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env["PYTHONPATH"] = str(sp)
+    env["PYTHONNOUSERSITE"] = "1"
     return env
 
 
 def _version(sp: Path) -> str:
     try:
-        p = subprocess.run([sys.executable, "-X", "utf8", "-c", "import importlib.metadata as m; print(m.version('markitdown'))"],
+        p = subprocess.run([sys.executable, "-X", "utf8", "-c", "from markitdown import MarkItDown; import importlib.metadata as m; print(m.version('markitdown'))"],
                            env=_env(sp), capture_output=True, text=True, timeout=25)
         return p.stdout.strip() if p.returncode == 0 else ""
     except Exception:
@@ -69,7 +59,7 @@ def health() -> dict[str, Any]:
     sp = runtime_dir()
     if sp is None:
         return {"ok": False, "error": "NEED_SETUP", "runtime": "markitdown",
-                "hint": "Install markitdown into vendor/runtime/markitdown/Lib/site-packages"}
+                "hint": "Install markitdown for the current Python interpreter"}
     ver = _version(sp)
     return {"ok": bool(ver), "runtime": str(sp), "markitdown_version": ver}
 
@@ -93,7 +83,7 @@ with open(out_s, "w", encoding="utf-8") as f:
 def convert(kind: str, target: str, output_dir: str | None = None) -> dict[str, Any]:
     sp = runtime_dir()
     if sp is None:
-        return {"ok": False, "error": "NEED_SETUP", "hint": "vendor/runtime/markitdown not installed"}
+        return {"ok": False, "error": "NEED_SETUP", "hint": "native markitdown package not installed"}
     if kind == "file":
         # The runner runs in a temp cwd; resolve relative file paths against the caller's cwd first.
         target = str(Path(target).expanduser().resolve())
@@ -104,6 +94,8 @@ def convert(kind: str, target: str, output_dir: str | None = None) -> dict[str, 
         try:
             proc = subprocess.run([sys.executable, "-X", "utf8", str(runner), kind, target, str(out_file)],
                                   env=_env(sp), cwd=td, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "TIMEOUT"}
         if not out_file.exists():

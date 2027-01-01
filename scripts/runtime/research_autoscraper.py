@@ -28,33 +28,23 @@ while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
 _SKILL_ROOT = _ROOT.parent
 
 
-def _skill_roots() -> list[Path]:
-    roots = [_SKILL_ROOT]
-    for c in (_SKILL_ROOT.parent / "deep-research-loop", Path.home() / ".codex" / "skills" / "deep-research-loop"):
-        try:
-            if c.exists() and c.resolve() not in [x.resolve() for x in roots]:
-                roots.append(c)
-        except OSError:
-            pass
-    return roots
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach.native_packages import package_dir
 
 
 def _runtime_paths() -> tuple[Path | None, list[Path]]:
-    for base in _skill_roots():
-        as_rt = base / "vendor/runtime/autoscraper/Lib/site-packages"
-        ext_rt = base / "vendor/runtime/extract/Lib/site-packages"
-        if (as_rt / "autoscraper").is_dir():
-            paths = [as_rt]
-            if ext_rt.is_dir():
-                paths.append(ext_rt)
-            return as_rt, paths
-    return None, []
+    site = package_dir(_SKILL_ROOT, 'autoscraper')
+    if site is None:
+        return None, []
+    extra = package_dir(_SKILL_ROOT, 'extract')
+    return site, [site, extra] if extra and extra != site else [site]
 
 
 def _ensure_imports() -> tuple[Any, str]:
     rt, paths = _runtime_paths()
     if rt is None:
-        raise RuntimeError("NEED_SETUP: vendor/runtime/autoscraper not installed")
+        raise RuntimeError("NEED_SETUP: native autoscraper package not installed")
     for p in reversed(paths):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
@@ -66,10 +56,12 @@ def health() -> dict[str, Any]:
     try:
         pkg, _ = _ensure_imports()
         from importlib.metadata import version
+        import requests  # required at run time
+        pkg.AutoScraper()
         return {"ok": True, "runtime": str(_runtime_paths()[0]), "version": version("autoscraper")}
     except Exception as exc:
         return {"ok": False, "error": "NEED_SETUP", "detail": str(exc)[:160],
-                "hint": "Install autoscraper into vendor/runtime/autoscraper/Lib/site-packages"}
+                "hint": "Install autoscraper for the current Python interpreter"}
 
 
 def run(url: str, wanted: list[str] | None, model_in: str | None, save_model: str | None, timeout: float = 30.0) -> dict[str, Any]:

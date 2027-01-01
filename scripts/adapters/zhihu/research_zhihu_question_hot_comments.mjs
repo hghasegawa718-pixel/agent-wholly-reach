@@ -1,20 +1,23 @@
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
 const url = process.argv[2];
 const out = process.argv[3];
 if (!url || !out) { console.log(JSON.stringify({ok:false,error:"url_and_output_required"})); process.exit(2); }
-const candidates = [
-  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
-];
-const { existsSync } = await import("node:fs");
-const exe = candidates.find(p => existsSync(p));
-if (!exe) { console.log(JSON.stringify({ok:false,error:"edge_not_found"})); process.exit(2); }
-const browser = await chromium.launch({ executablePath: exe, headless: true,
+const exe = process.env.RESEARCH_PUBLIC_BROWSER_EXE;
+if (!exe || !existsSync(exe)) {
+  console.log(JSON.stringify({ok:false, error:"browser_not_found"})); process.exit(2);
+}
+let pw;
+try {
+  const modules = process.env.PLAYWRIGHT_NODE_MODULES;
+  pw = require(modules ? join(modules, "playwright") : "playwright");
+} catch {
+  console.log(JSON.stringify({ok:false, error:"playwright_node_modules_unavailable"})); process.exit(2);
+}
+const browser = await pw.chromium.launch({ executablePath: exe, headless: true,
   args: ["--no-sandbox", "--disable-gpu", "--disable-blink-features=AutomationControlled"] });
 const ctx = await browser.newContext({ locale: "zh-CN", timezoneId: "Asia/Shanghai",
   viewport: { width: 1440, height: 900 },

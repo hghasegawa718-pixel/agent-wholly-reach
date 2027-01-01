@@ -10,7 +10,7 @@ def test_aac_reencode_fix_present():
     source = SCRIPT.read_text(encoding="utf-8")
     assert '"-c:a", "aac"' in source
     assert '"aac_reencode"' in source
-    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "eef60ea57f8f43db799b6dadbff18e0bc3c7358ee98fa9b14e8557f372d82b8b"
+    assert hashlib.sha256(SCRIPT.read_bytes()).hexdigest() == "573af895bfef18887078dce413ee0e9a5f73345926e289b6c4c353a3a755352e"
 
 
 def test_first_run_boundary_and_second_run_full_read():

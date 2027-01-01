@@ -20,19 +20,16 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
     if _s not in _sys.path:
         _sys.path.insert(0, _s)
 import _paths
+from _browser_runtime import MissingRuntime, node_browser_env
 
 
 import argparse
 import datetime
 import hashlib
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
-import zipfile
 from typing import Any
 
 SCHEMA = "research-tumblr-notes-v1"
@@ -129,33 +126,15 @@ def evaluate_js(blog: str, post_id: str, modes: list[str], pages: int,
 
 
 def node_executable() -> str:
-    found = shutil.which("node")
-    if found:
-        return found
-    for candidate in (r"C:\Program Files\nodejs\node.exe", "/usr/bin/node"):
-        if Path(candidate).exists():
-            return candidate
-    raise RuntimeError("node_unavailable")
+    return node_browser_env()[0]
+
+
+def playwright_modules() -> Path:
+    return Path(node_browser_env()[1]["PLAYWRIGHT_NODE_MODULES"])
 
 
 def bridge_path() -> Path:
     return _SKILL_ROOT / "assets" / "browser-bridge" / "pw.mjs"
-
-
-def playwright_modules() -> Path:
-    explicit = os.environ.get("PLAYWRIGHT_NODE_MODULES")
-    if explicit and (Path(explicit) / "playwright" / "package.json").is_file():
-        return Path(explicit)
-    archive_path = (_SKILL_ROOT / "assets" / "agent-reach"
-                    / "runtime-tools" / "playwright-node-modules.zip")
-    from _safe_extract import safe_extract_zip, user_cache_dir
-    base = user_cache_dir("playwright-modules")
-    modules = base / "node_modules"
-    if not (modules / "playwright" / "package.json").is_file():
-        safe_extract_zip(archive_path, base, ready_marker="node_modules/playwright/package.json")
-    if not (modules / "playwright" / "package.json").is_file():
-        raise RuntimeError("playwright_node_modules_unavailable")
-    return modules
 
 
 def run_browser(url: str, script: str, timeout: int, proxy: str | None = None) -> dict[str, Any]:
@@ -168,10 +147,13 @@ def run_browser(url: str, script: str, timeout: int, proxy: str | None = None) -
             {"type": "evaluate", "js": script, "label": "notes"},
         ],
     }
-    env = os.environ.copy()
-    env["PLAYWRIGHT_NODE_MODULES"] = str(playwright_modules())
+    try:
+        node, env = node_browser_env()
+    except MissingRuntime as exc:
+        return {"error": str(exc)}
+    task["executablePath"] = env["RESEARCH_PUBLIC_BROWSER_EXE"]
     process = subprocess.run(
-        [node_executable(), str(bridge_path())],
+        [node, str(bridge_path())],
         input=json.dumps(task, ensure_ascii=False), text=True, encoding="utf-8", errors="replace",
         capture_output=True, timeout=timeout + 30, check=False, env=env,
     )

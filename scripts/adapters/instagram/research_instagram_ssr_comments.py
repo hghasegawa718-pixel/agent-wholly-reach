@@ -21,14 +21,14 @@ for _p in [_ROOT] + [q for q in _ROOT.rglob("*") if q.is_dir()]:
         _sys.path.insert(0, _s)
 import _paths
 
-import argparse, datetime, hashlib, json, os, re, subprocess, sys
+import argparse, datetime, hashlib, json, re, subprocess, sys
 from pathlib import Path
 from typing import Any
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from research_xhs_browser import PW_MJS, _node_exe, _node_modules  # noqa: E402
+from _browser_runtime import MissingRuntime, node_browser_env
+PW_MJS = _SKILL_ROOT / "assets/browser-bridge/pw.mjs"
 SCHEMA="research-instagram-ssr-comments-v1"
-EDGE="C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 
 EXTRACT_JS=r'''(()=>{
  const found=[], seen=new Set(), comments=[];
@@ -55,16 +55,19 @@ EXTRACT_JS=r'''(()=>{
 def utc_now()->str:return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 def run_browser(url:str,proxy:str|None,wait_ms:int,timeout_ms:int)->dict[str,Any]:
+ try:node,env=node_browser_env()
+ except MissingRuntime as exc:return {"error":str(exc)}
  task={"url":url,"persist":False,"headless":True,"waitUntil":"domcontentloaded",
-       "timeout":timeout_ms,"executablePath":EDGE,
+       "timeout":timeout_ms,"executablePath":env["RESEARCH_PUBLIC_BROWSER_EXE"],
        "actions":[{"type":"wait","ms":wait_ms},{"type":"evaluate","js":EXTRACT_JS,"label":"ssr"}],
        "extract":{"title":True,"url":True,"text":False}}
  if proxy:task["proxy"]=proxy
- env=os.environ.copy();env["PLAYWRIGHT_NODE_MODULES"]=str(_node_modules());env.pop("RESEARCH_PUBLIC_BROWSER_PROFILE",None)
- p=subprocess.run([_node_exe(),str(PW_MJS)],input=json.dumps(task,ensure_ascii=False),text=True,
+ env.pop("RESEARCH_PUBLIC_BROWSER_PROFILE",None)
+ p=subprocess.run([node,str(PW_MJS)],input=json.dumps(task,ensure_ascii=False),text=True,
                   encoding="utf-8",errors="replace",capture_output=True,timeout=timeout_ms//1000+60,env=env)
  try:browser=json.loads(p.stdout.strip()) if p.stdout.strip() else {}
  except ValueError:browser={}
+ if not isinstance(browser,dict) or browser.get("ok") is not True:return {"error":"browser_bridge_failed"}
  for row in browser.get("results") or []:
   if row.get("label")=="ssr":
    v=row.get("value")
@@ -92,7 +95,7 @@ def main()->int:
  raw_file.write_text(json.dumps(raw,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
  comments=raw.get("comments") or []
  result={"schema":SCHEMA,"retrieved_at":utc_now(),"status":"ok" if comments else "failed",
-  "url":a.url,"comments":comments,"comments_returned":len(comments),
+  "url":a.url,"error":raw.get("error"),"comments":comments,"comments_returned":len(comments),
   "connections":raw.get("connections") or [],"login_wall_visible":bool(raw.get("login_wall")),
   "proxy_used":bool(a.proxy),"complete":False,
   "cookies_read":False,"cookie_values_persisted":False,"automatic_retries":0,

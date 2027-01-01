@@ -1,5 +1,5 @@
 """mdream bridge: the fastest HTML->Markdown converter (Rust core, zero deps),
-run through the vendored Node + native binding. Optimized for LLM token efficiency.
+run through a host Node and compatible native binding. Optimized for LLM token efficiency.
 
 Usage:
     python research_mdream.py <url>                    fetch + convert
@@ -7,8 +7,7 @@ Usage:
     python research_mdream.py --html - < stdin         管道模式
     --json / --preset minimal|default / --format md|text
 
-Runs on the playwright-driver Node shipped inside the skill vendor dir, so no
-system Node is required.
+Requires local Node and an mdream package built for this OS and CPU.
 """
 from __future__ import annotations
 
@@ -24,25 +23,47 @@ while _ROOT.name != "scripts" and _ROOT.parent != _ROOT:
     _ROOT = _ROOT.parent
 _SKILL_ROOT = _ROOT.parent
 
+if str(_SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SKILL_ROOT))
+from agent_wholly_reach import portable_runtime as rt
+
 SCHEMA = "research-mdream-v1"
 
 
 def node_exe() -> Path | None:
-    cands = sorted((_SKILL_ROOT / "vendor").rglob("node.exe"))
-    return cands[0] if cands else None
+    _, argv = rt.resolve('node', _SKILL_ROOT)
+    return Path(argv[0]) if len(argv) == 1 else None
 
 
 def mdream_entry() -> Path | None:
-    p = _SKILL_ROOT / "vendor" / "node" / "mdream" / "package" / "dist" / "index.mjs"
-    return p if p.is_file() else None
+    for relative in ('vendor/node/mdream/node_modules/mdream', 'vendor/node/mdream/package',
+                     'node_modules/mdream'):
+        entry = _SKILL_ROOT / relative / 'dist/index.mjs'
+        if entry.is_file():
+            return entry
+    return None
 
 
 def health() -> dict:
-    out = {"ok": bool(node_exe() and mdream_entry()),
-           "node": str(node_exe()) if node_exe() else None,
-           "entry": str(mdream_entry()) if mdream_entry() else None}
-    if not out["ok"]:
-        out["hint"] = ("vendor/node/mdream 或 vendor 内 node.exe 缺失：重新解包插件")
+    node, entry = node_exe(), mdream_entry()
+    out = {'ok': False, 'node': str(node) if node else None,
+           'entry': str(entry) if entry else None}
+    if not node or not entry:
+        out['error'] = 'UNSUPPORTED_PLATFORM' if rt.restricted() else 'MISSING_DEPENDENCY'
+        out['hint'] = 'Install native Node and mdream in this skill for this host.'
+        return out
+    # A package copied from another OS can have an incompatible native binding.
+    try:
+        probe = subprocess.run([str(node), '--input-type=module', '-e',
+                                'const m = await import(process.argv[1]); '
+                                'if (!m.htmlToMarkdown("<p>local-fixture</p>").includes("local-fixture")) process.exit(1)',
+                                entry.as_uri()], capture_output=True, timeout=15)
+        out['ok'] = probe.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if not out['ok']:
+        out['error'] = 'UNVERIFIED'
+        out['hint'] = 'Local mdream conversion failed; check Node and the platform binding.'
     return out
 
 
@@ -51,14 +72,14 @@ def convert(html: str, fmt: str = "md", preset: str = "minimal") -> dict:
     if not h["ok"]:
         return {"ok": False, "error": "NEED_SETUP", "health": h}
     js = (
-        f"import {{ htmlToMarkdown }} from 'file:///{mdream_entry().as_posix()}';\n"
+        "const { htmlToMarkdown } = await import(process.argv[1]);\n"
         f"import {{ readFileSync }} from 'fs';\n"
         f"const html = readFileSync(0, 'utf8');\n"
         f"process.stdout.write(htmlToMarkdown(html, {{ minimal: {json.dumps(preset == 'minimal')}, clean: true }}));"
     )
     try:
         proc = subprocess.run(
-            [str(node_exe()), "--input-type=module", "-e", js],
+            [h["node"], "--input-type=module", "-e", js, Path(h["entry"]).as_uri()],
             input=html, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=120)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -66,6 +87,8 @@ def convert(html: str, fmt: str = "md", preset: str = "minimal") -> dict:
     if proc.returncode != 0:
         return {"ok": False, "error": "mdream_failed",
                 "stderr": proc.stderr[:500]}
+    if not proc.stdout.strip():
+        return {"ok": False, "error": "EMPTY_CONVERSION", "chars": 0}
     return {"ok": True, "content": proc.stdout, "chars": len(proc.stdout)}
 
 
@@ -92,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=int, default=30)
     args = ap.parse_args(argv)
 
+    if rt.restricted():
+        print(json.dumps({'ok': False, 'error': 'UNSUPPORTED_PLATFORM'}))
+        return 2
     if not args.url and not args.html:
         ap.print_usage()
         return 2

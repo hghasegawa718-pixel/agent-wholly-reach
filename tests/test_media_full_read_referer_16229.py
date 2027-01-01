@@ -4,7 +4,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import research_media_full_read as rm
 SCRIPT = _paths.find_script(ROOT, "scripts/research_media_full_read.py")
-SCRIPT_SHA256 = "eef60ea57f8f43db799b6dadbff18e0bc3c7358ee98fa9b14e8557f372d82b8b"
+SCRIPT_SHA256 = "573af895bfef18887078dce413ee0e9a5f73345926e289b6c4c353a3a755352e"
 
 class PublicRefererTests(unittest.TestCase):
     def test_script_hash(self):

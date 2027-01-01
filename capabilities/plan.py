@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from agent_wholly_reach import portable_runtime as rt
+from agent_wholly_reach import adapter_status as st, portable_runtime as rt
 
 SUFFIXES = {'.py', '.mjs', '.cjs', '.js', '.ps1', '.sh'}
 EXCLUDE = {'__pycache__', 'node_modules', 'vendor', 'assets', '.venv', '.git'}
@@ -330,10 +330,30 @@ def facts(values):
     return {aliases.get(value,value) for value in values}
 
 
+# Adapter-specific readiness never transfers to another option. V2EX's 'node'
+# is a topic identifier, not the Node.js runtime.
+_ADAPTER_FACTS = {
+    'scripts/runtime/research_crawl4ai.py':'browser-ready',
+    'scripts/runtime/research_crawlee.py':'crawlee-ready',
+    'scripts/runtime/research_scrapy.py':'scrapy-ready',
+}
+_RUNTIME_ONLY = {'yt-dlp','ffmpeg','ffprobe','python','browser','chrome','edge','tesseract',
+                 'whisper-cli','x','fb','tt','trusted-host',*_ADAPTER_FACTS.values()}
+
+
 def runtime_facts(root=None):
-    """Treat tool availability as observed, never as user-provided evidence."""
-    _, argv = rt.resolve('yt-dlp', ROOT if root is None else Path(root))
-    return {'yt-dlp'} if argv else set()
+    """Return only local tools with a verified offline probe receipt.
+
+    Discovery (a bundled file, PATH entry or importable module) is deliberately
+    not enough.  The public assessor rechecks the registry, source closure and
+    pinned asset on every call before honouring a cached synthetic probe.
+    """
+    root = ROOT if root is None else Path(root)
+    if rt.restricted():return set()
+    row = st.assess(root, 'scripts/adapters/youtube/research_youtube_video.py', action='search', probe=False)
+    proved = any(str(x).startswith(('yt-dlp:probed_local_json:', 'yt-dlp:cached_local_json:'))
+                 for x in row.get('evidence', ()))
+    return {'yt-dlp'} if row.get('status') == 'READY' and proved else set()
 
 
 def host_info():
@@ -422,7 +442,7 @@ def route_text(data,text,have=(),platform='',target='',failed=(),multiple=False)
     """Offline intent front end. No script names or argument values come from prose."""
     text=normalize(text)
     if not text or len(text)>5000:raise ValueError('expected 1..5000 characters')
-    available=(facts(have)-{'yt-dlp'})|runtime_facts()
+    available=(facts(have)-_RUNTIME_ONLY)|runtime_facts()
     result={'skill':data['skill'],'host':host_info(),'executed':False,'accepted':False,'routes':[],
             'next_steps':[],'clarify':[],'state':'clarify',
             'handoff':'DRL' if re.search('尽调|深度研究|研究报告|事实核查|舆情报告|文献综述|论文综述|正式报告',text) else 'AWR'}
@@ -506,10 +526,9 @@ def route_text(data,text,have=(),platform='',target='',failed=(),multiple=False)
             best=next((x for x in lane['choices'] if x['path']==lane['first']),None)
             if not best and lane['state']=='waiting_input':
                 lane['missing_options']=[x['missing'] for x in lane['choices'] if not x['blocked_by_facts']]
-            if rt.restricted() and lane['state']=='waiting_input':lane['reason']='replan_on_trusted_host'
             if best:lane['verify']=best['verify']
-            lane['action']={'candidate':'verify_contract','manual_gap':'manual_review','waiting_input':'supply_missing','blocked_by_facts':'stop','recheck_required':'review_version'}[lane['state']]
-            if lane['state']=='blocked_by_facts' and not available&BOUNDARY_FACTS and all('previous_failure' in x['blocked_by_facts'] for x in lane['choices']):
+            lane.setdefault('action',{'candidate':'verify_contract','manual_gap':'manual_review','waiting_input':'supply_missing','blocked_by_facts':'stop','recheck_required':'review_version'}[lane['state']])
+            if lane['state']=='blocked_by_facts' and not available&BOUNDARY_FACTS and all('previous_failure' in x['blocked_by_facts'] for x in lane['choices']+lane['unavailable']):
                 lane.update(reason='alternatives_exhausted',action='report_gap')
         route['order']=list(ordered(route['requirements']))
         route['next_steps']=next_steps(route['requirements'],{l['need'] for l in route['requirements']})
@@ -526,7 +545,7 @@ def plan(data,scope,keys,have=(),target='',multiple=False,finding='',gap='',*,fa
     scope=canonical(scope)
     if scope not in scopes(data):raise ValueError('unknown platform')
     if finding and (finding not in FINDINGS or not gap.strip()):raise ValueError('finding requires --gap')
-    needs=expand([*keys,*FINDINGS.get(finding,[])],multiple);available=(facts(have)-{'yt-dlp'})|runtime_facts();lanes=[]
+    needs=expand([*keys,*FINDINGS.get(finding,[])],multiple);available=(facts(have)-_RUNTIME_ONLY)|runtime_facts();lanes=[]
     if any(not re.fullmatch('[a-z][a-z0-9-]{0,45}',n) for n in needs):raise ValueError('invalid need')
     if any(not re.fullmatch('[a-z][a-z0-9-]{0,63}',x) for x in available):raise ValueError('invalid have')
     excluded=set()
@@ -542,15 +561,29 @@ def plan(data,scope,keys,have=(),target='',multiple=False,finding='',gap='',*,fa
         for option in options:
             if direct and not option['direct_supported']:option['blocked_by_facts'].append('direct_not_verified')
             if (need,option['path']) in excluded:option['blocked_by_facts'].append('previous_failure')
-        if rt.restricted():
-            for option in options:
-                if 'trusted-host' not in option['missing']:option['missing'].append('trusted-host')
-        provided=[x for x in options if not x['missing'] and not x['blocked_by_facts']]
+        choices=[];unavailable=[]
+        for option in options:
+            path=option['path']
+            assessment=st.assess(ROOT,path,action=need,probe=False)
+            if assessment['status']!='READY':
+                unavailable.append({**assessment,'path':path,'action':need,
+                                    'blocked_by_facts':option['blocked_by_facts']})
+                continue
+            fact=_ADAPTER_FACTS.get(path)
+            if fact:
+                for entry in [option,*option['input_alternatives']]:
+                    if fact in entry['missing']:entry['missing'].remove(fact)
+            option['status']='READY'
+            choices.append(option)
+        provided=[x for x in choices if not x['missing'] and not x['blocked_by_facts']]
         ready=[x for x in provided if x['history'] not in ('conflict_help_only','version_changed')]
         state='candidate' if ready else ('blocked_by_facts' if options and all(x['blocked_by_facts'] for x in options) else ('waiting_input' if options else 'manual_gap'))
         if provided and not ready:state='recheck_required'
         parents=[k for k in PARENTS.get(need,()) if k in needs]
-        lane={'need':need,'state':state,'depends_on':parents,'first':ready[0]['path'] if ready else None,'choices':options,'review_only':[] if BOUNDARY_FACTS&available else discover(data,scope,need,obj),'direct':direct,'rule':'同一互斥组单次只运行一个；互补输出合并到同一任务；停止条件逐项验收'}
+        lane={'need':need,'state':state,'depends_on':parents,'first':ready[0]['path'] if ready else None,'choices':choices,'unavailable':unavailable,'review_only':[] if BOUNDARY_FACTS&available else discover(data,scope,need,obj),'direct':direct,'rule':'同一互斥组单次只运行一个；互补输出合并到同一任务；停止条件逐项验收'}
+        if state=='waiting_input' and not any(not x['blocked_by_facts'] for x in choices):
+            lane['reason']='replan_on_trusted_host' if rt.restricted() else 'adapter_unavailable'
+            lane['action']='review_runtime'
         lanes.append(lane)
     steps=next_steps(lanes,set(needs));clean=[]
     for lane in lanes:
@@ -637,7 +670,9 @@ def explain(data,path,route):
         if card['role']!='candidate':reason='role:'+card['role']
         elif lane['need'] not in card['needs']:reason='different_need'
         elif card['scope'] not in (route['platform'],'*'):reason='different_platform'
-        elif choice is None:reason='different_object'
+        elif choice is None:
+            unavailable=next((x for x in lane['unavailable'] if x['path']==path),None)
+            reason=(unavailable['status']+':'+unavailable['reason']) if unavailable else 'different_object'
         elif choice['blocked_by_facts']:reason='blocked:'+','.join(choice['blocked_by_facts'])
         elif choice['missing']:reason='missing:'+','.join(choice['missing'])
         elif choice['history'] in ('version_changed','conflict_help_only'):reason='recheck_required'
