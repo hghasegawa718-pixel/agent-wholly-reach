@@ -160,18 +160,34 @@ def collect(args):
         from html import unescape
         if args.url or not args.query.strip() or len(args.query)>500:
             raise Stop('BAD_INPUT')
-        data=get_json(API,'/x/web-interface/search/type?'+urlencode(dict(search_type='video',keyword=args.query.strip(),page=1,page_size=args.limit)),deadline)
-        rows={}
-        for hit in data.get('result') or []:
-            if not isinstance(hit,dict) or hit.get('type','video')!='video':
-                continue
-            bv=hit.get('bvid') or ''
-            title=unescape(re.sub('<[^>]+>','',hit.get('title') or '')).strip()
-            if re.fullmatch(BV,bv) and title:
-                rows.setdefault(bv,dict(id=bv,kind='video',title=title,url=VIDEO+bv,via='bilibili_public_search',
-                    text=hit.get('description') or '',author=hit.get('author'),author_id=hit.get('mid'),
-                    view_count=hit.get('play'),likes=hit.get('like'),published_at=hit.get('pubdate'),
-                    duration=hit.get('duration'),tags=hit.get('tag'),comments=hit.get('review')))
+        # The unsigned search/type endpoint is 412-prone. Delegate keyword search
+        # to the WBI-signed adapter with anonymous buvid cookies and all/v2 fallback.
+        import tempfile, subprocess
+        script = Path(__file__).with_name('research_bilibili_wbi_search.py')
+        with tempfile.TemporaryDirectory(prefix='bili-wbi-') as td:
+            proc = subprocess.run(
+                [sys.executable, '-B', str(script), '--query', args.query.strip(),
+                 '--output-dir', td, '--pages', '1', '--page-size', str(min(max(args.limit, 1), 50)),
+                 '--orders', 'pubdate', '--timeout', str(min(max(int(args.timeout), 5), 120))],
+                capture_output=True, text=True, encoding='utf-8', errors='replace',
+                timeout=max(10, args.timeout + 15))
+            receipt = Path(td) / 'bilibili-wbi-search-result.json'
+            payload = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else {}
+        rows = {}
+        for hit in payload.get('videos') or []:
+            bv = hit.get('bvid') or ''
+            title = hit.get('title') or ''
+            if re.fullmatch(BV, bv) and title:
+                rows.setdefault(bv, dict(id=bv, kind='video', title=title, url=VIDEO+bv,
+                    via='bilibili_wbi_search', text=hit.get('description') or '',
+                    author=hit.get('author'), author_id=hit.get('mid'),
+                    view_count=hit.get('play'), likes=hit.get('likes'),
+                    published_at=hit.get('published_at'), duration=hit.get('duration'),
+                    comments=hit.get('danmaku')))
+        if not rows:
+            reason = payload.get('stop_reason')
+            raise Stop('PLATFORM_BLOCKED' if reason == 'anti_bot_voucher' else
+                       ('UPSTREAM_ERROR' if proc.returncode else 'NO_RESULTS'))
         return list(rows.values())[:args.limit]
     if getattr(args,'query',''):
         raise Stop('BAD_INPUT')

@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "f32384d80443b565540a662adceba77e2d305365b97add4872d153a29d2a8651",
+      "sha256": "a54fc053e4bcb154759c1574169ef883f0d5a9153c22e9cfaffa608f5ea8781a",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -20968,7 +20968,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_video.py",
-      "sha256": "4b9eef983c2e7a02c1affe11212f254528168eebf3f9acfc63549cae615daec5",
+      "sha256": "572c5779874e6e3809ee89629b2b2abd690e90a59155d04c9a068cf269aa12d7",
       "scope": "bilibili",
       "role": "candidate",
       "purpose": "B站公开搜索、详情、热门和带分P定位的字幕",

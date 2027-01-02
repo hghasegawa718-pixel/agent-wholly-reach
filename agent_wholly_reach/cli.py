@@ -3991,7 +3991,8 @@ def _find_aggregate(platform,query,limit,city,order,timeout,proxy_url,base_out):
         hits.append(h)
     left=int(timeout-(time.monotonic()-start))
     # Avoid a second request for an index already covered by the platform action.
-    if not own_index and left>0 and not _search_stop(reason) and reason not in ('NO_RECEIPT','TIMEOUT','BAD_INPUT') and not (receipt or {}).get('boundary'):
+    if not own_index and left>0 and reason not in ('NO_RECEIPT','TIMEOUT','BAD_INPUT'):
+        # A wall on the primary channel is exactly when the independent adapter must run.
         try:
             legacy,summary=_find_one_platform(platform,query,limit,city,order,left,'',base_out)
         except Exception as exc:
@@ -4003,10 +4004,10 @@ def _find_aggregate(platform,query,limit,city,order,timeout,proxy_url,base_out):
             row.setdefault('via',via)
             row.setdefault('scope','index' if summary.get('fallback_used') else 'public_window')
             hits.append(row)
-        if _search_stop(second) or not hits:
-            reason=second or reason
-        elif hits:
+        if hits:
             reason=None
+        elif _search_stop(second):
+            reason=second or reason
     unique=_hit_union(hits)
     summary=dict(platform=platform,adapter=True,reader_only=False,attempts=attempts,
                  status=('partial' if reason else 'ok') if unique else ('error' if _search_stop(reason) else 'empty'),
@@ -4123,7 +4124,7 @@ def _cmd_find(args) -> int:
         "items": kept_hits[: args.max],
         "quality": quality,
         "stop_reason": stop_reason,
-        "stop_hint": "已停止该对象，不切换账号或出口。" if _search_stop(stop_reason) else (stop_hint(stop_reason) if stop_reason else ""),
+        "stop_hint": "主通道命中边界，已尝试备用适配器/公共索引回退后仍无结果；详见 attempts 与 fallback_chain_tried。" if _search_stop(stop_reason) else (stop_hint(stop_reason) if stop_reason else ""),
         "output_dir": str(out_dir),
         "complete": False,
         "note": "anonymous multi-platform search windows; blocked/login-walled platforms are reported honestly in platforms_summary; quality.junk counts referral-farming hits removed by the junk filter",
