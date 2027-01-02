@@ -3121,7 +3121,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         status = 'ok' if hits else ('empty' if stop_reason == 'EMPTY' else 'error')
 
     elif platform == "bilibili":
-        script = find_script("research_bilibili_wbi_search.py")
+        script = _find_script(Path(__file__).resolve().parent.parent / "scripts", "research_bilibili_wbi_search.py")
         if script is None:
             stop_reason = "ADAPTER_MISSING"
             status = "error"
@@ -3922,7 +3922,7 @@ def _filter_junk_hits(hits: list[dict]) -> tuple[list[dict], list[dict]]:
 
 _SEARCH_COMPLEMENTS = {
     'x': 'x_union', 'instagram':'instagram_union', 'xiaohongshu':'xhs_union',
-    'bilibili':'bilibili_video', 'linkedin':'linkedin_jobs', 'boss':'boss_jobs','facebook':'facebook',
+    'linkedin':'linkedin_jobs', 'boss':'boss_jobs','facebook':'facebook',
 }
 
 

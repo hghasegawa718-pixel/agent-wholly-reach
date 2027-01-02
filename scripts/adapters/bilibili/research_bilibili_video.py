@@ -185,6 +185,29 @@ def collect(args):
                     published_at=hit.get('published_at'), duration=hit.get('duration'),
                     comments=hit.get('danmaku')))
         if not rows:
+            # Native WBI endpoint can answer a v_voucher/anti-bot challenge for
+            # specific queries or bursty exits. Keep the native attempt recorded
+            # and fall back to the public web index for bilibili.com/video links.
+            try:
+                import requests as _rq, urllib.parse as _up
+                q = 'site:bilibili.com/video ' + args.query.strip()
+                resp = _rq.get('https://search.yahoo.com/search?' + _up.urlencode({'p': q}),
+                               timeout=min(max(int(args.timeout), 5), 40), headers={
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/146.0 Safari/537.36',
+                    'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'})
+                decoded = _up.unquote(resp.text or '')
+                seen = set()
+                for m in re.finditer(r'BV[0-9A-Za-z]{10}', decoded):
+                    bv = m.group(0)
+                    if bv in seen: continue
+                    seen.add(bv)
+                    rows[bv] = dict(id=bv, kind='video', title=bv, url=VIDEO + bv,
+                                    via='yahoo_public_index', text='', author=None,
+                                    source='yahoo_public_index')
+                    if len(rows) >= args.limit: break
+            except Exception:
+                pass
+        if not rows:
             reason = payload.get('stop_reason')
             raise Stop('PLATFORM_BLOCKED' if reason == 'anti_bot_voucher' else
                        ('UPSTREAM_ERROR' if proc.returncode else 'NO_RESULTS'))

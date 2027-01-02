@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "a54fc053e4bcb154759c1574169ef883f0d5a9153c22e9cfaffa608f5ea8781a",
+      "sha256": "3849ee68e01a6db7c52841c0b028600e440309fd9c9b14a229662bb3799f468d",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -4248,7 +4248,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_wbi_search.py",
-      "sha256": "bd45c3801119f36503f0bd96db6963a42a28f2607a08f1581e157d1c025c8940",
+      "sha256": "9c9ef03932108935a2b1b9051a774d4810813326cb40bed2b9a8a79d40f7d515",
       "scope": "bilibili",
       "role": "review",
       "purpose": "访问或专项边界登记 · bilibili_wbi_search",
@@ -20968,7 +20968,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_video.py",
-      "sha256": "572c5779874e6e3809ee89629b2b2abd690e90a59155d04c9a068cf269aa12d7",
+      "sha256": "0e3f08e3c5124a36afc3448bc055058e37fab3bc50b8fcb9b00826146bf7fc74",
       "scope": "bilibili",
       "role": "candidate",
       "purpose": "B站公开搜索、详情、热门和带分P定位的字幕",

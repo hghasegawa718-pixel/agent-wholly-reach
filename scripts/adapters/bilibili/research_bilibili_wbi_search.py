@@ -147,7 +147,7 @@ def run(args: argparse.Namespace) -> int:
             data = payload.get("data") or {}
             rows = data.get("result") or []
             entry_fallback = False
-            if not rows and (failure and failure.get("code") == "PLATFORM_BLOCKED"):
+            if not rows and ((failure and failure.get("code") in ("PLATFORM_BLOCKED", "ANTI_BOT_VOUCHER")) or data.get("v_voucher")):
                 alt_params = {"keyword": args.query, "page": page,
                               "page_size": args.page_size, "order": order}
                 alt_url = ENDPOINT_ALL + "?" + urlencode(wbi_sign(alt_params, mixin))
