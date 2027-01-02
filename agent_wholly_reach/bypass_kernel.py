@@ -1529,7 +1529,7 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
     Not platform-specific: any page can enter this ladder. Every attempted tool and
     its rc/bytes/error is recorded; the first usable text wins.
     """
-    import subprocess, tempfile
+    import subprocess, tempfile, sys
     runtime = Path(__file__).resolve().parent.parent / "scripts" / "runtime"
     root = Path(out_dir or tempfile.mkdtemp(prefix="awr-antibot-"))
     root.mkdir(parents=True, exist_ok=True)
@@ -1540,14 +1540,17 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
     for tool in plan:
         d = root / ("tool-" + tool); d.mkdir(parents=True, exist_ok=True)
         t = max(15, min(int(timeout), 180))
+        run_timeout = t
         if tool == "curl_impersonate":
             script = runtime / "research_curl_impersonate.py"
             cmd = [sys.executable, "-B", str(script), url, "--json", "--timeout", str(min(t, 60)), "--output-dir", str(d)]
         elif tool in ("scrapling_stealth", "scrapling_stealth_solve"):
             script = runtime / "research_scrapling.py"
+            if tool.endswith("_solve"):
+                t = max(t, 150); run_timeout = t + 15
             cmd = [sys.executable, "-B", str(script), "--url", url, "--output-dir", str(d), "--mode", "stealth", "--timeout", str(t)]
             if tool.endswith("_solve"):
-                cmd.append("--solve-cloudflare")
+                cmd.append("--solve-cloudflare"); run_timeout = t + 15
         elif tool == "cloakbrowser":
             script = runtime / "research_cloakbrowser.py"
             cmd = [sys.executable, "-B", str(script), "--url", url, "--output-dir", str(d), "--timeout", str(t), *proxy_args]
@@ -1567,7 +1570,7 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
         started = time.monotonic()
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  timeout=t, cwd=str(runtime.parent.parent))
+                                  timeout=run_timeout, cwd=str(runtime.parent.parent))
         except Exception as exc:  # noqa: BLE001
             attempts.append({"tool": tool, "ok": False, "error": type(exc).__name__}); continue
         elapsed = int((time.monotonic() - started) * 1000)
@@ -1595,7 +1598,14 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
                         elif isinstance(cur, list): stack.extend(cur)
                 except Exception:
                     pass
-        usable = bool(text.strip()) and len(text.strip()) > 250 and detect_wall(text).get("wall") not in _HARD_WALLS
+        lowtxt = text.lower()
+        error_page = any(m in lowtxt for m in (
+            "error code 522", "error 521", "error 524", "connection timed out",
+            "origin is unreachable", "web server is down", "just a moment",
+            "checking your browser", "enable javascript and cookies", "access denied",
+            "attention required", "sorry, you have been blocked"))
+        usable = (bool(text.strip()) and len(text.strip()) > 250 and not error_page
+                  and detect_wall(text).get("wall") not in _HARD_WALLS)
         attempts.append({"tool": tool, "ok": usable, "returncode": proc.returncode,
                          "bytes": len(text), "chars": len(text.strip()), "elapsed_ms": elapsed,
                          "error": "" if usable else (proc.stderr or "")[:200]})

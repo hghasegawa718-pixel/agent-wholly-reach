@@ -133,3 +133,9 @@ python -B scripts/sync_roots.py --check
   - 429 限流：`curl-impersonate → Jina → Wayback`
 - CLI 的 `fetch_with_bypass` 失败后会调用 `anti_bot_fetch`，结果写入回执 `bypass.anti_bot`（category/plan/attempts/via/text）；任一工具得到非墙正文即成功，不按平台硬编码。
 - 调研依据：Scrapling StealthyFetcher 官方文档称支持 Cloudflare Turnstile/Interstitial 自动求解；curl_cffi 官方 impersonate 文档用于 JA3/Akamai/TLS 指纹；Camoufox/CloakBrowser 类引擎级指纹修补适合 Turnstile/DataDome/PerimeterX 的浏览器级挑战。
+
+### 通用反爬链真实验收（2026-01-02）
+
+- `https://httpbin.org/html`：`curl_impersonate` 成功，3594 chars，语义正文判定通过。
+- `https://nowsecure.nl/`：返回 Cloudflare `522 Connection timed out` 错误页（931 chars）；已修正判定，错误页不再被误判为可用正文。
+- `https://nopecha.com/demo/cloudflare`（Cloudflare 挑战公开 demo）：完整跑过 `Scrapling StealthyFetcher --solve-cloudflare`（147s，293 chars 仍为挑战/无效正文）→ `CloakBrowser`（60 chars）→ `Crawl4AI`（rc=1）→ `browser_render`（113 chars）→ `Jina Reader`（0 chars），全部失败，`anti_bot_fetch` 诚实返回 `ok=false` 与逐工具 attempts；未虚报 Cloudflare 绕过成功。

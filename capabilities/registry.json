@@ -208,7 +208,7 @@
     },
     {
       "path": "agent_wholly_reach/bypass_kernel.py",
-      "sha256": "52b2c13d53d39260ae4b61cd648dbb81b746d6a0684354bac07506d95b212193",
+      "sha256": "71d325ed03c5e5c10073735f55c834a536596ebf557d4dca058fa0425c142990",
       "scope": "package",
       "role": "support",
       "purpose": "配套入口 · bypass_kernel",
