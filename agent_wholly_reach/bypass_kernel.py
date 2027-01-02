@@ -1811,7 +1811,8 @@ def script_available(name: str) -> bool:
     if not name:
         return False
     if name not in _SCRIPT_CACHE:
-        _SCRIPT_CACHE[name] = (scripts_dir() / name).is_file()
+        direct = scripts_dir() / name
+        _SCRIPT_CACHE[name] = direct.is_file() or next(scripts_dir().rglob(name), None) is not None
     return _SCRIPT_CACHE[name]
 
 

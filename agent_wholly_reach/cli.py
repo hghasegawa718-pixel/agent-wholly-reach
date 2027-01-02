@@ -828,11 +828,12 @@ def _rows_from_reader(name: str, result: dict, url: str) -> list[dict]:
 
 
 def _find_script(scripts_dir, name):
-    """Locate research_<name>.py anywhere under scripts/ (subdirectories supported)."""
-    direct = scripts_dir / f"research_{name}.py"
+    """Locate research_<name>.py or a full research_*.py name under scripts/."""
+    filename = name if str(name).startswith("research_") and str(name).endswith(".py") else f"research_{name}.py"
+    direct = scripts_dir / filename
     if direct.is_file():
         return direct
-    hits = list(scripts_dir.rglob(f"research_{name}.py"))
+    hits = list(scripts_dir.rglob(filename))
     return hits[0] if hits else direct
 
 

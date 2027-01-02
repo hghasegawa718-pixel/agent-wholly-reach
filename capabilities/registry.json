@@ -208,7 +208,7 @@
     },
     {
       "path": "agent_wholly_reach/bypass_kernel.py",
-      "sha256": "fea3d3d0149ba45e270606ea940a88fd0549d27ad337d14e414889ab0551fd90",
+      "sha256": "a3083e5365153325b2a619ae4695e1efb6b41a9387724f3a745f590305cf09b9",
       "scope": "package",
       "role": "support",
       "purpose": "配套入口 · bypass_kernel",
@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "3849ee68e01a6db7c52841c0b028600e440309fd9c9b14a229662bb3799f468d",
+      "sha256": "fd014b298a2d812defeb948239f1d38bec6f15d85a6f9d211dd70d4290d2ecf4",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -4248,7 +4248,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_wbi_search.py",
-      "sha256": "9c9ef03932108935a2b1b9051a774d4810813326cb40bed2b9a8a79d40f7d515",
+      "sha256": "431bf5af6db8fc7750bafef1d977ffa98bbc8a908941e6f6cd32936ce7379655",
       "scope": "bilibili",
       "role": "review",
       "purpose": "访问或专项边界登记 · bilibili_wbi_search",

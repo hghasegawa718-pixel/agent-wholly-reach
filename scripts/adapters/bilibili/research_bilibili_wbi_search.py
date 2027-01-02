@@ -117,6 +117,47 @@ def _rows_from_all(data):
     return rows
 
 
+def mobile_ssr_search(query, limit, timeout):
+    """Read public m.bilibili.com/search SSR __INITIAL_STATE__ (no login/signature)."""
+    import requests as _rq
+    url = "https://m.bilibili.com/search?" + urlencode({"keyword": query})
+    resp = _rq.get(url, timeout=min(max(int(timeout), 8), 40), headers={
+        "User-Agent": ("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+                       "(KHTML, like Gecko) Chrome/146.0 Mobile Safari/537.36"),
+        "Accept-Language": "zh-CN,zh;q=0.9",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    })
+    meta = {"url": url, "http_status": resp.status_code, "bytes": len(resp.content or b""),
+            "route": "mobile_bilibili_ssr", "rows": 0}
+    if resp.status_code != 200:
+        return [], meta
+    m = re.search(r"__INITIAL_STATE__\s*=\s*(\{.*?\})\s*;", resp.text or "", re.S)
+    if not m:
+        meta["error"] = "initial_state_missing"
+        return [], meta
+    try:
+        data = json.loads(m.group(1))
+    except Exception:
+        meta["error"] = "initial_state_invalid_json"
+        return [], meta
+    raw = (((data.get("search") or {}).get("searchAllResult") or {}).get("totalrank") or {}).get("result") or []
+    rows = []
+    for row in raw:
+        if not isinstance(row, dict): continue
+        owner = row.get("owner") or {}; stat = row.get("stat") or {}
+        node = normalize({
+            "bvid": row.get("bvid"), "aid": row.get("aid"), "title": row.get("title"),
+            "author": owner.get("name"), "mid": owner.get("mid"), "pubdate": row.get("pubdate") or row.get("senddate"),
+            "duration": row.get("duration"), "play": stat.get("view"), "danmaku": stat.get("danmaku"),
+            "like": stat.get("like"), "favorites": stat.get("favorite"),
+            "description": row.get("desc") or row.get("description"),
+        }, "mobile_ssr", 1)
+        if node.get("bvid") or node.get("aid"): rows.append(node)
+        if len(rows) >= max(1, int(limit)): break
+    meta["rows"] = len(rows)
+    return rows, meta
+
+
 def run(args: argparse.Namespace) -> int:
     out = Path(args.output_dir).resolve()
     marker = out / "bilibili-wbi-search-result.json"
@@ -198,6 +239,16 @@ def run(args: argparse.Namespace) -> int:
             if data.get("numPages") and page >= int(data["numPages"]):
                 break
             time.sleep(0.25)
+    # Last stable fallback: the public mobile search page ships SSR __INITIAL_STATE__.
+    ssr_meta = None
+    if not by_id:
+        ssr_rows, ssr_meta = mobile_ssr_search(args.query, args.page_size, args.timeout)
+        for node in ssr_rows:
+            key = str(node.get("bvid") or node.get("aid") or "")
+            if key:
+                node["sources"] = ["mobile_ssr:1"]
+                by_id[key] = node
+        pages_log.append(ssr_meta)
     # Preserve Bilibili's own relevance/order ranking rather than sorting alphabetically by bvid.
     nodes = list(by_id.values())
     result = {
@@ -205,8 +256,9 @@ def run(args: argparse.Namespace) -> int:
         "query": args.query, "route": ENDPOINT, "orders": list(args.orders),
         "pages": pages_log, "videos": nodes, "videos_returned": len(nodes),
         "num_results_hint": max(hints) if hints else None,
-        "stop_reason": "anti_bot_voucher" if any(x.get("anti_bot_challenge") for x in pages_log)
-                       else ("cursor_window_end" if pages_log else "not_started"),
+        "stop_reason": None if nodes and ssr_meta else ("anti_bot_voucher" if any(x.get("anti_bot_challenge") for x in pages_log)
+                       else ("cursor_window_end" if pages_log else "not_started")),
+        "via": "mobile_bilibili_ssr" if ssr_meta and ssr_meta.get("rows") else "wbi_api",
         "authentication": "anonymous_bilibili_nav_keys", "cookie_values_persisted": False,
         "complete": False,
         "limitations": [
