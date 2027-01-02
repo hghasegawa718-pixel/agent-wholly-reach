@@ -1666,7 +1666,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
     # archive comment API and still returns comments, but for zhihu the router knows
     # zhihu_question_answer_corpus, which the host table (-> zhihu_answer_comments) does not.
     _router_extra: dict = {}
-    if not documents and not target:
+    if not documents:
         try:
             from . import url_router as _router
             if _router.adapters_for(url):
