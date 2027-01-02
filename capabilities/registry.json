@@ -19398,7 +19398,7 @@
     },
     {
       "path": "scripts/runtime/research_public_index.py",
-      "sha256": "beefeb3e5704f037855e9673d50bc95383ba7a64ff54c3515c0906c477cf31c5",
+      "sha256": "95f14c73287801a0643d8ae50a910f08ef45b4a28e30edf82fa9942acea7e425",
       "scope": "generic",
       "role": "candidate",
       "purpose": "发现候选 · public_index",

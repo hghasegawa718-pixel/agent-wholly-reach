@@ -99,5 +99,11 @@ def search_index(domain, allowed_domains, query, timeout, proxy=None):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help'):
+        print('usage: research_public_index.py QUERY TIMEOUT PROXY')
+        raise SystemExit(0)
+    if len(sys.argv) < 4:
+        print('usage: research_public_index.py QUERY TIMEOUT PROXY', file=sys.stderr)
+        raise SystemExit(2)
     query, timeout, proxy = sys.argv[1:]
     print(json.dumps(search_provider(query, int(timeout), proxy), ensure_ascii=True))

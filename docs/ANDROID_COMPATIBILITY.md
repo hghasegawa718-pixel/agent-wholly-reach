@@ -111,3 +111,10 @@ MISSING_DEPENDENCY / UNSUPPORTED_PLATFORM / UNVERIFIED）语义不变；新增�
 - 额外安装（本机、按 .gitignore 不入库）：`markitdown`、`pymupdf(fitz)`、`pandas`、`pdfplumber`、`autoscraper`、`crawl4ai`、`scrapy`、`markdown-this`；`~/.agent-reach/tools/cloakbrowser/venv` 安装 `cloakbrowser`（供 smzdm_search）。
 - 结果：AWR 117 个候选卡片 / 181 个候选 need → **181/181 READY**（0 UNVERIFIED、0 MISSING_DEPENDENCY）；`capabilities/plan.py route --text "小红书搜索 Python"` → candidate → `research_xhs_union.py`；`awr route --platform youtube --need search` → actions 含 search；`awr channels` 22 个 channel 全部有 actions。
 - 全量 pytest：AWR 2211 passed / 0 failed / 27 skipped；DRL 3072 passed / 0 failed / 30 skipped。
+
+## 10. 第三轮（2027-01-02，目标：所有脚本过关）
+
+- `scripts/runtime/research_public_index.py` 支持 `--help`（之前是位置参数脚本，直接 traceback）：候选入口 `--help` 现在 **AWR 117/117、DRL 124/124** 全部退出 0。
+- `tests/test_route_flags.py` 的脚本查找改为递归（原先只找 `scripts/<name>`，漏掉子目录脚本），真正校验所有已声明 flag。
+- 安装 `scrapling[fetchers]`、`mcp`、`playwright-blocker` 后，两仓 `test_scrapling_mandatory_gate_1778.py` 由 skip 变 PASS。
+- 结果：AWR 全量 pytest **2214 passed / 0 failed / 24 skipped**；DRL **3073 passed / 0 failed / 29 skipped**；AWR 候选 need 181/181 READY，DRL 188/188 READY。

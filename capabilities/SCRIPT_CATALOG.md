@@ -1197,7 +1197,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：仅公开索引，须回到原始文档核对。；`historical_only`；SHA-256 `beefeb3e5704f037855e9673d50bc95383ba7a64ff54c3515c0906c477cf31c5`。
+- **验收 / history**：仅公开索引，须回到原始文档核对。；`historical_only`；SHA-256 `95f14c73287801a0643d8ae50a910f08ef45b4a28e30edf82fa9942acea7e425`。
 
 ### `scripts/runtime/research_extract.py`
 

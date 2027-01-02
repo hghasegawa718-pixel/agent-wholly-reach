@@ -27,7 +27,8 @@ _help_cache: dict[str, set[str] | None] = {}
 def _flags(script: str) -> set[str] | None:
     if script in _help_cache:
         return _help_cache[script]
-    path = next((d / script for d in SCRIPT_DIRS if (d / script).is_file()), None)
+    path = next((candidate for d in SCRIPT_DIRS if d.is_dir()
+                 for candidate in d.rglob(script)), None)
     if path is None:
         _help_cache[script] = None
         return None
