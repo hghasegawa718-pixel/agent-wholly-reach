@@ -57,13 +57,18 @@ def test_instagram_profile_and_recent_order(monkeypatch,tmp_path):
 
 
 @pytest.mark.parametrize('p', ['instagram','x','xhs'])
-def test_no_second_provider_after_wall(p,monkeypatch,tmp_path):
+def test_wall_is_recorded_per_provider_and_later_providers_still_run(p,monkeypatch,tmp_path):
+    # The new per-provider fallback must not hit a live public index in tests.
+    monkeypatch.setitem(sys.modules, "research_yahoo_index",
+                      SimpleNamespace(search_yahoo=lambda *a: []))
     m=adapter(p); calls=[]
     def wall(*args):
         calls.append(1);m.window.check(429)
     monkeypatch.setattr(m.window,'get',wall)
     d=invoke(m,'search',['--query','space'],tmp_path)
-    assert d['boundary'] and d['stop_reason']=='RATE_LIMITED' and len(calls)==1 and not d['items']
+    assert d['boundary'] and d['stop_reason']=='RATE_LIMITED' and not d['items']
+    # A Stop on one provider is recorded for that provider and does not cancel the rest.
+    assert len(calls)=={'instagram':3,'x':1,'xhs':2}[p]
 
 
 def test_xhs_search_detail_and_root_reply_limit(monkeypatch,tmp_path):

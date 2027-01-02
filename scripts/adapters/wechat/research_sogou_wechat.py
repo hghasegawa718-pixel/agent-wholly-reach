@@ -293,8 +293,8 @@ def run(args: argparse.Namespace) -> int:
                  "--query", args.query, "--pages", str(min(max(args.pages, 1), 10)),
                  "--timeout", str(args.timeout), "--resolve", "0", "--output-dir", str(fallback_dir)],
                 capture_output=True, text=True, timeout=args.timeout + 20)
-            marker = fallback_dir / "wechat-search-baidu-result.json"
-            data = json.loads(marker.read_text(encoding="utf-8")) if marker.exists() else {}
+            fallback_marker = fallback_dir / "wechat-search-baidu-result.json"
+            data = json.loads(fallback_marker.read_text(encoding="utf-8")) if fallback_marker.exists() else {}
             fallback_rows = data.get("results") or []
             if fallback_rows:
                 rows = fallback_rows

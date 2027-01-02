@@ -1,7 +1,7 @@
 """Crawl4AI vendor tier: LLM-optimized Markdown extraction with a real browser.
 
-Uses the vendored crawl4ai-runtime (crawl4ai 0.9 + patchright + deps) with the
-CloakBrowser Chromium binary as the browser engine -- zero pip installs.
+Uses crawl4ai from the vendor tree (or the active interpreter) and a local Chromium
+engine: vendored builds first, then the Playwright/Patchright cache (Linux/Android).
 
 Usage:
     python research_crawl4ai.py <url>                    crawl to Markdown
@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import json
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -39,8 +40,29 @@ if str(_SKILL_ROOT / "vendor" / "runtime" / "scrapling") not in sys.path:
 SCHEMA = "research-crawl4ai-v1"
 
 
+def _browser_roots() -> list[Path]:
+    roots = []
+    for value in (os.environ.get("PLAYWRIGHT_BROWSERS_PATH"),):
+        if value:
+            roots.append(Path(value))
+    if os.environ.get("XDG_CACHE_HOME"):
+        roots.append(Path(os.environ["XDG_CACHE_HOME"]) / "ms-playwright")
+    home = Path.home()
+    roots += [home / ".cache" / "ms-playwright", home / "AppData" / "Local" / "ms-playwright",
+              home / "Library" / "Caches" / "ms-playwright"]
+    seen, unique = set(), []
+    for root in roots:
+        if root.is_dir() and str(root) not in seen:
+            seen.add(str(root)); unique.append(root)
+    return unique
+
+
 def chromium_path() -> Path | None:
-    """Locate the vendored Chromium executable (own skill first, then sibling skill)."""
+    """Locate a Chromium executable: vendored builds first, then Playwright/Patchright caches."""
+    direct = [os.environ.get("AWR_CHROME"), os.environ.get("CHROME_PATH")]
+    for value in direct:
+        if value and Path(value).is_file():
+            return Path(value)
     cands = [
         _SKILL_ROOT / "vendor" / "browser" / "chromium",
         _SKILL_ROOT.parent / "deep-research-loop" / "vendor" / "browser" / "chromium",
@@ -49,20 +71,34 @@ def chromium_path() -> Path | None:
     for base in cands:
         if not base.is_dir():
             continue
-        for exe in base.rglob("chrome.exe"):
-            return exe
-    return None
+        for name in ("chrome.exe", "chrome"):
+            for exe in sorted(base.rglob(name)):
+                if exe.is_file():
+                    return exe
+    hits = []
+    for root in _browser_roots():
+        for pattern in ("chromium-*/chrome-linux*/chrome", "chromium-*/chrome-win*/chrome.exe",
+                        "chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium"):
+            hits += sorted(root.glob(pattern))
+    return sorted(hits)[-1] if hits else None
 
 
 def pw_browsers_layout() -> Path:
-    """Ensure the playwright/patchright browsers dir layout points at vendored chromium
-    (junction chromium-1248/chrome-win64 -> cloakbrowser-chromium)."""
+    """Return a PLAYWRIGHT_BROWSERS_PATH containing the discovered Chromium.
+
+    Windows keeps the legacy junction layout; Linux/macOS use the Playwright cache
+    as-is (the Android rootfs ships an aarch64 chromium there)."""
     import subprocess
-    pw = _SKILL_ROOT / "vendor" / "pw-browsers"
-    layout = pw / "chromium-1248" / "chrome-win64"
     target = chromium_path()
     if target is None:
-        raise RuntimeError("vendored chromium not found (vendor/browser/chromium)")
+        raise RuntimeError("chromium not found (vendor/browser/chromium or Playwright cache)")
+    if os.name != "nt":
+        for parent in target.parents:
+            if parent.name.startswith("chromium-"):
+                return parent.parent
+        return target.parent
+    pw = _SKILL_ROOT / "vendor" / "pw-browsers"
+    layout = pw / "chromium-1248" / "chrome-win64"
     # a dangling junction reports exists()==False but mklink then fails; verify the
     # actual exe inside before trusting the layout
     if not (layout / "chrome.exe").is_file():
@@ -94,12 +130,12 @@ def health() -> dict:
         out["error"] = f"crawl4ai import failed: {exc}"
     if not chromium_path():
         out["ok"] = False
-        out["error"] = "vendored chromium not found"
+        out["error"] = "chromium not found"
     return out
 
 
-def _launch_cdp_endpoint() -> str:
-    """Start the vendored Chromium with --remote-debugging-port; return its ws URL."""
+def _launch_cdp_endpoint():
+    """Start Chromium with --remote-debugging-port; return (ws URL, process, profile)."""
     import random
     import subprocess
     import tempfile
@@ -110,7 +146,7 @@ def _launch_cdp_endpoint() -> str:
     profile = Path(tempfile.mkdtemp(prefix="drl-c4a-"))
     proc = subprocess.Popen(
         [str(exe), "--headless=new", f"--remote-debugging-port={port}",
-         f"--user-data-dir={profile}", "--no-sandbox",
+         f"--user-data-dir={profile}", "--no-sandbox", "--disable-dev-shm-usage",
          "--disable-gpu", "--no-first-run", "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + 60
@@ -122,7 +158,7 @@ def _launch_cdp_endpoint() -> str:
                 info = _json.loads(resp.read())
                 info["_pid"] = proc.pid
                 info["_profile"] = str(profile)
-                return info["webSocketDebuggerUrl"]
+                return info["webSocketDebuggerUrl"], proc, str(profile)
         except Exception:  # noqa: BLE001
             time.sleep(0.3)
     proc.kill()
@@ -147,7 +183,7 @@ async def _crawl(url: str, timeout: int, wait_for: str | None,
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(pw_browsers_layout()))
     # Start our own Chromium (channel=chromium -> the vendored full build) and hand
     # crawl4ai a CDP endpoint: avoids its headless-shell resolution entirely.
-    ws = _launch_cdp_endpoint()
+    ws, cdp_proc, cdp_profile = _launch_cdp_endpoint()
     bcfg = BrowserConfig(
         browser_mode="cdp",
         cdp_url=ws,
@@ -174,6 +210,13 @@ async def _crawl(url: str, timeout: int, wait_for: str | None,
         }
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    finally:
+        try:
+            cdp_proc.terminate()
+            cdp_proc.wait(timeout=5)
+        except Exception:
+            cdp_proc.kill()
+        shutil.rmtree(cdp_profile, ignore_errors=True)
 
 
 def main(argv: list[str] | None = None) -> int:

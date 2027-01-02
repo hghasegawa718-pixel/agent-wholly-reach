@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "ffd37675f02801e2bdbf9342366ace175ff0d0ced82f68534c60aa5a444bb2a6",
+      "sha256": "f32384d80443b565540a662adceba77e2d305365b97add4872d153a29d2a8651",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -8544,7 +8544,7 @@
     },
     {
       "path": "scripts/adapters/misc/research_generic_article.py",
-      "sha256": "96d9d863eabee175688af5b666e4ddd784d306b2b63a9105c04ef3f59ee27758",
+      "sha256": "ba382e02de4627e0269b3f136e87bf587c9308a358ec77a87f78669c47668d3e",
       "scope": "misc",
       "role": "manual",
       "purpose": "原始正文 · generic_article",
@@ -8810,7 +8810,7 @@
     },
     {
       "path": "scripts/adapters/misc/research_nodriver.py",
-      "sha256": "9f76320e27439a3ba76f9f76c961f2762a9e5697a2a6ae739fdeaddbd98deddb",
+      "sha256": "c79060b9b43420787aae36f6cd67274003d3430bd104120e6ffbf2eb6c16907f",
       "scope": "misc",
       "role": "review",
       "purpose": "访问或专项边界登记 · nodriver",
@@ -12379,7 +12379,7 @@
     },
     {
       "path": "scripts/adapters/wechat/research_sogou_wechat.py",
-      "sha256": "5629ce34cb2135d7395c38ebd58509c40c243038993076d0518781100f8fb84e",
+      "sha256": "58f48f300bf998e336409d64184ab10e146bc1bc567b44b63a98a15cd07d5e16",
       "scope": "wechat",
       "role": "candidate",
       "purpose": "发现候选 · sogou_wechat",
@@ -18153,7 +18153,7 @@
     },
     {
       "path": "scripts/runtime/research_cloakbrowser.py",
-      "sha256": "2b85de3b0092bb9bd7b415bdfecff44d0704afd1b441a9c96fd47177cf211cef",
+      "sha256": "8e9218f16170fc10ff29737a3ae7892193da4cb6adda6ccbbea08b480f563c67",
       "scope": "runtime",
       "role": "review",
       "purpose": "访问或专项边界登记 · cloakbrowser",
@@ -18204,7 +18204,7 @@
     },
     {
       "path": "scripts/runtime/research_crawl4ai.py",
-      "sha256": "4d53405eaeb590e20632d374262825c9a72708dd9dca2d117e2b2a454a9ac373",
+      "sha256": "8e22e263b7e328bfb7e7ab9085bd053ee12d08a4824826910993a1b33f144e88",
       "scope": "generic",
       "role": "candidate",
       "purpose": "基础设施或专项 · crawl4ai",
@@ -18397,7 +18397,7 @@
     },
     {
       "path": "scripts/runtime/research_curl_impersonate.py",
-      "sha256": "1ca5bc510ee79c4dd5a1feb230c36b06d229759b381608d15becb9accc458358",
+      "sha256": "cdbcc70b104718ec87f8f1022bef4d9dce48d8e4d9b43e28171d37eefdca3450",
       "scope": "runtime",
       "role": "review",
       "purpose": "访问或专项边界登记 · curl_impersonate",
@@ -19613,7 +19613,7 @@
     },
     {
       "path": "scripts/runtime/research_scrapling.py",
-      "sha256": "6a19c92162e5e0bba920fe09c72bc904526d34178f20d3e0d6cca3472bf10518",
+      "sha256": "676b4a8e5d4b72a9e8a5addfef7880fe67eca089a1859c5b0d01c3e5232b6786",
       "scope": "runtime",
       "role": "review",
       "purpose": "访问或专项边界登记 · scrapling",

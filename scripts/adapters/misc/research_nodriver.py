@@ -40,7 +40,24 @@ def find_chrome() -> str:
               "/usr/bin/google-chrome", "/usr/bin/chromium"):
         if p and Path(p).is_file():
             return p
-    return ""
+    # Android/Linux: use a Chromium already installed for Playwright/Patchright.
+    roots = []
+    if os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
+        roots.append(Path(os.environ["PLAYWRIGHT_BROWSERS_PATH"]))
+    if os.environ.get("XDG_CACHE_HOME"):
+        roots.append(Path(os.environ["XDG_CACHE_HOME"]) / "ms-playwright")
+    try:
+        home = Path.home()
+        roots += [home / ".cache" / "ms-playwright", home / "AppData" / "Local" / "ms-playwright"]
+    except RuntimeError:
+        pass
+    hits = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for pattern in ("chromium-*/chrome-linux*/chrome", "chromium-*/chrome-win*/chrome.exe"):
+            hits += sorted(root.glob(pattern))
+    return str(sorted(hits)[-1]) if hits else ""
 
 async def _html(url: str, proxy: str, wait: float, timeout: int) -> str:
     import nodriver as uc

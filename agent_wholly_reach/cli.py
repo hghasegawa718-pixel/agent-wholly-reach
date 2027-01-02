@@ -2501,7 +2501,9 @@ def _cmd_contract(args) -> int:
                                # Emitted by _try_platform_adapters when a routed adapter's
                                # script is absent or its stdout is not JSON. Registering them
                                # keeps contract.error_codes a superset of every literal.
-                               "SCRIPT_MISSING", "NOT_JSON", "UNSUPPORTED_PLATFORM"}),
+                               "SCRIPT_MISSING", "NOT_JSON", "UNSUPPORTED_PLATFORM",
+                               "REQUIRES_QUERY_ARGS", "REQUIRES_QUERY_NOT_URL",
+                               "REQUIRES_INPUT_ACTION", "UNKNOWN_INPUT_ARGS"}),
         "commands": {
             "get": {"schema": "awr-get-v1", "item_kind": "content",
                     "flags": ["--max", "--full", "--no-cache", "--timeout", "--budget",

@@ -83,20 +83,49 @@ def utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
-def existing_browser():
-    """Resolve installed executables only. Do not install or open any profile."""
-    for key in ('DEEP_RESEARCH_CLOAKBROWSER_EXE', 'CLOAKBROWSER_EXE'):
-        if os.environ.get(key) and Path(os.environ[key]).is_file():
-            return Path(os.environ[key])
-    for root in (_SKILL_ROOT, _SKILL_ROOT.parent / 'deep-research-loop'):
-        exe = root / 'vendor/browser/chromium/chrome.exe'
-        if exe.is_file():
-            return exe
+def _playwright_chromium():
+    """Last-resort local Chromium (Playwright cache) for display-less Android/Linux hosts."""
+    roots = []
+    if os.environ.get('PLAYWRIGHT_BROWSERS_PATH'):
+        roots.append(Path(os.environ['PLAYWRIGHT_BROWSERS_PATH']))
+    if os.environ.get('XDG_CACHE_HOME'):
+        roots.append(Path(os.environ['XDG_CACHE_HOME']) / 'ms-playwright')
     try:
         home = Path.home()
     except RuntimeError:
         return None
-    return next(iter(sorted((home / '.agent-reach/cloak-binaries').glob('chromium-*/chrome.exe'), reverse=True)), None)
+    roots += [home / '.cache' / 'ms-playwright', home / 'AppData' / 'Local' / 'ms-playwright',
+              home / 'Library' / 'Caches' / 'ms-playwright']
+    hits = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for pattern in ('chromium-*/chrome-linux*/chrome', 'chromium-*/chrome-win*/chrome.exe',
+                        'chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium'):
+            hits += sorted(root.glob(pattern))
+    return sorted(hits)[-1] if hits else None
+
+
+def existing_browser():
+    """Resolve installed executables only. Do not install or open any profile."""
+    for key in ('CLOAKBROWSER_BINARY_PATH', 'DEEP_RESEARCH_CLOAKBROWSER_EXE', 'CLOAKBROWSER_EXE'):
+        if os.environ.get(key) and Path(os.environ[key]).is_file():
+            return Path(os.environ[key])
+    for root in (_SKILL_ROOT, _SKILL_ROOT.parent / 'deep-research-loop'):
+        for exe in (root / 'vendor/browser/chromium/chrome.exe',
+                    root / 'vendor/browser/chromium/chrome'):
+            if exe.is_file():
+                return exe
+    try:
+        home = Path.home()
+    except RuntimeError:
+        return None
+    for base in (home / '.cloakbrowser', home / '.agent-reach' / 'cloak-binaries'):
+        for pattern in ('chromium-*/chrome', 'chromium-*/chrome.exe', 'chromium-*/chrome-linux*/chrome'):
+            hits = sorted(base.glob(pattern))
+            if hits:
+                return hits[-1]
+    return _playwright_chromium()
 
 
 def find_python() -> str:
@@ -142,10 +171,22 @@ def main(argv: list[str] | None = None) -> int:
         }
     else:
         env = os.environ.copy()
+        explicit_browser = (env.get('CLOAKBROWSER_BINARY_PATH') or env.get('DEEP_RESEARCH_CLOAKBROWSER_EXE')
+                            or env.get('CLOAKBROWSER_EXE') or '')
+        local_browser = existing_browser()
+        if local_browser and not env.get('CLOAKBROWSER_BINARY_PATH'):
+            # Avoid the free-license download path on unattended Android hosts.
+            env['CLOAKBROWSER_BINARY_PATH'] = str(local_browser)
+        patched_browser = bool(local_browser) and (
+            'cloak' in str(local_browser).lower()
+            or (bool(explicit_browser) and str(local_browser) == explicit_browser))
         if args.proxy:
             env["HTTP_PROXY"] = args.proxy
             env["HTTPS_PROXY"] = args.proxy
         note = ""
+        if local_browser and not patched_browser:
+            note = ("local stock Chromium fallback (no CloakBrowser-patched binary); "
+                    "stealth quality is reduced")
         payload: dict[str, Any] = {}
         with tempfile.TemporaryDirectory(prefix="cloakbrowser-") as td:
             runner = Path(td) / "runner.py"
@@ -182,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
             "note": note,
             "authentication": "none: anonymous stealth fetch; no login/identity",
             "cookies_read": False,
+            "browser": str(local_browser) if 'local_browser' in locals() else None,
+            "stealth_binary": bool(patched_browser),
             "limitations": [
                 "Needs the cloakbrowser venv + stealth Chromium binary (free tier).",
                 "License tier (license key) unlocks extra stealth; free binary still runs.",

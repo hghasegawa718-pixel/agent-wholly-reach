@@ -130,3 +130,26 @@ MISSING_DEPENDENCY / UNSUPPORTED_PLATFORM / UNVERIFIED）语义不变；新增�
 - 测试适配：yt-dlp 测试宿主感知（8 passed）；weibo_ajax 用 argparse.Namespace/真实 opener；platform_search 与 mandatory_sources 修正 MagicMock 类型；social_obstacles 不再要求 Edge；AWR 移除两个 DRL-only 测试。
 - 全量结果：AWR **2223 passed / 0 failed / 13 skipped**；DRL **3098 passed / 0 failed / 4 skipped**；候选 need READY 181/181、188/188（yt-dlp 的本地 probe 回执 1 小时有效，过期用 `awr.py doctor --probe` 刷新）。
 - 剩余 skip：AWR 13 条（live-network opt-in 公开站点取证、本地 RSSHub 未运行、外部重跑手册）；DRL 4 条（原生 Codex 2、Windows Internet Settings 1、Douyin live 回执 1）。依赖外部服务或非本机平台，属平台边界而非 Android 兼容缺陷。
+
+## 12. 第五轮（2027-01-02）：通用反爬/爬虫调度在 Android 上的适配
+
+- 拉取上游（AWR `156b14a`、DRL `0c9ffd8`，分别新增 22 / 21 个提交）。SKILL.md 新增“反爬绕过与多源调度（强制）”：CLI `fetch_with_bypass` 失败后进入 `bypass_kernel.anti_bot_fetch`，按墙型（Cloudflare/DataDome/Akamai/js shell/login/429/region/api_signature）映到通用工具链（Scrapling solve-cloudflare → CloakBrowser → Crawl4AI → browser render → Jina；curl-impersonate；egress_route → Jina → fetch_fallback）；平台回退链按 URL/query 参数真实执行适配器；target 模式遇墙不再终止其余路由。
+- 上游把 AWR 的 `SKILL.md` 整份覆盖成了 DRL 版本（丢 `AGENT_CONTRACT.md` 链接、AWR 入口示例和专用约束，`tests/test_agent_schema.py` 失败）。已恢复 AWR 版并与新“反爬绕过与多源调度（强制）”章节合并，保留原 AWR 结构。
+- Android 适配：
+  1. `scripts/runtime/research_scrapling.py`：无 `SCRAPLING_PYTHON` 时自动使用当前解释器中可导入的 scrapling + patchright；自动挑浏览器（先 patchright 自己的 chromium，缺失则回退 `~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`）；无 `DISPLAY`/`WAYLAND_DISPLAY` 的 `--solve-cloudflare` 自动启动 Xvfb（有头），找不到 Xvfb 时强制 headless；回执新增 `browser_mode/display/headless_forced`。
+  2. `scripts/adapters/misc/research_generic_article.py`：修复 Scrapling 适配器查找路径（原来在同目录 `research_scrapling.py` 找，实际在 `scripts/runtime/`），无 `SCRAPLING_PYTHON` 时使用当前解释器。
+  3. `scripts/runtime/research_curl_impersonate.py`：Linux/Android 走 `curl_cffi`（0.18.0，`chrome136` 可用）做 TLS/HTTP2 指纹模拟，JSON/health 契约不变，Windows wrapper 仍优先。
+  4. `scripts/runtime/research_crawl4ai.py`：移除写死的 `chrome.exe`/`cmd mklink`/`chrome-win64`；Linux/Android 从 Playwright/Patchright 缓存发现 arm64 Chromium，`pw_browsers_layout()` 直接返回缓存根；CDP 子进程和临时 profile 结束后清理。
+  5. `scripts/runtime/research_cloakbrowser.py`：补 Linux 发现路径（`~/.cloakbrowser`、`~/.agent-reach/cloak-binaries`）；无 license 时可用本地 Chromium（`CLOAKBROWSER_BINARY_PATH`）降级运行并标注 `stealth_binary=false`，有 patched 二进制时仍优先。
+  6. `scripts/adapters/misc/research_nodriver.py`：可选层补 Playwright 缓存 Chromium 发现。
+- 本机运行时安装（不入仓）：`xvfb`（apt）、`patchright install chromium`（chromium-1248，Patchright 默认浏览器的 arm64 构建）、`nodriver`、`scrapper-tool`。原有 Playwright Chromium 1259、scrapling 0.5.4、curl_cffi 0.18.0、crawl4ai 0.9.7、cloakbrowser venv 继续使用。
+- 上游回归修复：`research_sogou_wechat.py` 回退分支局部变量 `marker` 遮蔽主回执路径（主结果写到 fallback 目录且文件名错，测试找不到 `sogou-wechat-result.json`）；`_run_fallback_chain` 的 4 个新错误码（REQUIRES_QUERY_ARGS/REQUIRES_QUERY_NOT_URL/REQUIRES_INPUT_ACTION/UNKNOWN_INPUT_ARGS）补登记进 `contract.error_codes`；旧行为测试同步/去外网化（union 单 provider Stop 不再中止其余路由、腾讯行情失败后试 Sina、weibo/sogou/baidu 回退单测 mock 掉外网）。
+- 真实 Android 验收（本机）：
+  - Scrapling 无 env：`--mode stealth` → 974 chars；无 DISPLAY 的 `--solve-cloudflare` 自动起 Xvfb → ok（example.com）；对 `https://nopecha.com/demo/cloudflare` 在有头 Xvfb 下 180 秒仍拿 475 字挑战页（未伪装突破，未崩溃）。
+  - 通用文章：`scrapling_extract('https://example.com')` → 974 chars；`crawl4ai_extract('https://quotes.toscrape.com/js/')` → 1463 chars。
+  - `research_crawl4ai.py --health` ok（Chromium 1259），`--json` 抓 quotes.toscrape.com/js → 1666 chars。
+  - `research_curl_impersonate.py https://httpbin.org/html --json` → 3594 chars（curl_cffi）。
+  - `bypass_kernel.anti_bot_fetch`：js_shell → `antibot:crawl4ai` 1666 chars；datadome 墙 → `antibot:curl_impersonate` 3594 chars；Cloudflare（无真挑战页）→ `antibot:scrapling_stealth_solve` 974 chars。
+  - CloakBrowser 本地 Chromium 回退 → 917 chars（stealth_binary=false）；nodriver → 1989 chars；crawlee/scrapy/mdream/autoscraper health 与实际 example.com 抓取 ok。
+- 新增两仓 `tests/test_android_crawler_bridges.py`（各 6 项，离线）：Scrapling 当前解释器检测、generic article 的 runtime 路径、curl_cffi 后端、crawl4ai 缓存发现与布局、CloakBrowser 本地 Chromium 查找、Xvfb 辅助函数。
+- 全量 pytest：AWR **2229 passed / 0 failed / 13 skipped**；DRL **3104 passed / 0 failed / 4 skipped**；候选 need READY 181/181、188/188（yt-dlp probe 回执过期需 `awr.py doctor --probe`）；候选入口 `--help` AWR 117/117、DRL 124/124。

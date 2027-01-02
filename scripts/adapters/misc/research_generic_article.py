@@ -309,16 +309,24 @@ def fetch(url: str, proxy: str, timeout: int) -> tuple[int | None, str]:
 def scrapling_extract(url: str, timeout: int, proxy: str = "") -> tuple[str, str]:
     """Optional 5th tier: Scrapling stealth fetch (TLS impersonation / JS).
 
-    Needs SCRAPLING_PYTHON set to a venv python. No-op otherwise, so the default chain
-    stays dependency-free.
+    Uses SCRAPLING_PYTHON when configured, else the active interpreter when scrapling
+    and a Chromium binary (Playwright cache) are available on Android/Linux.
     """
+    import importlib.util as _ilu
     import os
+    import sys as _sys
     py = os.environ.get("SCRAPLING_PYTHON", "").strip()
     if not py or not Path(py).is_file():
-        return "", "scrapling not configured (SCRAPLING_PYTHON unset)"
-    import sys as _sys
-    script = Path(__file__).with_name("research_scrapling.py")
-    if not script.is_file():
+        # Android/Linux: the active interpreter may already have scrapling.
+        try:
+            if _ilu.find_spec("scrapling") is not None:
+                py = _sys.executable
+        except Exception:
+            pass
+    if not py or not Path(py).is_file():
+        return "", "scrapling not configured (SCRAPLING_PYTHON unset; scrapling not importable)"
+    script = _paths.find_script(_SKILL_ROOT / "scripts", "research_scrapling.py")
+    if script is None or not script.is_file():
         return "", "scrapling adapter missing"
     import subprocess
     import tempfile
