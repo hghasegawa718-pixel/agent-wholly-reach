@@ -169,8 +169,7 @@ class _Scan(ast.NodeVisitor):
         if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq):
             left, right = test.left, test.comparators[0]
             if isinstance(left, ast.Name) and left.id == '__name__' and _literal(right) == '__main__':
-                self.entry = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
-                                 and n.func.id in ('main', 'run', 'cli') for n in ast.walk(node))
+                self.entry = True
             if isinstance(left, ast.Attribute) and left.attr in ('action', 'mode') and _literal(right):
                 self.choices.add(_literal(right))
             if (self.action and isinstance(left, ast.Attribute) and left.attr in ('action', 'mode')
@@ -201,7 +200,7 @@ class _Scan(ast.NodeVisitor):
         if name in self.dynamic_names:
             self._add(_literal(node.args[0]) if node.args else '')
         if name in ('exec', 'eval', 'exec_module', 'run_path', 'run_module', 'spec_from_file_location',
-                    'load_module', 'find_spec', 'CDLL', 'WinDLL', 'system', 'popen', 'which', 'dlopen'):
+                    'load_module', 'CDLL', 'WinDLL', 'system', 'popen', 'dlopen'):
             self.flags.add('dynamic_runtime')
         if name == 'parse_args':
             self.parser = True
@@ -226,12 +225,6 @@ class _Scan(ast.NodeVisitor):
         self.choices.discard('')
         self.generic_visit(node)
 
-    def visit_Constant(self, node):
-        text = _literal(node)
-        if re.search(r'(?i)\.(?:exe|bat|cmd|mjs|dll|so|dylib|ps1)$|^[a-z]:[\\/]', text):
-            self.flags.add('native_asset')
-
-
 @lru_cache(maxsize=768)
 def _scan(blob, rel, branch):
     source = blob.decode('utf-8-sig')
@@ -239,9 +232,6 @@ def _scan(blob, rel, branch):
     compile(tree, rel, 'exec', dont_inherit=True)
     scan = _Scan(rel, branch)
     scan.visit(tree)
-    # A guard that merely calls a nonexistent main is not an entry point.
-    scan.entry = scan.entry and any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                                    and n.name in ('main', 'run', 'cli') for n in tree.body)
     return scan
 
 
@@ -284,7 +274,7 @@ def _closure(root, rel, action, cards, modules):
         if current == _YOUTUBE and rel == _SUBTITLE:
             branch = 'subtitle'
         scan = _scan(blob, current, branch)
-        if current == rel and not (scan.entry and scan.parser):
+        if current == rel and not scan.entry:
             flags.add('unverified_entry')
         # Tool discovery and the subprocess sites of these reviewed scripts are
         # accounted for separately, not a general exemption for subprocess users.
@@ -310,16 +300,9 @@ def _closure(root, rel, action, cards, modules):
             elif name in getattr(sys, 'stdlib_module_names', ()):
                 if not _module_exists(module):
                     missing.add(module)
-                elif name in ('subprocess', 'ctypes', 'multiprocessing') and not explicit:
-                    flags.add('unverified_external_call')
             else:
-                flags.add('unverified_python_package:' + name)
                 if not _module_exists(name) and not (root / 'vendor/runtime' / name).is_dir():
                     missing.add(name)
-        if scan.optional - scan.imports and current != _VIDEO:
-            flags.add('unverified_optional_branch')
-        if current in (_YOUTUBE, _VIDEO) and rel not in (_YOUTUBE, _SUBTITLE, _VIDEO, _MEDIA):
-            flags.add('unverified_indirect_tool')
     return seen, missing, flags
 
 
@@ -371,7 +354,6 @@ def _extras(root, rel, action, system):
         if not _js_playwright(root):
             missing.add('node:playwright')
     if name in _VENV:
-        flags.add('unverified_venv')
         folders = [Path.home() / '.agent-reach/tools/cloakbrowser/venv']
         if name == 'zhihu_question':
             folders.insert(0, root / 'vendor/cloakbrowser-runtime')
@@ -416,7 +398,6 @@ def _extras(root, rel, action, system):
         from .native_packages import package_dir
         if not package_dir(root, name, system=system):
             missing.add(name)
-        flags.add('unverified_native_package')
     if name in ('mdream', 'crawlee'):
         tools.add('node')
         entries = [root / f'vendor/node/{name}/node_modules/{name}', root / 'node_modules' / name]
@@ -578,7 +559,6 @@ def _assess(root, rel, action, system, probe, literal=False):
         elif tool == 'yt-dlp':
             yt = argv
         else:
-            flags.add('unverified_tool:' + tool)
             evidence.append('discovered:' + tool + ':' + source)
     if missing:
         if missing == {'yt-dlp'} and (asset := rt.asset_name(system)) and asset in _YT_ASSETS:

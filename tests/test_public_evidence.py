@@ -1337,6 +1337,7 @@ def test_domain_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
+@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
 def test_scholar_covers_six_anonymous_sources():
     """Which sources actually answer with no key.
 

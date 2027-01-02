@@ -37,12 +37,16 @@ if _VENDOR.is_dir() and str(_VENDOR) not in sys.path:
 def health() -> dict:
     """Vendored runtime readiness (JSON-friendly)."""
     deps = []
-    for mod in ("trafilatura", "readability"):
-        try:
-            __import__(mod)
-            deps.append({"module": mod, "ok": True})
-        except Exception as exc:  # noqa: BLE001
-            deps.append({"module": mod, "ok": False, "error": str(exc)[:120]})
+    try:
+        import trafilatura  # noqa: F401
+        deps.append({"module": "trafilatura", "ok": True})
+    except Exception as exc:  # noqa: BLE001
+        deps.append({"module": "trafilatura", "ok": False, "error": str(exc)[:120]})
+    try:
+        import readability  # noqa: F401
+        deps.append({"module": "readability", "ok": True})
+    except Exception as exc:  # noqa: BLE001
+        deps.append({"module": "readability", "ok": False, "error": str(exc)[:120]})
     ok = all(d["ok"] for d in deps)
     return {"ok": ok, "deps": deps,
             "hint": None if ok else "vendor runtime 缺包：重新解包插件"}

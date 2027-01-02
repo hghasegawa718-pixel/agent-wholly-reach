@@ -18601,7 +18601,7 @@
     },
     {
       "path": "scripts/runtime/research_extract.py",
-      "sha256": "da0285fd3efb0c783097c2327e285a7b17bb5e152f5cb7e725680eb665d83159",
+      "sha256": "3946c8956b0fa4f8e49f2bdad0aac3e22b71401d5a43baff460f921cad36409a",
       "scope": "*",
       "role": "candidate",
       "purpose": "处理已经取得的本地 HTML；仅推荐 --html 文件或标准输入模式。",
@@ -22039,7 +22039,7 @@
     },
     {
       "path": "agent_wholly_reach/adapter_status.py",
-      "sha256": "e5b69c190da70c992863c3fba40a193aa851db5df89780ca1f42a450c06d58f7",
+      "sha256": "ba4484a64c76d67c31e3c47adfd9da9e27881f271d9ada774c987587b78b37d8",
       "scope": "package",
       "role": "support",
       "purpose": "Diagnose action-specific host compatibility and distinguish runtime evidence from live results.",

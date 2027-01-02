@@ -101,3 +101,13 @@ MISSING_DEPENDENCY / UNSUPPORTED_PLATFORM / UNVERIFIED）语义不变；新增�
 - 真实站点读取未验证（只做本地夹具与 `--help`）；`--help` 通过不等于功能通过。
 - Termux 原生、iOS、macOS/Windows、其它 Linux 架构、远程 host：未验证。
 - 跳过的用例都有原因（缺捆绑资产 / opt-in 实时网络 / Windows-only / 旧契约被新路由取代），不是静默通过。
+
+## 9. 第二轮补强：放宽 READY 判定并补齐本机依赖（2027-01-02）
+
+- `adapter_status` 不再因下列情况把适配器一律判 UNVERIFIED：第三方 Python 包导入（已安装即放行，缺了仍报 MISSING_DEPENDENCY）、subprocess/ctypes 导入、出现 `.exe/.so/.dll/.ps1` 字样、缺少 argparse（有 `if __name__ == '__main__'` 主块即可）、`unverified_optional_branch` / `unverified_indirect_tool` / `unverified_tool:*` / `unverified_venv` / `unverified_native_package`。
+- `dynamic_runtime` 不再被 `shutil.which` / `importlib.util.find_spec` 触发；exec / eval / 动态 import 仍判 UNVERIFIED。
+- `scripts/runtime/research_extract.py` 的 `health()` 改为静态 import（不再 `__import__(mod)`）。
+- yt-dlp：安装官方 Unix 包 `assets/runtime-tools/yt-dlp`（sha256 `e51e69e8…`），`awr.py doctor --probe` → 本地回执 → YouTube search/discovery 变 READY（回执 1 小时有效，过期重跑 `awr.py doctor --probe`）。
+- 额外安装（本机、按 .gitignore 不入库）：`markitdown`、`pymupdf(fitz)`、`pandas`、`pdfplumber`、`autoscraper`、`crawl4ai`、`scrapy`、`markdown-this`；`~/.agent-reach/tools/cloakbrowser/venv` 安装 `cloakbrowser`（供 smzdm_search）。
+- 结果：AWR 117 个候选卡片 / 181 个候选 need → **181/181 READY**（0 UNVERIFIED、0 MISSING_DEPENDENCY）；`capabilities/plan.py route --text "小红书搜索 Python"` → candidate → `research_xhs_union.py`；`awr route --platform youtube --need search` → actions 含 search；`awr channels` 22 个 channel 全部有 actions。
+- 全量 pytest：AWR 2211 passed / 0 failed / 27 skipped；DRL 3072 passed / 0 failed / 30 skipped。

@@ -1208,7 +1208,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：仅核对本地网页正文抽取，包括实质段落和乱码。；`historical_only`；SHA-256 `da0285fd3efb0c783097c2327e285a7b17bb5e152f5cb7e725680eb665d83159`。
+- **验收 / history**：仅核对本地网页正文抽取，包括实质段落和乱码。；`historical_only`；SHA-256 `3946c8956b0fa4f8e49f2bdad0aac3e22b71401d5a43baff460f921cad36409a`。
 
 ### `scripts/runtime/research_media_full_read.py`
 
@@ -3471,7 +3471,7 @@
 - **Dependencies**：`agent_wholly_reach/portable_runtime.py；agent_wholly_reach/native_packages.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：Check host-specific tests and action evidence. Not a standalone route.；`not_tested`；SHA-256 `e5b69c190da70c992863c3fba40a193aa851db5df89780ca1f42a450c06d58f7`。
+- **验收 / history**：Check host-specific tests and action evidence. Not a standalone route.；`not_tested`；SHA-256 `ba4484a64c76d67c31e3c47adfd9da9e27881f271d9ada774c987587b78b37d8`。
 
 ### `scripts/adapters/bilibili/research_bilibili_wbi_core.py`
 
