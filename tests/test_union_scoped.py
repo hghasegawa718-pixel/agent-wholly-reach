@@ -141,14 +141,17 @@ def test_facebook_public_profile(invoke):
 
 @pytest.mark.parametrize('wall', ['<title>Log in to Facebook</title>', '登录后查看', '安全验证', 'Access denied',
                                   'Sign in to continue', 'Subscribe to continue', '访问过于频繁', 401, 403, 429, 302])
-def test_site_refusal_stops_before_index(invoke, wall):
+def test_site_refusal_falls_through_to_index(invoke, wall):
     def site(url, timeout):
         if isinstance(wall, int):
             invoke.scoped.window.check(wall)
         return wall
-    receipt = invoke('facebook', '--query', 'Example', html=site, status=2)
-    assert not receipt['items'] and receipt['status'] == 'blocked' and receipt['boundary']
-    assert receipt['stop_reason'] and len(receipt['attempts']) == 1
+    def index(*args):
+        return [dict(title='Fallback Page', url='https://m.facebook.com/page.name/')]
+    receipt = invoke('facebook', '--query', 'Example', html=site, search=index, status=0)
+    assert receipt['items'] and receipt['items'][0]['sources'] == ['exa_public_index']
+    assert len(receipt['attempts']) == 2
+    assert receipt['attempts'][0]['status'] == 'blocked' and receipt['attempts'][1]['status'] == 'ok'
 
 
 def test_partial_keeps_boundary(invoke):

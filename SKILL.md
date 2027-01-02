@@ -89,7 +89,7 @@ python -B scripts/runtime/research_video_ytdlp.py --url "https://www.youtube.com
 
 - `runtime_facts` 中的 `yt-dlp` 表示探测到执行入口，不代表已经成功运行；不接受 `--have yt-dlp` 代替探测。缺失时先检查安装环境再重新规划。
 - `research_youtube_video.py` 管公开搜索、观看页元数据与单轨字幕；`research_video_ytdlp.py` 管有界原始视频/音频、字幕落盘、元数据与评论样本。两者共用同一运行时解析器，模式与边界见[视频回退说明](references/video-download-fallback.md)与[运行时合同](scripts/runtime/research_runtime.py)。搜索仅支持 YouTube 与 B站；下载需可用 FFmpeg/ffprobe 时才合并或转码，缺工具不自动安装。
-- 二进制用于本地启动 `yt-dlp`，不代表平台一定可读。保留默认匿名、无 Cookie、无播放列表、大小/时长/超时上限；命中登录、限流、地区或验证边界就停止该对象，不借系统安装、其他技能或代理绕过。下载/元数据/字幕不等于已经理解视频，视频内容证据仍须按实际材料核验。
+- 二进制用于本地启动 `yt-dlp`，不代表平台一定可读。遇到登录墙、机器人验证、限流、地区限制或 `PLATFORM_BLOCKED` 时不要直接放弃该对象：优先继续尝试 yt-dlp 多客户端（`web_embedded`/`tv_embedded`/`android_vr`）、匿名访客 Cookie、嵌入播放页、公共索引、镜像/渲染代理等回退；保留大小/时长/超时上限并记录 partial 与最终 stop_reason，只有全部路线失败才报错。下载/元数据/字幕不等于已经理解视频，视频内容证据仍须按实际材料核验。
 
 ## 结构与维护
 

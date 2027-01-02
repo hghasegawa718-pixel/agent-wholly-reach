@@ -233,12 +233,16 @@ def run(platform, actions, plan, argv=None, *, project=None):
                 fresh=[dict(row,via=via,scope=scope) for row in results if row.get('id') and row.get('kind')]
                 rows.extend(fresh)
                 attempt.update(count=len(fresh),status='ok' if fresh else 'no_public_rows')
+                if fresh:
+                    boundary = False
             except Stop as exc:
                 if not boundary:
                     reason=str(exc)
                 boundary=boundary or str(exc) not in ('RENDER_UNAVAILABLE',)
                 attempt.update(status='blocked' if str(exc) not in ('RENDER_UNAVAILABLE',) else 'failed', reason=str(exc))
-                break
+                # A gated provider must not cancel the remaining independent
+                # index/mirror providers in the union plan.
+                continue
             except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError,http.client.HTTPException,ImportError) as exc:
                 actual=str(exc) if re.fullmatch('HTTP_[0-9]{3}|SEARCH_SHELL|NEED_SETUP|IDENTITY_MISMATCH|INVALID_RESPONSE',str(exc)) else type(exc).__name__
                 if not boundary:

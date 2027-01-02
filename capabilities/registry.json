@@ -208,7 +208,7 @@
     },
     {
       "path": "agent_wholly_reach/bypass_kernel.py",
-      "sha256": "24400fe2b8b269e4a683ec9bbe719ba0cc264c3985982c091086b8ece743c038",
+      "sha256": "6198cd448a25d5c8e032eafd10c3090ff7e377f94df5d70d6cddcef67e7107b6",
       "scope": "package",
       "role": "support",
       "purpose": "配套入口 · bypass_kernel",
@@ -4248,7 +4248,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_wbi_search.py",
-      "sha256": "66b6a64f5491e2c349496fbd700eb290ca038ead18f23317696a7958f50a2436",
+      "sha256": "bd45c3801119f36503f0bd96db6963a42a28f2607a08f1581e157d1c025c8940",
       "scope": "bilibili",
       "role": "review",
       "purpose": "访问或专项边界登记 · bilibili_wbi_search",
@@ -10528,7 +10528,7 @@
     },
     {
       "path": "scripts/adapters/reddit/research_reddit_read.py",
-      "sha256": "d10b63362abe285e304e7275d2df302a391a7e26ef7d3189a357f3bd4f56512a",
+      "sha256": "3ab64b660e3c0266cf2601bc1ccc5fd9a442cb539c2f148cb40adb69e38ae923",
       "scope": "reddit",
       "role": "manual",
       "purpose": "线程取证待核 · reddit_read",
@@ -21030,7 +21030,7 @@
     },
     {
       "path": "scripts/adapters/youtube/research_youtube_video.py",
-      "sha256": "96cd8423ff8b49f69411058c62bb87ba0df9177a87683e116906faf6cfc92a6c",
+      "sha256": "cd649053355196b395ed1e1d564b05b75107eecf5f25ec3834be682a9653f111",
       "scope": "youtube",
       "role": "candidate",
       "purpose": "youtube 公开视频详情与单轨字幕；yt-dlp 搜索",
@@ -21224,7 +21224,7 @@
     },
     {
       "path": "scripts/adapters/web/research_scoped_pages.py",
-      "sha256": "2b81f57dfdf024cf7d7601ab56fe8e09a3594268acfeca749c0001f43202d01d",
+      "sha256": "9cd935ee50a4d9dcf6f207fe17f6142ac452ca8c6ee8706edc897a8532eb1469",
       "scope": "web",
       "role": "support",
       "purpose": "站内 HTML、JSON-LD 和索引的同对象合并，拒绝即停",
@@ -21624,7 +21624,7 @@
     },
     {
       "path": "scripts/runtime/research_public_window.py",
-      "sha256": "8dbfa8cf30fe389ecd1b76fc841f6a43268db0893ce3d1e821f38a7b6966ae79",
+      "sha256": "d097108440a2e143f65ebb0a0c985e224893f740b76b4d8d55eac44616a8630f",
       "scope": "runtime",
       "role": "support",
       "purpose": "公开窗口请求、可选临时渲染、字段级合并、拒绝即停",

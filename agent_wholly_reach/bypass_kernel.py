@@ -1811,6 +1811,14 @@ def _static_chain(key: str) -> tuple[list[dict], bool]:
             _route("bilibili_mobile", "share", "https://m.bilibili.com/video/{bvid}",
                    "移动端 play 页，PC 端风控不生效时可用", ("text",)),
         ],
+        "youtube": [
+            _adapter_route("youtube_ytdlp_watch", "research_youtube_video.py", (),
+                           "yt-dlp 多客户端回退（web_embedded/tv_embedded/android_vr）：登录墙/机器人验证下取视频元数据", ("text",)),
+            _route("youtube_embedded", "http", "https://www.youtube.com/embed/{vid}",
+                   "嵌入播放页，绕过主站未登录/consent 拦截读取视频信息", ("text",)),
+            _route("youtube_jina", "mirror", "https://r.jina.ai/{url}",
+                   "Jina 渲染代理读取被登录墙拦住的主站页面", ("text",)),
+        ],
     }
 
     generic = [

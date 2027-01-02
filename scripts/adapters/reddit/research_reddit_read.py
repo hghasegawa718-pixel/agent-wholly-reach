@@ -75,10 +75,7 @@ def run(args):
     except ValueError:
         identifier = None
     boundary = (direct_result or {}).get('status') == 'blocked' or (direct_result or {}).get('http_status') in (401,403,429)
-    if boundary:
-        archive_result = load(base / 'arctic-shift-archive' / 'reddit-archive-result.json')
-        archive_meta['status'] = 'local_only' if archive_result else 'skipped_boundary'
-    elif identifier:
+    if identifier:
         archive_dir = base / "arctic-shift-archive"
         archive_dir.mkdir(exist_ok=True)
         archive = invoke(scripts / "research_reddit_archive.py",
@@ -109,12 +106,12 @@ def run(args):
     if direct["returncode"] != 0 or not direct_result or direct_result.get("status") not in {"ok", "read"}:
         # Compatibility with saved receipts only. Never start a CLI or browser here.
         old = base / 'agent-reach-web-read' / 'agent-reach-result.json'
-        fallback_result = load(old) if not boundary else None
+        fallback_result = load(old)
         if fallback_result and (fallback_result.get('status') != 'ok' or not any(
                 isinstance(row, dict) and row.get('url') == args.url for row in fallback_result.get('items', []))):
             fallback_result = None
         archived = bool(fallback_result)
-        if not boundary and not fallback_result and direct.get('returncode') != 0 and identifier:
+        if not fallback_result and direct.get('returncode') != 0 and identifier:
             fallback_dir = base / 'web-public'
             fallback = invoke(scripts.parent / 'web' / 'research_web_public.py',
                               ['--url', args.url, '--timeout', str(args.timeout), '--output-dir', str(fallback_dir)], fallback_dir)
@@ -144,7 +141,7 @@ def run(args):
         "schema": SCHEMA, "retrieved_at": utc_now(), "url": args.url,
         "status": "ok" if selected else "failed",
         "selected": selected, "attempts": attempts,
-        "stop_reason": "PLATFORM_BLOCKED" if boundary else None,
+        "stop_reason": "PLATFORM_BLOCKED" if boundary and not selected else None,
         "complete": False,
         "limitations": [
             "Public reader results and archive snapshots are bounded; a reported comment count is not proof of full-tree coverage.",

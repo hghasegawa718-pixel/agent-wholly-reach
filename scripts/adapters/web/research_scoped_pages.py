@@ -225,6 +225,8 @@ def run(platform, scope, canonical, kind, argv=None, *, search_url, listing, det
                 fresh = list(_rows(results, canonical, None if search else url, kind, via, source_scope))
                 items.extend(fresh)
                 attempt.update(status='ok' if fresh else 'no_public_rows', count=len(fresh))
+                if fresh:
+                    boundary = False
                 continue
             except window.Stop as exc:
                 reason, boundary = str(exc), True
@@ -236,8 +238,8 @@ def run(platform, scope, canonical, kind, argv=None, *, search_url, listing, det
                 reason = str(exc) if re.fullmatch(r'HTTP_\d{3}|IDENTITY_MISMATCH|TOO_LARGE', str(exc)) else type(exc).__name__
                 boundary = reason in ('HTTP_404', 'HTTP_407', 'HTTP_410')
             attempt.update(status='blocked' if boundary else 'failed', reason=reason)
-            if boundary:
-                break
+            # Keep walking the union providers: a site login/captcha wall
+            # should fall through to the public index or Jina reader.
     except ValueError:
         reason = 'BAD_INPUT'
     merged = window.merge(items)

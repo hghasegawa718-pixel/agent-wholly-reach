@@ -179,7 +179,10 @@ def get_text(url, deadline):
     seconds = deadline - time.monotonic()
     if seconds <= 0:
         raise Stop('TIMEOUT')
-    request = Request(url, headers={'User-Agent': 'AWR-public-reader/1.0', 'Accept-Language': 'en'})
+    request = Request(url, headers={
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                      '(KHTML, like Gecko) Chrome/146.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9,zh;q=0.8'})
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=seconds) as response:
             raw = response.read(6_000_001)
@@ -330,12 +333,52 @@ def _watch_likes(page, vid):
     return None
 
 
+def _ytdlp_video(vid, timeout):
+    """Fall back to yt-dlp for logged-out watch metadata when the HTML page refuses."""
+    cmd_prefix = [] if rt.restricted() else rt.resolve('yt-dlp', _SKILL_ROOT)[1]
+    if not cmd_prefix or Path(cmd_prefix[0]).suffix.lower() in ('.bat', '.cmd'):
+        raise Stop('NEED_SETUP')
+    cmd = [*cmd_prefix, '--ignore-config', '--no-plugin-dirs', '--no-playlist',
+           '--skip-download', '--dump-json', '--no-cache-dir', '--no-js-runtimes',
+           '--no-remote-components', '--proxy', '',
+           '--extractor-args', 'youtube:player_client=web_embedded,tv_embedded,android_vr',
+           '--socket-timeout', str(timeout), '--', WATCH + vid]
+    env = {key: os.environ[key] for key in ('PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'LANG') if key in os.environ}
+    env.update(YTDLP_NO_PLUGINS='1', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
+    proc = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                          timeout=timeout, encoding='utf-8', errors='replace')
+    if proc.returncode:
+        raise Stop(boundary(proc.stderr) or 'UPSTREAM_ERROR')
+    lines = [line for line in proc.stdout.splitlines() if line.strip()]
+    if not lines:
+        raise Stop('INVALID_RESPONSE')
+    info = json.loads(lines[-1])
+    if info.get('id') != vid:
+        raise Stop('IDENTITY_MISMATCH')
+    if not info.get('title'):
+        raise Stop('INVALID_RESPONSE')
+    return dict(id=vid, kind='video', title=info['title'], url=WATCH + vid,
+                author=info.get('channel') or info.get('uploader'),
+                channel_id=info.get('channel_id'),
+                text=info.get('description') or '',
+                duration=info.get('duration'), view_count=info.get('view_count'),
+                published_at=_iso_date(info.get('upload_date')), upload_date=_iso_date(info.get('upload_date')),
+                tags=info.get('tags'), categories=info.get('categories'),
+                like_count=info.get('like_count'),
+                tracks_available=[])
+
+
 def read_video(vid, action, lang, timeout):
     if action == 'subtitle':
         _lang_patterns(lang)  # Reject invalid selectors before contacting YouTube.
     deadline = time.monotonic() + timeout
-    page = get_text(WATCH + vid, deadline)
-    data = player_response(page)
+    try:
+        page = get_text(WATCH + vid, deadline)
+        data = player_response(page)
+    except Stop as exc:
+        if action == 'read':
+            return [_ytdlp_video(vid, timeout)]
+        raise
     info = data.get('videoDetails') or {}
     if info.get('videoId') != vid:
         raise Stop('IDENTITY_MISMATCH')

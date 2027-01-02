@@ -31,6 +31,7 @@ from research_bilibili_wbi_comments import wbi_mixin_key, wbi_sign  # noqa: E402
 
 SCHEMA = "research-bilibili-wbi-search-v1"
 ENDPOINT = "https://api.bilibili.com/x/web-interface/wbi/search/type"
+ENDPOINT_ALL = "https://api.bilibili.com/x/web-interface/wbi/search/all/v2"
 NAV = "https://api.bilibili.com/x/web-interface/nav"
 TAG = re.compile(r"<[^>]+>")
 ORDERS = ("pubdate", "click", "dm", "stow", "default")
@@ -62,6 +63,60 @@ def normalize(row: dict, order: str, page: int) -> dict:
     }
 
 
+def _headers(query, cookie):
+    """Search-page headers + anonymous buvid cookies. Nothing persisted."""
+    referer = "https://search.bilibili.com/all?keyword=" + urlencode({"keyword": query})[8:]
+    headers = {
+        "Referer": referer,
+        "Accept": "application/json,text/plain,*/*",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0 Safari/537.36"),
+    }
+    if cookie:
+        headers["Cookie"] = cookie
+    return headers
+
+
+def _safe_get(url, timeout, extra_headers=None):
+    """Keep the module-local api_get patch point used by offline tests."""
+    if extra_headers is None:
+        return api_get(url, timeout)
+    try:
+        return api_get(url, timeout, extra_headers=extra_headers)
+    except TypeError:
+        return api_get(url, timeout)
+
+
+def _anonymous_cookie(timeout):
+    try:
+        resp = _safe_get("https://api.bilibili.com/x/frontend/finger/spi", timeout)
+    except Exception:
+        return ""
+    data = (resp.get("json") or {}).get("data") or {}
+    b3 = str(data.get("b_3") or "").strip()
+    b4 = str(data.get("b_4") or "").strip()
+    if b3 and b4:
+        return f"buvid3={b3}; buvid4={b4}"
+    if b3:
+        return f"buvid3={b3}"
+    return ""
+
+
+def _search_get(url, timeout, query, cookie):
+    return _safe_get(url, timeout, extra_headers=_headers(query, cookie))
+
+
+def _rows_from_all(data):
+    """/all/v2 returns mixed types; keep only video entries."""
+    rows = []
+    for entry in data.get("result") or []:
+        if not isinstance(entry, dict) or entry.get("result_type") != "video":
+            continue
+        rows.extend(x for x in entry.get("data") or [] if isinstance(x, dict))
+    return rows
+
+
 def run(args: argparse.Namespace) -> int:
     out = Path(args.output_dir).resolve()
     marker = out / "bilibili-wbi-search-result.json"
@@ -69,13 +124,14 @@ def run(args: argparse.Namespace) -> int:
         print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "output_directory_already_consumed"}))
         return 2
     out.mkdir(parents=True, exist_ok=True)
-    nav_resp = api_get(NAV, args.timeout)
+    nav_resp = _safe_get(NAV, args.timeout)
     mixin = wbi_mixin_key(nav_resp.get("json") or {})
     if not mixin:
         marker.write_text(json.dumps({"schema": SCHEMA, "status": "failed",
             "error": "wbi_key_unavailable", "complete": False}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "wbi_key_unavailable"}))
         return 2
+    cookie = _anonymous_cookie(args.timeout)
     by_id: dict[str, dict] = {}
     pages_log = []
     hints = []
@@ -85,16 +141,28 @@ def run(args: argparse.Namespace) -> int:
                       "page_size": args.page_size, "order": order}
             signed = wbi_sign(params, mixin)
             url = ENDPOINT + "?" + urlencode(signed)
-            response = api_get(url, args.timeout)
+            response = _search_get(url, args.timeout, args.query, cookie)
             failure = error_for(response)
+            payload = response.get("json") or {}
+            data = payload.get("data") or {}
+            rows = data.get("result") or []
+            entry_fallback = False
+            if not rows and (failure and failure.get("code") == "PLATFORM_BLOCKED"):
+                alt_params = {"keyword": args.query, "page": page,
+                              "page_size": args.page_size, "order": order}
+                alt_url = ENDPOINT_ALL + "?" + urlencode(wbi_sign(alt_params, mixin))
+                alt = _search_get(alt_url, args.timeout, args.query, cookie)
+                if error_for(alt) is None:
+                    response, failure, payload = alt, None, alt.get("json") or {}
+                    data = payload.get("data") or {}
+                    rows = _rows_from_all(data)
+                    entry_fallback = True
             raw = json.dumps(response.get("json") or {}, ensure_ascii=False).encode("utf-8")
             raw_path = out / f"bili-search-{order}-page-{page}.json"
             raw_path.write_bytes(raw)
             entry = {"order": order, "page": page, "http_status": response.get("http_status"),
-                     "bytes": len(raw), "sha256": file_sha256(raw_path), "error": failure}
-            payload = response.get("json") or {}
-            data = payload.get("data") or {}
-            rows = data.get("result") or []
+                     "bytes": len(raw), "sha256": file_sha256(raw_path), "error": failure,
+                     "fallback_all_v2": entry_fallback}
             hint = data.get("numResults")
             if isinstance(hint, int):
                 hints.append(hint)
