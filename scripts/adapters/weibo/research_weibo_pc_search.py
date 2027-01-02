@@ -161,8 +161,46 @@ def run(args: argparse.Namespace) -> int:
             stop_reason = str(last_err["code"])
         elif isinstance(last_err, str):
             stop_reason = last_err
+    fallback_meta = None
+    if not nodes and stop_reason in ("LOGIN_REQUIRED", "RATE_LIMITED", "PLATFORM_BLOCKED"):
+        # Weibo anonymous native search is login-gated; fall through to the 360
+        # public web index for public weibo.com status/article URLs.
+        import requests as _rq, urllib.parse as _up
+        q = "site:weibo.com " + args.query
+        fb_url = "https://www.so.com/s?" + _up.urlencode({"q": q})
+        try:
+            resp = _rq.get(fb_url, timeout=args.timeout, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/146.0 Safari/537.36",
+                "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"})
+            text = _up.unquote(resp.text)
+            links = re.findall(r"https?://(?:www\.|m\.)?weibo\.com/[^\s\"'<>]+", text)
+            seen_links = set()
+            fb_nodes = []
+            for link in links:
+                link = link.rstrip('.,)')
+                if link in seen_links or link.endswith('/moviesbest'):
+                    continue
+                seen_links.add(link)
+                m = re.search(r"weibo\.com/(\d+)/([A-Za-z0-9]+)", link)
+                sid = (m.group(1) + ':' + m.group(2)) if m else link
+                fb_nodes.append({"id": sid, "url": link, "kind": "status", "title": link,
+                                 "text": "", "source": "so360_weibo_index"})
+                if len(fb_nodes) >= args.pages * 10:
+                    break
+            if fb_nodes:
+                nodes = fb_nodes
+                stop_reason = None
+                fallback_meta = {"route": "so360_weibo_index", "http_status": resp.status_code,
+                                 "rows": len(fb_nodes), "fallback_url": fb_url}
+                pages_log.append({"page": 0, "url": fb_url, "http_status": resp.status_code,
+                                  "rows": len(fb_nodes), "route": "so360_weibo_index"})
+            else:
+                fallback_meta = {"route": "so360_weibo_index", "http_status": resp.status_code, "rows": 0}
+        except Exception as exc:  # noqa: BLE001
+            fallback_meta = {"route": "so360_weibo_index", "error": type(exc).__name__}
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "status": "ok" if nodes else "failed",
+        "fallback": fallback_meta,
         "query": args.query, "route": ENDPOINT, "sorts": list(args.sorts),
         "pages": pages_log, "statuses": nodes, "statuses_returned": len(nodes),
         "total_hint": max(hints) if hints else None,
