@@ -5008,7 +5008,7 @@
     },
     {
       "path": "scripts/adapters/dianping/research_dianping_search.py",
-      "sha256": "01a8e5bbb8813c06da298e876e17211814f5125c6dcf399171b1e907239f6235",
+      "sha256": "e377af1bae2f14f3ac31a80e603d80785f3fce26dfaeb6dcfdac34ad8930d469",
       "scope": "dianping",
       "role": "candidate",
       "purpose": "发现候选 · dianping_search",
@@ -7376,7 +7376,7 @@
     },
     {
       "path": "scripts/adapters/instagram/research_instagram_search.py",
-      "sha256": "dbd6a07c689cff4bc37ae6be8ea60ce32cd51f91e46f33a155fd73ae36de7e26",
+      "sha256": "a482d9568998308f4e3a2b6035b38d28a73655c74da348b57c21c8bfdd383421",
       "scope": "instagram",
       "role": "candidate",
       "purpose": "发现候选 · instagram_search",

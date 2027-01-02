@@ -66,6 +66,39 @@ def parse_results(page: str, limit: int) -> list[dict[str, Any]]:
     return rows
 
 
+def parse_yahoo(page: str, limit: int) -> list[dict[str, Any]]:
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(page, "html.parser")
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for d in soup.select("div.algo, li div.dd.algo"):
+        a = d.select_one("a[href]")
+        if not a:
+            continue
+        href = a.get("href", "")
+        m = re.search(r"/RU=([^/]+)/", href)
+        url = urllib.parse.unquote(m.group(1)) if m else href
+        hit = PATH_RE.search(url)
+        if not hit:
+            continue
+        kind, sid = hit.group(1).lower(), hit.group(2)
+        key = f"{kind}:{sid}"
+        if key in seen:
+            continue
+        seen.add(key)
+        title = _clean(a.get_text(" ", strip=True))
+        if not title:
+            continue
+        canon = (f"https://m.dianping.com/{kind}/{sid}" if kind in ("shop", "review")
+                 else f"https://www.dianping.com/discovery/{sid}")
+        rows.append({"id": sid, "kind": kind, "url": canon, "title": title[:240],
+                     "snippet": _clean(d.get_text(" ", strip=True))[:360],
+                     "source": "yahoo_dianping_index"})
+        if len(rows) >= max(1, limit):
+            break
+    return rows
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--query", required=True)
@@ -84,9 +117,23 @@ def main(argv: list[str] | None = None) -> int:
         err = None
     except Exception as exc:  # noqa: BLE001
         raw = b""; status = None; rows = []; err = f"{type(exc).__name__}: {exc}"[:200]
+    fallback_url = None
+    if not rows:
+        # 360 refused/rate-limited/empty: fall through to Yahoo public index.
+        fallback_url = "https://search.yahoo.com/search?" + urllib.parse.urlencode({"p": q})
+        try:
+            req2 = urllib.request.Request(fallback_url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"})
+            with urllib.request.urlopen(req2, timeout=args.timeout) as resp2:
+                raw2 = resp2.read(3_000_000); status2 = getattr(resp2, "status", None)
+            rows2 = parse_yahoo(raw2.decode("utf-8", "replace"), args.limit)
+            if rows2:
+                rows = rows2; raw, status, err = raw2, status2, None
+                err = None
+        except Exception as exc2:  # noqa: BLE001
+            err = (err + "; " if err else "") + f"yahoo:{type(exc2).__name__}: {exc2}"[:200]
     result = {
         "schema": SCHEMA, "retrieved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "query": args.query, "request_url": url, "http_status": status,
+        "query": args.query, "request_url": url, "fallback_url": fallback_url, "http_status": status,
         "raw_sha256": hashlib.sha256(raw).hexdigest() if raw else None,
         "status": "ok" if rows else "empty", "stop_reason": None if rows else ("BLOCKED" if err else "EMPTY"),
         "items": rows, "items_returned": len(rows), "error": err, "complete": False,

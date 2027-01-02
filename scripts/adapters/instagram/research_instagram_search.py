@@ -84,6 +84,43 @@ def parse_results(html: str, accounts_only: bool, limit: int) -> list[dict[str, 
     return out
 
 
+def parse_so360(html: str, accounts_only: bool, limit: int) -> list[dict[str, Any]]:
+    """Parse Instagram links from 360 Search results (including URL-encoded redirects)."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, "html.parser")
+    candidates = []
+    for a in soup.select("a[href]"):
+        href = urllib.parse.unquote(a.get("href", ""))
+        candidates.extend(re.findall(r"https?://(?:www\.)?instagram\.com/[^\s\"'<>]+", href))
+    candidates.extend(re.findall(r"https?://(?:www\.)?instagram\.com/[^\s\"'<>]+", urllib.parse.unquote(html)))
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for raw in candidates:
+        u = urllib.parse.urlsplit(raw.rstrip(').,'))
+        host = (u.hostname or "").lower()
+        if not (host == "instagram.com" or host.endswith(".instagram.com")):
+            continue
+        parts = [p for p in u.path.split("/") if p]
+        if not parts:
+            continue
+        kind = "profile"; handle = parts[0].lower(); canonical = f"https://www.instagram.com/{handle}/"
+        if parts[0].lower() in RESERVED:
+            kind = "reel" if parts[0].lower() == "reel" else ("post" if parts[0].lower() == "p" else parts[0].lower())
+            handle = None; canonical = "https://www.instagram.com/" + "/".join(parts)
+        if accounts_only and kind != "profile":
+            continue
+        key = canonical.rstrip("/").lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"handle": handle, "kind": kind, "url": canonical, "title": handle or "/".join(parts),
+                    "snippet": "", "followers_text": None, "posts_text": None,
+                    "source": "so360_instagram_index"})
+        if len(out) >= max(1, limit):
+            break
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--query", required=True)
@@ -105,8 +142,21 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001
         err = f"{type(exc).__name__}: {exc}"[:240]
     rows = parse_results(html, args.accounts_only, args.limit) if html else []
+    fallback_url = None
+    if not rows:
+        # Yahoo blocked/empty: fall through to 360's public web index.
+        fallback_url = "https://www.so.com/s?" + urllib.parse.urlencode({"q": q})
+        try:
+            s2 = requests.Session(); s2.trust_env = False
+            r2 = s2.get(fallback_url, timeout=args.timeout, headers={"User-Agent": UA,
+                      "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8", "Connection": "close"})
+            rows2 = parse_so360(r2.text, args.accounts_only, args.limit)
+            if rows2:
+                rows, status, err = rows2, r2.status_code, None
+        except Exception as exc2:  # noqa: BLE001
+            err = (err + "; " if err else "") + f"so360:{type(exc2).__name__}: {exc2}"[:200]
     result = {"schema": SCHEMA, "retrieved_at": _now(), "query": args.query, "accounts_only": bool(args.accounts_only),
-              "request_url": url, "http_status": status, "status": "ok" if rows else ("BLOCKED" if err else "empty"),
+              "request_url": url, "fallback_url": fallback_url, "http_status": status, "status": "ok" if rows else ("BLOCKED" if err else "empty"),
               "items": rows, "items_returned": len(rows), "error": err, "authentication": "none: Yahoo public index",
               "complete": False, "limitations": ["Third-party public web index, not Instagram native account search.",
                                                    "Index snippets are approximate counts, not real-time.", "Yahoo may rate-limit; no retries."]}
