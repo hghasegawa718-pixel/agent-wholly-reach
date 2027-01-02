@@ -109,3 +109,14 @@ python -B scripts/sync_roots.py --check
 - 调度器 `target` 读取模式同样会运行 router 推荐的平台适配器；边界只记录到路由状态，不作为跳过剩余路线的理由。
 - 不因“未登录/未授权”而伪造成功：使用匿名或绕过路线得到的结果按实际来源标注；只有确认无更多可用回退时才标最终边界。
 
+### 真实联网验证记录（2027-01-02）
+
+- Bilibili 搜索 `Python`：ok，20 条，WBI+匿名 Cookie 直连成功。
+- YouTube `dQw4w9WgXcQ`：ok，标题/元数据返回；主路径成功，yt-dlp 回退为已验证的备用路径。
+- 雪球 `SH600519`：ok，1 条报价。
+- 搜狗微信 `人工智能`：ok，49 条（iweixin_result_card）。
+- 百度贴吧搜索 `人工智能`：ok，aiotieba 直连返回帖子候选。
+- 百度地图 `火锅`：百度原生 PLATFORM_BLOCKED，但 Amap 浏览器回退 ok，返回 10 条 POI；适配器现以交叉源结果返回 ok。
+- 大众点评 `火锅`：ok，2 条。
+- Instagram `openai`：ok，2 条账号/索引结果。
+- 微博 PC 搜索 `人工智能`：真实请求仍返回 LOGIN_REQUIRED（匿名 visitor 重试后仍被挡）；当前需继续接入第三方索引/其他回退源，未标记为成功。
