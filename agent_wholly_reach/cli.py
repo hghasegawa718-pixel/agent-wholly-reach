@@ -3837,13 +3837,27 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         "reader_only": platform in _FIND_READER_ONLY,
         "fallback_used": fallback_used or None,
     }
-    if not hits and not _search_stop(stop_reason):
+    if not hits:
+        # A native wall (403/412/LOGIN_REQUIRED/rate limit) must trigger the
+        # keyword-capable fallback adapters, not suppress them.
         chain = bypass_kernel.platform_fallbacks(platform, "search")
+        try:
+            _sfb = _run_fallback_chain(platform, "", str(base_out / "fallback-search"),
+                                       timeout, query=query, mode="search")
+        except Exception as exc:  # noqa: BLE001
+            _sfb = {"tried": [], "items": [], "error": f"{type(exc).__name__}: {exc}"}
         summary["fallback_chain"] = [
             {"route": row["route"], "kind": row["kind"], "target": row["target"],
              "note": row["note"]}
             for row in chain[:6]
         ]
+        summary["fallback_chain_tried"] = _sfb.get("tried") or None
+        if _sfb.get("items"):
+            hits.extend(_sfb["items"])
+            summary["status"] = "ok"
+            summary["count"] = len(hits)
+            summary["stop_reason"] = None
+            summary["fallback_used"] = "platform_fallback_chain"
         health = bypass_kernel.provider_blocked(platform)
         if health:
             summary["provider_backoff"] = health
