@@ -1,6 +1,8 @@
 """Round 15 tests: get-many batch command."""
 from pathlib import Path
 
+import pytest
+
 
 def test_get_many_wired():
     from agent_wholly_reach import cli as c
@@ -11,6 +13,7 @@ def test_get_many_wired():
     assert "awr-get-many-v1" in src
 
 
+@pytest.mark.external_live
 def test_get_many_isolates_failures():
     """Each URL is an independent envelope; one failure does not abort the batch."""
     import json
@@ -18,7 +21,7 @@ def test_get_many_isolates_failures():
     import subprocess
     exe = Path.home() / ".codex/skills/agent-wholly-reach/.venv/Scripts/agent-wholly-reach.exe"
     if not exe.is_file():
-        return
+        pytest.skip("agent-wholly-reach console script not installed")
     env = dict(os.environ); env["AWR_NO_CACHE"] = "1"
     p = subprocess.run([str(exe), "get-many", "https://en.wikipedia.org/wiki/Logic",
                         "https://zzz-nonexist-abc.invalid", "--max", "1"],
@@ -31,6 +34,7 @@ def test_get_many_isolates_failures():
     assert all(r.get("status") in ("ok", "empty", "error") for r in j["results"])
 
 
+@pytest.mark.external_live
 def test_get_many_brief_output():
     """--brief keeps only agent-decision fields per URL."""
     import json
@@ -38,7 +42,7 @@ def test_get_many_brief_output():
     import subprocess
     exe = Path.home() / ".codex/skills/agent-wholly-reach/.venv/Scripts/agent-wholly-reach.exe"
     if not exe.is_file():
-        return
+        pytest.skip("agent-wholly-reach console script not installed")
     env = dict(os.environ); env["AWR_NO_CACHE"] = "1"
     p = subprocess.run([str(exe), "get-many", "https://en.wikipedia.org/wiki/Logic",
                         "https://en.wikipedia.org/wiki/Reason", "--max", "1", "--brief"],
@@ -49,12 +53,13 @@ def test_get_many_brief_output():
     assert "routes" not in keys and "note" not in keys
 
 
+@pytest.mark.external_live
 def test_get_many_malformed_url_isolated():
     """A malformed URL yields an error row but does not abort the batch."""
     import json, os, subprocess
     exe = Path.home() / ".codex/skills/agent-wholly-reach/.venv/Scripts/agent-wholly-reach.exe"
     if not exe.is_file():
-        return
+        pytest.skip("agent-wholly-reach console script not installed")
     env = dict(os.environ); env["AWR_NO_CACHE"] = "1"
     p = subprocess.run([str(exe), "get-many", "not-a-url",
                         "https://en.wikipedia.org/wiki/Logic", "--max", "1", "--brief"],
@@ -77,12 +82,13 @@ def test_get_many_has_jobs_option():
     assert '"jobs": jobs' in src
 
 
+@pytest.mark.external_live
 def test_get_many_meta_only():
     """--meta-only drops bodies, keeps per-URL status/count for least tokens."""
     import json, os, subprocess
     exe = Path.home() / ".codex/skills/agent-wholly-reach/.venv/Scripts/agent-wholly-reach.exe"
     if not exe.is_file():
-        return
+        pytest.skip("agent-wholly-reach console script not installed")
     env = dict(os.environ); env["AWR_NO_CACHE"] = "1"
     p = subprocess.run([str(exe), "get-many", "https://en.wikipedia.org/wiki/Logic",
                         "--max", "1", "--meta-only"], capture_output=True, timeout=120, env=env)
@@ -92,12 +98,13 @@ def test_get_many_meta_only():
     assert row["url"] == "https://en.wikipedia.org/wiki/Logic"
 
 
+@pytest.mark.external_live
 def test_get_many_all_empty_is_boundary_not_error():
     """All URLs with no data => status=empty/exit=1, not a system error."""
     import json, os, subprocess
     exe = Path.home() / ".codex/skills/agent-wholly-reach/.venv/Scripts/agent-wholly-reach.exe"
     if not exe.is_file():
-        return
+        pytest.skip("agent-wholly-reach console script not installed")
     env = dict(os.environ); env["AWR_NO_CACHE"] = "1"
     p = subprocess.run([str(exe), "get-many", "bad1.invalid", "bad2.invalid", "--meta-only"],
                        capture_output=True, timeout=120, env=env)

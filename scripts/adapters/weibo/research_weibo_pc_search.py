@@ -94,6 +94,7 @@ def run(args: argparse.Namespace) -> int:
     by_id: dict[str, dict] = {}
     pages_log = []
     hints = []
+    terminal_stop: str | None = None
     for sort in args.sorts:
         for page in range(1, args.pages + 1):
             params = {"q": args.query, "page": page}
@@ -108,12 +109,14 @@ def run(args: argparse.Namespace) -> int:
                      "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
                      "error": fetched.get("error")}
             if fetched["http_status"] != 200 or fetched.get("error"):
+                terminal_stop = str(fetched.get("error") or f"http_{fetched['http_status']}")
                 pages_log.append(entry)
                 break
             try:
                 payload = json.loads(raw.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
                 entry["error"] = "invalid_json"
+                terminal_stop = "invalid_json"
                 pages_log.append(entry)
                 break
             if payload.get("ok") != 1:
@@ -121,9 +124,11 @@ def run(args: argparse.Namespace) -> int:
                 if ok_code == -100:
                     entry["error"] = {"code": "LOGIN_REQUIRED", "ok": ok_code,
                                       "message": payload.get("msg") or "anonymous Weibo search requires login"}
+                    terminal_stop = "LOGIN_REQUIRED"
                 else:
                     entry["error"] = {"code": "API_ERROR", "ok": ok_code,
                                       "message": payload.get("msg")}
+                    terminal_stop = "API_ERROR"
                 pages_log.append(entry)
                 break
             rows = payload.get("statuses") or []
@@ -155,6 +160,8 @@ def run(args: argparse.Namespace) -> int:
         if isinstance(err, dict) and err.get("code") == "LOGIN_REQUIRED":
             stop_reason = "LOGIN_REQUIRED"
             break
+    if stop_reason is None and terminal_stop:
+        stop_reason = terminal_stop
     if not nodes and stop_reason is None and pages_log:
         last_err = pages_log[-1].get("error")
         if isinstance(last_err, dict) and last_err.get("code"):
@@ -261,7 +268,8 @@ def run(args: argparse.Namespace) -> int:
         except Exception as exc:  # noqa: BLE001
             fallback_meta = {"route": "so360_weibo_index", "error": type(exc).__name__}
     result = {
-        "schema": SCHEMA, "retrieved_at": utc_now(), "status": "ok" if nodes else "failed",
+        "schema": SCHEMA, "retrieved_at": utc_now(),
+        "status": "partial" if nodes and stop_reason else ("ok" if nodes else "failed"),
         "fallback": fallback_meta,
         "query": args.query, "route": ENDPOINT, "sorts": list(args.sorts),
         "pages": pages_log, "statuses": nodes, "statuses_returned": len(nodes),

@@ -214,6 +214,8 @@ def test_non_terminal_route_error_allows_fallback(tmp_path, monkeypatch):
     monkeypatch.setattr(cli_mod, "_run_script", fake_run)
     monkeypatch.setattr(cli_mod, "_supports", lambda script, flag: True)
     monkeypatch.setattr(cli_mod, "_url_flag", lambda script: "--url")
+    monkeypatch.setattr(cli_mod, "_try_platform_adapters",
+                        lambda *a, **k: {"tried": [], "items": [], "documents": []})
 
     res = cli_mod._do_get(
         "https://www.reddit.com/r/python/comments/abc123/test/",
@@ -236,6 +238,8 @@ def test_reddit_denial_stops_the_object(tmp_path, monkeypatch, deep):
         calls.append(script)
         return {'ok': False, 'stdout': {'stop_reason':'ACCESS_DENIED'}}
     monkeypatch.setattr(cli, '_run_script', denied)
+    monkeypatch.setattr(cli, '_try_platform_adapters',
+                        lambda *a, **k: {"tried": [], "items": [], "documents": []})
     result = cli._do_get('https://www.reddit.com/r/python/comments/abc123/test/', 5, '', str(tmp_path), 30, deep=deep)
     assert len(calls) == 1 and not result['ok']
     assert result['stop_reason'] == 'ACCESS_DENIED'
@@ -308,6 +312,7 @@ def test_release_manifest_strict_utf8_without_bom():
     assert isinstance(doc, dict)
 
 
+@pytest.mark.external_live
 def test_wechat_mp_comments_never_silently_reads_external_auth(tmp_path):
     script = _paths.find_script(SCRIPTS_DIR, "research_wechat_mp_comments.py")
     env = dict(os.environ)

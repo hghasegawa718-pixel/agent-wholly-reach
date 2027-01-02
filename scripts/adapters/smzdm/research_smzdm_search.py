@@ -119,13 +119,18 @@ def main(argv: list[str] | None = None) -> int:
             payload = {}
             err = f"{type(exc).__name__}: {exc}"[:240]
         else:
-            err = proc.stderr[-240:] if proc.returncode else ""
+            if proc.returncode:
+                detail = (proc.stderr or "").strip()[-180:]
+                err = (f"runner_exit_{proc.returncode}" + (f": {detail}" if detail else ""))[:240]
+                payload = {}
+            else:
+                err = ""
     items = normalize_links(payload, args.limit)
     result = {
         "schema": SCHEMA, "retrieved_at": now(), "query": args.query,
         "target_url": url, "final_url": payload.get("url"),
-        "page_title": payload.get("title"), "status": "ok" if items else "empty",
-        "stop_reason": None if items else ("PLATFORM_BLOCKED" if not payload else "EMPTY"),
+        "page_title": payload.get("title"), "status": "failed" if err else ("ok" if items else "empty"),
+        "stop_reason": None if items and not err else ("RUNNER_FAILED" if err else ("PLATFORM_BLOCKED" if not payload else "EMPTY")),
         "items": items, "items_returned": len(items), "complete": False,
         "authentication": "none: CloakBrowser stealth Chromium anonymous page",
         "cookies_read": False, "error": err or None,

@@ -188,7 +188,23 @@ def main(argv: list[str] | None = None) -> int:
             if not marker.is_file():
                 sources.append({"dir": directory, "error": "missing_result"})
                 continue
-            payload = json.loads(marker.read_text(encoding="utf-8"))
+            try:
+                payload = json.loads(marker.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                sources.append({"dir": directory, "error": "invalid_result"})
+                continue
+            if not isinstance(payload, dict) or payload.get("schema") != SCHEMA:
+                sources.append({"dir": directory, "error": "schema_mismatch"})
+                continue
+            source_post = str(payload.get("post_id") or "")
+            if args.post and source_post != str(args.post):
+                sources.append({"dir": directory, "error": "post_id_mismatch",
+                                "post_id": payload.get("post_id")})
+                continue
+            if payload.get("status") not in ("ok", "partial"):
+                sources.append({"dir": directory, "error": "source_not_ok",
+                                "status": payload.get("status"), "post_id": payload.get("post_id")})
+                continue
             before = len(merged)
             for row in payload.get("items") or []:
                 key = str(row.get("id") or "")
@@ -200,12 +216,16 @@ def main(argv: list[str] | None = None) -> int:
             sources.append({"dir": directory, "rows": len(payload.get("items") or []),
                             "added": len(merged) - before,
                             "post_id": payload.get("post_id")})
+        source_errors = [s for s in sources if s.get("error")]
+        primary_error = source_errors[0]["error"] if source_errors else None
         out = Path(args.output_dir).resolve()
         out.mkdir(parents=True, exist_ok=True)
         result = {
             "schema": SCHEMA,
             "retrieved_at": utc_now(),
-            "status": "ok" if merged else "empty",
+            "status": ("partial" if source_errors else "ok") if merged else ("failed" if source_errors else "empty"),
+            "error": primary_error if not merged else None,
+            "stop_reason": primary_error,
             "post_id": args.post or next((s.get("post_id") for s in sources
                                           if s.get("post_id")), ""),
             "route": "merge",

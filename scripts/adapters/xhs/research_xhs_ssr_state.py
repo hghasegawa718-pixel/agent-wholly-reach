@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, parse_qs
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 SCHEMA = "research-xhs-ssr-state-v1"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -115,7 +116,20 @@ def main() -> int:
         print(json.dumps({"schema": SCHEMA, "status": "failed",
                           "error": "note_id_not_found"}, ensure_ascii=True))
         return 2
-    status, html = fetch(args.url, args.timeout, args.proxy)
+    transport_error = None
+    status, html = None, b""
+    try:
+        status, html = fetch(args.url, args.timeout, args.proxy)
+    except HTTPError as exc:
+        status = exc.code
+        try:
+            html = exc.read(8_000_001)
+        except Exception:  # noqa: BLE001
+            html = b""
+        transport_error = {401: "NEED_LOGIN", 403: "PLATFORM_BLOCKED", 412: "PLATFORM_BLOCKED",
+                           429: "RATE_LIMITED"}.get(status, f"http_{status}")
+    except (URLError, TimeoutError, OSError) as exc:
+        transport_error = f"transport:{type(exc).__name__}"
     (out / "note-page.html").write_bytes(html)
     report: dict[str, Any] = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "note_url": args.url,
@@ -123,6 +137,11 @@ def main() -> int:
         "login_or_profile_read": False, "challenge_bypass": False,
         "page": {"http_status": status, "bytes": len(html), "sha256": sha256(html)},
     }
+    if transport_error:
+        report.update({"status": "failed", "error": transport_error})
+        marker.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": transport_error}, ensure_ascii=True))
+        return 2
     html_text = html.decode("utf-8", "replace")
     title_match = re.search(r"<title[^>]*>(.*?)</title>", html_text, re.S | re.I)
     page_title = (title_match.group(1).strip() if title_match else "")[:200]

@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "048f0d68264c55070eaf9df6e6b68d47db53c37e322454b82d86a1e4b300311b",
+      "sha256": "50c5109c9fb2e5bb9c21278fdd002ca0827b1ac7f5e4cec1ecba930dd00d71e0",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -2439,7 +2439,7 @@
     },
     {
       "path": "scripts/adapters/baidu/research_tieba_aiotieba.py",
-      "sha256": "d51486877d0f3c1f1bab2a4a63bb4e99e38b3ee9e363361be1539687fe853031",
+      "sha256": "1818b67b4eaff76decceaa9b7ea871d497fcc9f3629d7e91d3bcfdb29164b222",
       "scope": "baidu",
       "role": "manual",
       "purpose": "公开列表待核 · tieba_aiotieba",
@@ -4763,7 +4763,7 @@
     },
     {
       "path": "scripts/adapters/dianping/research_dianping_rank.py",
-      "sha256": "51da0860c8a5dbbb47c3eb6004937095bed3305dc18603f7e030b94d8fbf159a",
+      "sha256": "d41d0d3f597d071a954e42ac40910fe8b47d0f7b64c8b32d53f2e2f9371dd7e4",
       "scope": "dianping",
       "role": "candidate",
       "purpose": "公开列表 · dianping_rank",
@@ -5948,7 +5948,7 @@
     },
     {
       "path": "scripts/adapters/douyin/research_douyin_search.py",
-      "sha256": "7c4f40178d68b1b14a22f49b8c79b2e6172abf5521bcb23b8b57005f963802ea",
+      "sha256": "3c4162f8770745f1742e4d44749aafabd8ee25aa4e3cdb3914f3aa08693f2625",
       "scope": "douyin",
       "role": "candidate",
       "purpose": "发现候选 · douyin_search",
@@ -10977,7 +10977,7 @@
     },
     {
       "path": "scripts/adapters/smzdm/research_smzdm_search.py",
-      "sha256": "5b60d55877cebcc7c1c98261e7777d2d2a152dd0d03af21a5b61072d9f7c5e75",
+      "sha256": "3a41778812afe99c0f056377b17e5fdd4197564a91fae70089b5402c7e7c9fb1",
       "scope": "smzdm",
       "role": "candidate",
       "purpose": "发现候选 · smzdm_search",
@@ -12379,7 +12379,7 @@
     },
     {
       "path": "scripts/adapters/wechat/research_sogou_wechat.py",
-      "sha256": "58f48f300bf998e336409d64184ab10e146bc1bc567b44b63a98a15cd07d5e16",
+      "sha256": "3e10b97fb19ab73f69319ad1655053a2a286bb4102e041cdb2f8cf517e470422",
       "scope": "wechat",
       "role": "candidate",
       "purpose": "发现候选 · sogou_wechat",
@@ -13346,7 +13346,7 @@
     },
     {
       "path": "scripts/adapters/weibo/research_weibo_light.py",
-      "sha256": "0251b331952df6d14f6b0b45b358ab102206b43789347fd0815b1cd748f2e7f9",
+      "sha256": "c5cb67f0f621ce26582a8e6af8d8dce6db50475864591973d94d83ce741bc9ba",
       "scope": "weibo",
       "role": "review",
       "purpose": "访问或专项边界登记 · weibo_light",
@@ -13397,7 +13397,7 @@
     },
     {
       "path": "scripts/adapters/weibo/research_weibo_pc_search.py",
-      "sha256": "0cff1758e0c973d1b4185db126159412427d9a88caca06ec87f365ac8d229dd8",
+      "sha256": "0ece326e0a0651032df9c33fd3a1fb71e9ab3dd3da0e8740c580231337cad413",
       "scope": "weibo",
       "role": "manual",
       "purpose": "公开列表待核 · weibo_pc_search",
@@ -15115,7 +15115,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_search.py",
-      "sha256": "3bf9bf9552c237c10fcfed1476e11808c0dc0ce7ab6858fabc63e41939a4e96a",
+      "sha256": "9a588f758cd65d5356612e2666caf27f3c2bae91a529fc4b56d6c8d2c0484429",
       "scope": "xhs",
       "role": "candidate",
       "purpose": "发现候选 · xhs_search",
@@ -15230,7 +15230,7 @@
     },
     {
       "path": "scripts/adapters/xhs/research_xhs_ssr_state.py",
-      "sha256": "c33224b9723c77fd058f6eba034b34df3706089b1712498a708842daa9b0a26d",
+      "sha256": "0f0675e26487767dc2fa6ec6078f907b5d56bf5e212d57b3e4381824d67548d9",
       "scope": "xhs",
       "role": "review",
       "purpose": "访问或专项边界登记 · xhs_ssr_state",
@@ -16509,7 +16509,7 @@
     },
     {
       "path": "scripts/adapters/zhihu/research_zhihu_search.py",
-      "sha256": "f00d11ee190b92367e81423768389d103202f11e3f291b4dc5328b567258f097",
+      "sha256": "b31234164bd9d66d38390f9c21d2517502055780c367b9b374e864c6e6ae0c77",
       "scope": "zhihu",
       "role": "candidate",
       "purpose": "发现候选 · zhihu_search",
@@ -16573,7 +16573,7 @@
     },
     {
       "path": "scripts/adapters/zhihu/research_zhihu_tardis.py",
-      "sha256": "f7cf1ae8a7dbe0ddc438adc1b7b5f8b7030f833a8a3e41f8bda476beab3e8dc6",
+      "sha256": "cc8b3d7e27edbe2e1f6618c8cbeaf27cb9ceedd47f4ea240c4b46d4bc9d68094",
       "scope": "zhihu",
       "role": "manual",
       "purpose": "历史正文或投影 · zhihu_tardis",
@@ -18659,7 +18659,7 @@
     },
     {
       "path": "scripts/runtime/research_fetch_fallback.py",
-      "sha256": "1615b445202c9b140743be0c4ddbafc275e4005c07522ef80103aaf8cba4b045",
+      "sha256": "1ab05e720ce7775f237891b483c2a680b8cb66c3a4b46a9d03a232b72640a268",
       "scope": "generic",
       "role": "manual",
       "purpose": "基础设施或专项 · fetch_fallback",
@@ -21675,7 +21675,7 @@
     },
     {
       "path": "scripts/runtime/research_public_window.py",
-      "sha256": "d097108440a2e143f65ebb0a0c985e224893f740b76b4d8d55eac44616a8630f",
+      "sha256": "7920a9f1b76099c938ca418d2baa335b480b11fc152101e65a0552cd0a55ad0f",
       "scope": "runtime",
       "role": "support",
       "purpose": "公开窗口请求、可选临时渲染、字段级合并、拒绝即停",

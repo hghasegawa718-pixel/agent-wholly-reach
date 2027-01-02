@@ -33,7 +33,7 @@ from typing import Any
 
 SCHEMA = "research-zhihu-tardis-v1"
 ID_RE = re.compile(r"^\d{5,32}$")
-PROPS_RE = re.compile(r"window\.g_initialProps\s*=\s*(\{.*?\});", re.S)
+PROPS_RE = re.compile(r"window\.g_initialProps\s*=\s*(?=\{)")
 ANSWER_PATH = re.compile(r"^(?:question/\d+/answer/|tardis/(?:zm|landing/zm)/ans/)(\d+)")
 ARTICLE_PATH = re.compile(r"^(?:p/|tardis/(?:zm|landing/zm)/art/)(\d+)")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -90,12 +90,18 @@ def endpoint(kind: str, item_id: str) -> str:
 
 
 def parse_props(page: str) -> dict[str, Any]:
-    match = PROPS_RE.search(page or "")
+    text = page or ""
+    match = PROPS_RE.search(text)
     if not match:
         return {}
+    start = text.find("{", match.end())
+    if start < 0:
+        return {}
     try:
-        value = json.loads(match.group(1))
-    except (ValueError, TypeError):
+        # Decode by JSON syntax, not a non-greedy regex: a literal "};" inside a
+        # title/body string must not terminate the props object early.
+        value, _end = json.JSONDecoder().raw_decode(text, start)
+    except (ValueError, RecursionError):
         return {}
     return value if isinstance(value, dict) else {}
 

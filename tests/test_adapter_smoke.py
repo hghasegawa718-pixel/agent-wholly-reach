@@ -21,6 +21,7 @@ from agent_wholly_reach.doctor import find_script
 
 CRASH = re.compile(r"(NameError|AttributeError|ImportError|UnboundLocalError|"
                    r"SyntaxError|IndentationError|ZeroDivisionError)")
+pytestmark = pytest.mark.external_live
 
 CASES = [
     ("research_weibo_light.py", ["--post", "5352434046339577", "--pages", "1"]),

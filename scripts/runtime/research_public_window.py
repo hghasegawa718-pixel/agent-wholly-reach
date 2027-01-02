@@ -215,6 +215,7 @@ def run(platform, actions, plan, argv=None, *, project=None):
             parser.error('invalid, unsupported or mismatched public receipt')
     deadline=time.monotonic()+a.timeout
     rows, attempts, reason, boundary = [],[],None,False
+    failure_reason = None
     try:
         providers = [p for p in plan(a) if a.source=='union' or (a.source=='direct' and p[1]=='site') or (a.source=='index' and p[1]=='index')]
         if a.source=='local':
@@ -233,9 +234,11 @@ def run(platform, actions, plan, argv=None, *, project=None):
                 fresh=[dict(row,via=via,scope=scope) for row in results if row.get('id') and row.get('kind')]
                 rows.extend(fresh)
                 attempt.update(count=len(fresh),status='ok' if fresh else 'no_public_rows')
-                if fresh:
+                if fresh and not failure_reason:
                     boundary = False
             except Stop as exc:
+                if failure_reason is None:
+                    failure_reason=str(exc)
                 if not boundary:
                     reason=str(exc)
                 boundary=boundary or str(exc) not in ('RENDER_UNAVAILABLE',)
@@ -245,6 +248,8 @@ def run(platform, actions, plan, argv=None, *, project=None):
                 continue
             except (OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError,http.client.HTTPException,ImportError) as exc:
                 actual=str(exc) if re.fullmatch('HTTP_[0-9]{3}|SEARCH_SHELL|NEED_SETUP|IDENTITY_MISMATCH|INVALID_RESPONSE',str(exc)) else type(exc).__name__
+                if failure_reason is None and actual not in ('HTTP_404',):
+                    failure_reason=actual
                 if not boundary:
                     reason=actual
                 attempt.update(status='failed', reason=actual)
@@ -265,7 +270,7 @@ def run(platform, actions, plan, argv=None, *, project=None):
     native_rows=sum(1 for row in items if row.get('native_matches',0)>0)
     exact_rows=sum(bool(r['exact_matches']) for r in items)
     mirror_rows=sum(bool(r['mirror_matches']) for r in items)
-    if live_rows and not boundary and reason!='TIMEOUT':
+    if live_rows and not boundary and reason!='TIMEOUT' and not failure_reason:
         reason=None
         if not native_rows and a.source=='union':
             reason='EXACT_ONLY' if exact_rows else 'MIRROR_ONLY' if mirror_rows else 'INDEX_ONLY'

@@ -131,7 +131,8 @@ def fetch_search(url: str, proxy: str | None, timeout: int) -> dict[str, Any]:
                                timeout=timeout, proxies=proxies, allow_redirects=True)
         return {"http_status": response.status_code,
                 "raw": response.content[:4_000_000],
-                "location": None, "final_url": response.url, "error": None}
+                "location": None, "final_url": response.url,
+                "error": (f"http_{response.status_code}" if response.status_code >= 400 else None)}
     except Exception as exc:  # noqa: BLE001
         return {"http_status": None, "raw": b"", "location": None,
                 "final_url": None, "error": type(exc).__name__}
@@ -220,6 +221,7 @@ def run(args: argparse.Namespace) -> int:
     seen: set[str] = set()
     first_link: str | None = None
     last_route = "sogou_wechat_legacy"
+    terminal_stop: str | None = None
     for page_no in range(1, args.pages + 1):
         url = BASE + "?" + urlencode({"type": 2, "s_from": "input", "query": args.query,
                                       "ie": "utf8", "page": page_no,
@@ -261,6 +263,15 @@ def run(args: argparse.Namespace) -> int:
             )
         )
         page_error = response["error"] or ("PLATFORM_BLOCKED" if challenge_detected else None)
+        if page_error:
+            if challenge_detected or str(page_error) in ("http_403", "http_412"):
+                terminal_stop = "PLATFORM_BLOCKED"
+            elif str(page_error) == "http_429":
+                terminal_stop = "RATE_LIMITED"
+            elif str(page_error) == "http_401":
+                terminal_stop = "NEED_LOGIN"
+            else:
+                terminal_stop = str(page_error)
         pages.append({"page": page_no, "url": url, "http_status": response["http_status"],
                       "final_url": final_url, "route": route,
                       "rows": len(batch), "new": fresh, "bytes": len(response["raw"]),
@@ -281,6 +292,7 @@ def run(args: argparse.Namespace) -> int:
                         "location_sha256": sha256(raw_location.encode("utf-8")),
                         "location_value_persisted": False}
     fallback_meta = None
+    recovered_by_fallback = False
     if not rows:
         # Sogou captcha/antispider: automatically switch to Baidu's
         # site:mp.weixin.qq.com public index in an isolated child output dir.
@@ -298,6 +310,7 @@ def run(args: argparse.Namespace) -> int:
             fallback_rows = data.get("results") or []
             if fallback_rows:
                 rows = fallback_rows
+                recovered_by_fallback = True
                 last_route = "public Baidu site:mp.weixin.qq.com index"
                 fallback_meta.update(ok=True, rows=len(fallback_rows), status=data.get("status"))
             else:
@@ -306,13 +319,18 @@ def run(args: argparse.Namespace) -> int:
             fallback_meta.update(ok=False, error=type(exc).__name__)
     stop_reason = None
     if not rows:
-        if any(p.get("challenge_detected") for p in pages):
+        if terminal_stop:
+            stop_reason = terminal_stop
+        elif any(p.get("challenge_detected") for p in pages):
             stop_reason = "PLATFORM_BLOCKED"
         elif pages and pages[-1].get("error"):
             stop_reason = str(pages[-1]["error"])
+    elif terminal_stop and not recovered_by_fallback:
+        stop_reason = terminal_stop
+    status = (("partial" if terminal_stop and not recovered_by_fallback else "ok") if rows else "failed")
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "query": args.query,
-        "status": "ok" if rows else "failed", "source": "Sogou WeChat public web index",
+        "status": status, "source": "Sogou WeChat public web index",
         "route": last_route, "pages": pages, "results": rows, "results_returned": len(rows),
         "stop_reason": stop_reason, "fallback": fallback_meta,
         "redirect_boundary": boundary, "complete": False,
@@ -328,7 +346,7 @@ def run(args: argparse.Namespace) -> int:
     marker.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: result[key] for key in (
         "schema", "status", "results_returned", "stop_reason", "pages", "redirect_boundary")}, ensure_ascii=True))
-    return 0 if result["status"] == "ok" else 2
+    return 0 if result["status"] in ("ok", "partial") else 2
 
 
 def main(argv=None) -> int:

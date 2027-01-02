@@ -898,8 +898,11 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
             tried.append({"adapter": name, "ok": False, "stop_reason": "budget_exhausted",
                           "elapsed_ms": 0})
             continue
-        adapter_out = Path(out_dir or tempfile.mkdtemp(prefix="awr-adapter-")) / name
-        adapter_out.mkdir(parents=True, exist_ok=True)
+        adapter_base = Path(out_dir) if out_dir else Path(tempfile.mkdtemp(prefix="awr-adapter-"))
+        adapter_base.mkdir(parents=True, exist_ok=True)
+        # Each attempt gets its own directory: reusing <out>/<adapter> would let a
+        # consumed directory leave last run's receipt behind for this run to read.
+        adapter_out = Path(tempfile.mkdtemp(prefix=name + "-", dir=str(adapter_base)))
         cmd = [sys.executable, str(script)]
         if name in id_args:
             for flag, value in id_args[name].items():
@@ -918,6 +921,10 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
             tried.append({"adapter": name, "ok": False, "error": type(exc).__name__,
                           "elapsed_ms": int((_time.monotonic() - _started) * 1000)})
             continue
+        if proc.returncode != 0:
+            tried.append({"adapter": name, "ok": False, "error": f"exit_{proc.returncode}",
+                          "elapsed_ms": int((_time.monotonic() - _started) * 1000)})
+            continue
         _elapsed_ms = int((_time.monotonic() - _started) * 1000)
         raw = (proc.stdout or "").strip()
         try:
@@ -929,7 +936,7 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
             continue
 
         rows: list[dict] = []
-        for key in ("items", "rows", "comments", "answers", "notes", "statuses"):
+        for key in ("items", "rows", "comments", "answers", "notes", "statuses", "results", "places", "videos"):
             value = payload.get(key)
             if isinstance(value, list) and value:
                 rows = value
@@ -952,7 +959,7 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
                     continue
                 if not isinstance(blob, dict):
                     continue
-                for key in ("items", "rows", "comments", "answers", "notes", "statuses",
+                for key in ("items", "rows", "comments", "answers", "notes", "statuses", "results", "places", "videos",
                             "documents", "articles", "posts", "threads", "data"):
                     value = blob.get(key)
                     if isinstance(value, list) and value:
@@ -999,6 +1006,7 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
     tried: list[dict] = []
     items: list[dict] = []
     documents: list[dict] = []
+    chain_status, chain_reason = "ok", None
     scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
     deadline = time.monotonic() + max(20, timeout)
     for row in _bk.platform_fallbacks(platform, mode):
@@ -1063,7 +1071,7 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
                           "rows": 0, "documents": 0, "elapsed_ms": elapsed_ms})
             continue
         rows, docs = [], []
-        for key in ("items", "rows", "comments", "answers", "notes", "statuses"):
+        for key in ("items", "rows", "comments", "answers", "notes", "statuses", "results", "places"):
             if isinstance(payload.get(key), list) and payload[key]:
                 rows = payload[key]; break
         for key in ("documents", "articles", "posts", "threads"):
@@ -1079,7 +1087,7 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
                     continue
                 if not isinstance(receipt, dict):
                     continue
-                for key in ("items", "rows", "comments", "answers", "notes", "statuses", "videos"):
+                for key in ("items", "rows", "comments", "answers", "notes", "statuses", "videos", "results", "places"):
                     value = receipt.get(key)
                     if not (isinstance(value, list) and value):
                         continue
@@ -1093,6 +1101,8 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
                         rows = value
                     if not payload.get("stop_reason"):
                         payload["stop_reason"] = receipt.get("stop_reason")
+                    if not payload.get("status"):
+                        payload["status"] = receipt.get("status")
                     break
                 for key in ("documents", "articles", "posts", "threads"):
                     if isinstance(receipt.get(key), list) and receipt[key]:
@@ -1102,13 +1112,36 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
         if not rows and not docs and parse_error:
             tried.append({"adapter": name, "ok": False, "error": parse_error, "elapsed_ms": elapsed_ms})
             continue
+        if mode == "search" and rows:
+            normalized = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                item = dict(row)
+                original_kind = item.get("kind")
+                if original_kind and "object_kind" not in item:
+                    item["object_kind"] = original_kind
+                item["kind"] = "search_hit"
+                item.setdefault("source", platform)
+                item.setdefault("via", "platform_fallback_chain")
+                if not item.get("id"):
+                    item["id"] = str(item.get("url") or item.get("bvid") or item.get("aid") or "")
+                normalized.append(item)
+            rows = normalized
         items.extend(rows); documents.extend(docs)
         tried.append({"adapter": name, "ok": bool(rows or docs), "rows": len(rows),
-                      "documents": len(docs), "stop_reason": payload.get("stop_reason"),
+                      "documents": len(docs), "status": payload.get("status") or "ok",
+                      "stop_reason": payload.get("stop_reason"),
                       "elapsed_ms": elapsed_ms})
         if rows or docs:
+            chain_reason = payload.get("stop_reason") or (
+                str(payload.get("error")) if payload.get("error") else None)
+            if isinstance(chain_reason, str) and chain_reason.strip().upper() in ("", "OK", "NONE", "NULL"):
+                chain_reason = None
+            chain_status = "partial" if payload.get("status") == "partial" or chain_reason else "ok"
             break
-    return {"tried": tried, "items": items, "documents": documents}
+    return {"tried": tried, "items": items, "documents": documents,
+            "status": chain_status, "stop_reason": chain_reason}
 
 
 
@@ -2776,6 +2809,16 @@ def _cmd_drift(args) -> int:
 # --------------------------------------------------------------------------- search
 
 
+def _adapter_receipt(rc: int, path: Path) -> tuple[dict | None, str]:
+    """Only trust a child receipt on clean exit; timeout/nonzero becomes structured failure."""
+    if rc == 124:
+        return {"status": "failed", "stop_reason": "TIMEOUT", "error": "TIMEOUT"}, "TIMEOUT"
+    if rc != 0:
+        code = f"RUNNER_EXIT_{rc}"
+        return {"status": "failed", "stop_reason": code, "error": code}, code
+    return _read_receipt_json(path)
+
+
 def _read_receipt_json(path: Path) -> tuple[dict | None, str]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -3043,6 +3086,11 @@ def _search_stop(reason):
 def _find_one_platform(platform: str, query: str, limit: int, city: str, order: str,
                        timeout: int, proxy_url: str, base_out: Path) -> tuple[list[dict], dict]:
     started = time.monotonic()
+    # Every platform call gets its own receipt namespace. Reusing a caller's base
+    # directory must not let a failed/timed-out child expose last run's receipt.
+    base_out = Path(base_out)
+    base_out.mkdir(parents=True, exist_ok=True)
+    base_out = Path(tempfile.mkdtemp(prefix=platform + "-", dir=str(base_out)))
     hits: list[dict] = []
     stop_reason: str | None = None
     status = "empty"
@@ -3172,8 +3220,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     "--page-size", str(min(max(limit, 1), 50)), "--orders", order,
                     "--timeout", str(max(10, min(timeout, 120)))]
             env = _public_env()
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "bilibili-wbi-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "bilibili-wbi-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 adapter_status = data.get("status")
@@ -3216,9 +3264,10 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "weibo-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "weibo-search-result.json")
             if isinstance(data, dict):
+                mobile_status = data.get("status")
                 stop_reason = data.get("stop_reason") or (
                     str(data.get("error")) if data.get("error") else None
                 )
@@ -3245,7 +3294,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                         "likes": None,
                         "published": row.get("created_at"),
                     })
-                if hits:
+                if hits and mobile_status != "partial":
                     stop_reason = None
                 elif data.get("status") in ("native_results", "no_results"):
                     stop_reason = "EMPTY"
@@ -3260,9 +3309,10 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                 if proxy_url:
                     argv += ["--proxy", proxy_url]
                 env, _ = _child_env(proxy_url=proxy_url)
-                _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-                data, _ = _read_receipt_json(pdir / "weibo-pc-search-result.json")
+                rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+                data, _ = _adapter_receipt(rc, pdir / "weibo-pc-search-result.json")
                 if isinstance(data, dict):
+                    pc_status = data.get("status")
                     fallback_reason = data.get("stop_reason") or (
                         str(data.get("error")) if data.get("error") else None
                     )
@@ -3279,9 +3329,11 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                             "likes": row.get("likes"),
                             "published": row.get("created_at"),
                         })
-                    if hits:
+                    if hits and pc_status == "partial":
+                        stop_reason = fallback_reason or stop_reason
+                    elif hits:
                         stop_reason = None
-                    elif fallback_reason and not stop_reason:
+                    elif fallback_reason and stop_reason in (None, "", "EMPTY"):
                         stop_reason = fallback_reason
         status = "ok" if hits else "empty"
 
@@ -3295,8 +3347,14 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--action", "search", "--input", query, "--limit",
                     str(min(max(limit, 1), 50)), "--output-dir", str(pdir)]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "tieba-aiotieba-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data = None
+            if rc == 124:
+                stop_reason = "TIMEOUT"
+            elif rc != 0:
+                stop_reason = f"RUNNER_EXIT_{rc}"
+            else:
+                data, _ = _adapter_receipt(rc, pdir / "tieba-aiotieba-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason") or data.get("error")
                 for row in (data.get("items") or [])[:limit]:
@@ -3316,7 +3374,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     })
                 if hits:
                     stop_reason = None
-            status = "ok" if hits else "empty"
+            status = "ok" if hits else ("error" if stop_reason in ("TIMEOUT",) or str(stop_reason or "").startswith("RUNNER_EXIT_") else "empty")
 
     elif platform == "wechat":
         # Sogou iweixin (2026-12) is the primary working index; it is fast
@@ -3331,10 +3389,11 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "sogou-wechat-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "sogou-wechat-result.json")
             if isinstance(data, dict):
                 fallback_reason = data.get("stop_reason")
+                adapter_status = data.get("status")
                 for row in (data.get("results") or [])[:limit]:
                     hits.append({
                         "id": str(row.get("result_id") or ""),
@@ -3348,10 +3407,10 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                         "likes": None,
                         "published": row.get("publish_time") or row.get("timestamp"),
                     })
-                if hits:
-                    stop_reason = None
-                elif fallback_reason and not stop_reason:
+                if fallback_reason and not stop_reason:
                     stop_reason = fallback_reason
+                if hits and adapter_status != "partial":
+                    stop_reason = None
         if not hits:
             script = find_script("research_wechat_search_multi.py")
             if script is None:
@@ -3364,8 +3423,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                 if proxy_url:
                     argv += ["--proxy", proxy_url]
                 env, _ = _child_env(proxy_url=proxy_url)
-                _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-                data, _ = _read_receipt_json(pdir / "wechat-search-multi-result.json")
+                rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+                data, _ = _adapter_receipt(rc, pdir / "wechat-search-multi-result.json")
                 if isinstance(data, dict):
                     stop_reason = data.get("stop_reason") or data.get("error")
                     for row in (data.get("items") or [])[:limit]:
@@ -3399,8 +3458,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
             env = _public_env()
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "xhs-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "xhs-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("items") or [])[:limit]:
@@ -3434,8 +3493,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "dianping-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "dianping-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("items") or [])[:limit]:
@@ -3469,8 +3528,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "zhihu-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "zhihu-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("items") or [])[:limit]:
@@ -3504,8 +3563,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(20, min(timeout, 150)))]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 20)
-            data, _ = _read_receipt_json(pdir / "smzdm-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 20)
+            data, _ = _adapter_receipt(rc, pdir / "smzdm-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("items") or [])[:limit]:
@@ -3541,8 +3600,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "so360-ecommerce-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "so360-ecommerce-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("items") or [])[:limit]:
@@ -3576,8 +3635,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 60)))]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "douyin-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "douyin-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("items") or [])[:limit]:
@@ -3612,8 +3671,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--mode", "search", "--query", query, "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(35, min(timeout, 75)))]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 45)
-            data, _ = _read_receipt_json(pdir / "xianyu-mcp-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 45)
+            data, _ = _adapter_receipt(rc, pdir / "xianyu-mcp-result.json")
             if isinstance(data, dict):
                 for row in (data.get("items") or [])[:limit]:
                     hits.append({
@@ -3646,8 +3705,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             argv = ["--query", query, "--accounts-only", "--limit", str(min(max(limit, 1), 20)),
                     "--output-dir", str(pdir), "--timeout", str(max(10, min(timeout, 45)))]
             env = _public_env()
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "instagram-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "instagram-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("error") or data.get("status")
                 for row in (data.get("items") or [])[:limit]:
@@ -3680,8 +3739,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
-            data, _ = _read_receipt_json(pdir / "baidu-map-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 10)
+            data, _ = _adapter_receipt(rc, pdir / "baidu-map-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
                 for row in (data.get("places") or [])[:limit]:
@@ -3723,8 +3782,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, max(timeout, 30) + 60)
-            data, _ = _read_receipt_json(pdir / "amap-search-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, max(timeout, 30) + 60)
+            data, _ = _adapter_receipt(rc, pdir / "amap-search-result.json")
             if isinstance(data, dict):
                 if data.get("status") == "ok":
                     for row in (data.get("items") or [])[:limit]:
@@ -3752,8 +3811,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env = _public_env()
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
-            data, _ = _read_receipt_json(pdir / "anon-tweet-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
+            data, _ = _adapter_receipt(rc, pdir / "anon-tweet-result.json")
             if isinstance(data, dict):
                 for row in (data.get("items") or [])[:limit]:
                     text = str(row.get("text") or "")
@@ -3780,8 +3839,8 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             if proxy_url:
                 argv += ["--proxy", proxy_url]
             env, _ = _child_env(proxy_url=proxy_url)
-            _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
-            data, _ = _read_receipt_json(pdir / "tiktok-cli-result.json")
+            rc, _, _, _ = _spawn([sys.executable, "-X", "utf8", str(script), *argv], env, timeout + 15)
+            data, _ = _adapter_receipt(rc, pdir / "tiktok-cli-result.json")
             if isinstance(data, dict):
                 for row in (data.get("records") or [])[:limit]:
                     author = row.get("author")
@@ -3915,6 +3974,10 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
         hits = [row for row in hits if _in_scope(platform, row.get('url'))]
         if not hits:
             status, stop_reason = 'empty', 'OUT_OF_SCOPE'
+    if hits and stop_reason and status in ('ok', 'empty'):
+        status = 'partial'
+    if not hits and status == 'empty' and (stop_reason == 'TIMEOUT' or str(stop_reason or '').startswith('RUNNER_EXIT_')):
+        status = 'error'
     summary = {
         "platform": platform,
         "status": status,
@@ -3940,12 +4003,16 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             for row in chain[:6]
         ]
         summary["fallback_chain_tried"] = _sfb.get("tried") or None
-        if _sfb.get("items"):
-            hits.extend(_sfb["items"])
-            summary["status"] = "ok"
+        if _sfb.get("items") or _sfb.get("documents"):
+            hits.extend(_sfb.get("items") or [])
+            fallback_status = _sfb.get("status") or "ok"
+            fallback_reason = _sfb.get("stop_reason")
+            summary["status"] = "partial" if fallback_status == "partial" or fallback_reason else "ok"
             summary["count"] = len(hits)
-            summary["stop_reason"] = None
+            summary["stop_reason"] = fallback_reason if summary["status"] == "partial" else None
             summary["fallback_used"] = "platform_fallback_chain"
+            if _sfb.get("documents"):
+                summary["documents"] = len(_sfb["documents"])
         health = bypass_kernel.provider_blocked(platform)
         if health:
             summary["provider_backoff"] = health
@@ -4026,6 +4093,7 @@ def _find_aggregate(platform,query,limit,city,order,timeout,proxy_url,base_out):
     allocation=timeout if own_index else max(1,int(timeout*0.65))
     data,reason,root=_public_receipt(channel,extra,base_out,allocation)
     receipt,_=_read_receipt_json(Path(root)/'result.json')
+    partial_reason = reason if (receipt or {}).get('status') == 'partial' else None
     attempts=(receipt or {}).get('attempts') or [dict(via=channel,count=len(data),reason=reason)]
     hits=[]
     for row in data:
@@ -4038,13 +4106,14 @@ def _find_aggregate(platform,query,limit,city,order,timeout,proxy_url,base_out):
         hits.append(h)
     left=int(timeout-(time.monotonic()-start))
     # Avoid a second request for an index already covered by the platform action.
-    if not own_index and left>0 and reason not in ('NO_RECEIPT','TIMEOUT','BAD_INPUT'):
+    if left>0 and (not own_index or not hits):
         # A wall on the primary channel is exactly when the independent adapter must run.
         try:
             legacy,summary=_find_one_platform(platform,query,limit,city,order,left,'',base_out)
         except Exception as exc:
             legacy,summary=[],dict(stop_reason=type(exc).__name__)
         second=summary.get('stop_reason')
+        second_status=summary.get('status')
         via=summary.get('fallback_used') or ('anon_tweet' if platform=='x' else platform+'_existing')
         attempts.append(dict(via=via,count=len(legacy),reason=second))
         for row in legacy:
@@ -4052,7 +4121,7 @@ def _find_aggregate(platform,query,limit,city,order,timeout,proxy_url,base_out):
             row.setdefault('scope','index' if summary.get('fallback_used') else 'public_window')
             hits.append(row)
         if hits:
-            reason=None
+            reason = partial_reason or (second if second_status == 'partial' else None)
         elif _search_stop(second):
             reason=second or reason
     unique=_hit_union(hits)

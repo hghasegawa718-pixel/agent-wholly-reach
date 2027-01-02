@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 SCHEMA = "research-dianping-rank-v1"
 UA = ("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 "
@@ -113,7 +114,21 @@ def run(args: argparse.Namespace) -> int:
         print(json.dumps({"schema": SCHEMA, "status": "failed",
                           "error": "output_directory_already_consumed"}, ensure_ascii=True))
         return 2
-    status, html, final_url = fetch(args.url, args.timeout, args.proxy)
+    transport_error = None
+    status, html, final_url = None, b"", args.url
+    try:
+        status, html, final_url = fetch(args.url, args.timeout, args.proxy)
+    except HTTPError as exc:
+        status = exc.code
+        final_url = str(getattr(exc, "url", None) or args.url)
+        try:
+            html = exc.read(8_000_001)
+        except Exception:  # noqa: BLE001
+            html = b""
+        transport_error = {401: "NEED_LOGIN", 403: "PLATFORM_BLOCKED", 412: "PLATFORM_BLOCKED",
+                           429: "RATE_LIMITED"}.get(status, f"http_{status}")
+    except (URLError, TimeoutError, OSError) as exc:
+        transport_error = f"transport:{type(exc).__name__}"
     (out / "ranklist.html").write_bytes(html)
     text = html.decode("utf-8", "replace")
     report: dict[str, Any] = {
@@ -123,6 +138,11 @@ def run(args: argparse.Namespace) -> int:
         "login_or_profile_read": False, "challenge_bypass": False,
         "page": {"http_status": status, "bytes": len(html), "sha256": sha256(html)},
     }
+    if transport_error:
+        report.update({"status": "failed", "error": transport_error})
+        marker.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": transport_error}, ensure_ascii=True))
+        return 2
     match = STATE_RE.search(text)
     if status != 200 or not match:
         report.update({"status": "failed", "error": "initial_state_not_found",
@@ -132,7 +152,14 @@ def run(args: argparse.Namespace) -> int:
         return 1
     raw_state = match.group(1)
     (out / "initial-state.json").write_text(raw_state, encoding="utf-8")
-    state = json.loads(raw_state)
+    try:
+        state = json.loads(raw_state)
+    except (ValueError, TypeError):
+        report.update({"status": "failed", "error": "state_decode_failed",
+                       "state": {"chars": len(raw_state), "sha256": sha256(raw_state.encode("utf-8"))}})
+        marker.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"schema": SCHEMA, "status": "failed", "error": "state_decode_failed"}, ensure_ascii=True))
+        return 2
     decoded = decode_state(state)
     report.update({
         "status": "ok", "complete": False,

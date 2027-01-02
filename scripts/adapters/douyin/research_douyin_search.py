@@ -77,13 +77,17 @@ def main(argv: list[str] | None = None) -> int:
     q = f"site:douyin.com {args.query}".strip()
     url = "https://www.so.com/s?" + urllib.parse.urlencode({"q": q})
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"})
+    raw = b""; status = None; rows = []; err = None; fallback = None
+    fallback_error = None; primary_error = None
     try:
         with urllib.request.urlopen(req, timeout=args.timeout) as resp:
             raw = resp.read(3_000_000); status = getattr(resp, "status", None)
         rows = parse_results(raw.decode("utf-8", "replace"), args.limit)
-        err = None
-        fallback = None
-        if not rows:
+    except Exception as exc:  # noqa: BLE001
+        raw = b""; status = None; rows = []; err = f"{type(exc).__name__}: {exc}"[:200]
+    if not rows:
+        primary_error = err
+        try:
             import sys as _sys
             _rt = Path(__file__).resolve().parents[2] / "runtime"
             if str(_rt) not in _sys.path: _sys.path.insert(0, str(_rt))
@@ -97,15 +101,18 @@ def main(argv: list[str] | None = None) -> int:
                               "url": f"https://www.douyin.com/{m.group(1)}/{m.group(2)}",
                               "snippet": it.get("snippet", "")[:320], "source": "yahoo_public_index"})
                 if len(yrows) >= max(1, args.limit): break
-            if yrows: rows, fallback = yrows, "yahoo_public_index"
-    except Exception as exc:  # noqa: BLE001
-        raw = b""; status = None; rows = []; err = f"{type(exc).__name__}: {exc}"[:200]
+            if yrows: rows, fallback, err = yrows, "yahoo_public_index", None
+        except Exception as yexc:  # noqa: BLE001
+            fallback_error = f"{type(yexc).__name__}: {yexc}"[:200]
+            err = (err + "; " if err else "") + fallback_error
     result = {
         "schema": SCHEMA, "retrieved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "query": args.query, "request_url": url, "http_status": status,
         "raw_sha256": hashlib.sha256(raw).hexdigest() if raw else None,
-        "status": "ok" if rows else "empty", "stop_reason": None if rows else ("BLOCKED" if err else "EMPTY"),
-        "items": rows, "items_returned": len(rows), "error": err, "index_fallback": locals().get("fallback"), "complete": False,
+        "status": "ok" if rows else ("error" if fallback_error else "empty"),
+        "stop_reason": None if rows else ("UPSTREAM_ERROR" if fallback_error else ("BLOCKED" if err else "EMPTY")),
+        "items": rows, "items_returned": len(rows), "error": err, "primary_error": primary_error,
+        "fallback_error": fallback_error, "index_fallback": fallback, "complete": False,
         "authentication": "none: public 360/Yahoo Search index", "cookies_read": False,
         "limitations": [
             "Third-party public index, not Douyin native search (native web search returns status_code 2483 for anonymous requests).",

@@ -36,6 +36,7 @@ import json
 import os
 import re
 import ssl
+import subprocess
 import sys
 import time
 import urllib.error
@@ -572,7 +573,7 @@ def fetch(url: str, *, want: str = "text", timeout: float = 20.0, use_jina: bool
                 import tempfile as _ctmp
                 _cd = Path(_ctmp.mkdtemp(prefix="cloakbrowser-"))
                 _cp = subprocess.run(
-                    [sys.executable, str(SCRIPTS_DIR / "research_cloakbrowser.py"),
+                    [sys.executable, str(Path(__file__).resolve().with_name("research_cloakbrowser.py")),
                      "--url", url, "--output-dir", str(_cd),
                      "--timeout", str(max(int(timeout), 60))],
                     capture_output=True, text=True, encoding="utf-8", errors="replace",

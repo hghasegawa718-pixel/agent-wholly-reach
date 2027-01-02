@@ -326,6 +326,7 @@ def main(argv=None):
     paging = {"requested_pages": getattr(args, "pages", 1) or 1,
               "pages_read": 1, "receipts": [], "errors": [],
               "duplicate_rows_skipped": 0}
+    partial_stop = None
     if args.action == "thread" and paging["requested_pages"] > 1 and not acquired["error"]:
         page_receipt = output / f"tieba-aiotieba-envelope-page-{args.page}.json"
         page_receipt.write_text(json.dumps(acquired, ensure_ascii=False, indent=2) + "\n",
@@ -343,12 +344,16 @@ def main(argv=None):
             try:
                 extra = asyncio.run(acquire(page_args))
             except Exception as exc:
-                paging["errors"].append({"page": page_number,
-                                         "code": classify_error(type(exc).__name__)})
+                code = classify_error(f"{type(exc).__name__}: {exc}")
+                paging["errors"].append({"page": page_number, "code": code})
+                if partial_stop is None:
+                    partial_stop = code
                 break
             if extra.get("error"):
                 paging["errors"].append({"page": page_number,
                                          "code": extra["error"]})
+                if partial_stop is None:
+                    partial_stop = extra["error"]
                 break
             receipt_path = output / f"tieba-aiotieba-envelope-page-{page_number}.json"
             receipt_path.write_text(json.dumps(extra, ensure_ascii=False, indent=2) + "\n",
@@ -367,7 +372,14 @@ def main(argv=None):
                 acquired.setdefault("items", []).append(item)
             acquired["has_more"] = extra.get("has_more")
             paging["pages_read"] += 1
-    status = "ok" if not acquired["error"] else "failed"
+    if acquired.get("error"):
+        status = "failed"
+    elif partial_stop:
+        status = "partial"
+    else:
+        status = "ok"
+    terminal_error = acquired.get("error") or partial_stop
+    stop_reason = terminal_error.get("code") if isinstance(terminal_error, dict) else None
     browser_fallback = None
     if acquired.get("error"):
         # aiotieba verification/login wall: render the public HTML in a real
@@ -413,6 +425,7 @@ def main(argv=None):
         "paging": paging,
         "items": acquired.get("items", []),
         "error": acquired.get("error"),
+        "stop_reason": stop_reason,
         "browser_fallback": browser_fallback,
         "elapsed_seconds": round(time.monotonic() - started, 3),
         "tool": {
@@ -442,10 +455,9 @@ def main(argv=None):
         encoding="utf-8",
     )
     print(json.dumps(result, ensure_ascii=True))
-    return 0 if status == "ok" else 2
+    return 0 if status in ("ok", "partial") else 2
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
 
