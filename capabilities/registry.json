@@ -2439,7 +2439,7 @@
     },
     {
       "path": "scripts/adapters/baidu/research_tieba_aiotieba.py",
-      "sha256": "e8c816ae7461f2eca5309569046462c0af23b61b2196d03b4a8ff4ee865c8e87",
+      "sha256": "d51486877d0f3c1f1bab2a4a63bb4e99e38b3ee9e363361be1539687fe853031",
       "scope": "baidu",
       "role": "manual",
       "purpose": "公开列表待核 · tieba_aiotieba",

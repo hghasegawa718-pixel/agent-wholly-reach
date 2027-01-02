@@ -25,6 +25,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import urllib.parse
 
 
 SCHEMA = "research-tieba-aiotieba-v1"
@@ -367,6 +368,39 @@ def main(argv=None):
             acquired["has_more"] = extra.get("has_more")
             paging["pages_read"] += 1
     status = "ok" if not acquired["error"] else "failed"
+    browser_fallback = None
+    if acquired.get("error"):
+        # aiotieba verification/login wall: render the public HTML in a real
+        # headless browser (the existing browser renderer) and keep the saved
+        # DOM for downstream extraction instead of stopping at the API error.
+        inp = str(getattr(args, "input", "") or "")
+        forum = str(getattr(args, "forum", "") or "")
+        if getattr(args, "action", "") == "thread":
+            target = inp if inp.startswith(("http://", "https://")) else f"https://tieba.baidu.com/p/{inp}"
+        elif inp:
+            target = "https://tieba.baidu.com/f/search/res?ie=utf-8&qw=" + urllib.parse.quote(inp)
+        elif forum:
+            target = "https://tieba.baidu.com/f?kw=" + urllib.parse.quote(forum)
+        else:
+            target = ""
+        if target:
+            save = output / "tieba-browser-fallback.html"
+            try:
+                proc = subprocess.run(
+                    [sys.executable, str(_SKILL_ROOT / "scripts/runtime/research_browser_render.py"),
+                     target, "--json", "--save", str(save), "--timeout", "30"],
+                    capture_output=True, text=True, timeout=45)
+                browser_fallback = {"route": "research_browser_render.py", "url": target,
+                                    "returncode": proc.returncode,
+                                    "rendered_file": save.name if save.exists() else None}
+                try:
+                    rendered = json.loads(proc.stdout)
+                    browser_fallback["text_preview"] = str(rendered.get("text") or "")[:1200]
+                except Exception:
+                    browser_fallback["text_preview"] = (proc.stdout or "")[:1200]
+            except Exception as exc:  # noqa: BLE001
+                browser_fallback = {"route": "research_browser_render.py", "url": target,
+                                    "returncode": None, "error": type(exc).__name__}
     result = {
         "schema": SCHEMA,
         "retrieved_at": utc_now(),
@@ -379,6 +413,7 @@ def main(argv=None):
         "paging": paging,
         "items": acquired.get("items", []),
         "error": acquired.get("error"),
+        "browser_fallback": browser_fallback,
         "elapsed_seconds": round(time.monotonic() - started, 3),
         "tool": {
             "name": "aiotieba",
