@@ -119,4 +119,4 @@ python -B scripts/sync_roots.py --check
 - 百度地图 `火锅`：百度原生 PLATFORM_BLOCKED，但 Amap 浏览器回退 ok，返回 10 条 POI；适配器现以交叉源结果返回 ok。
 - 大众点评 `火锅`：ok，2 条。
 - Instagram `openai`：ok，2 条账号/索引结果。
-- 微博 PC 搜索 `人工智能`：真实请求仍返回 LOGIN_REQUIRED（匿名 visitor 重试后仍被挡）；当前需继续接入第三方索引/其他回退源，未标记为成功。
+- 微博 PC 搜索 `人工智能`：匿名 visitor 主路由返回 LOGIN_REQUIRED，已自动回退 360 公共索引，实测返回 8 条 weibo.com 链接。
