@@ -987,6 +987,63 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
             "answered": answered}
 
 
+def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int) -> dict:
+    """Execute the platform fallback chain's adapter rungs, not just list them."""
+    from . import bypass_kernel as _bk
+    tried: list[dict] = []
+    items: list[dict] = []
+    documents: list[dict] = []
+    scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
+    deadline = time.monotonic() + max(20, timeout)
+    for row in _bk.platform_fallbacks(platform, "text"):
+        if row.get("kind") != "adapter" or row.get("available") is False:
+            continue
+        if "text" not in (row.get("needs") or []):
+            continue
+        name = row.get("target") or ""
+        script = _find_script(scripts_dir, name)
+        if not script or not script.is_file():
+            tried.append({"adapter": name, "ok": False, "error": "script_missing"})
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 5:
+            tried.append({"adapter": name, "ok": False, "stop_reason": "budget_exhausted"})
+            continue
+        adapter_out = Path(out_dir or tempfile.mkdtemp(prefix="awr-fallback-")) / name
+        adapter_out.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, str(script), "--url", url, "--output-dir", str(adapter_out),
+               "--timeout", str(max(10, min(60, int(remaining))))]
+        started = time.monotonic()
+        try:
+            proc = subprocess.run(cmd, cwd=str(scripts_dir.parent), capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace",
+                                  timeout=max(10, min(60, int(remaining))))
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            tried.append({"adapter": name, "ok": False, "error": type(exc).__name__,
+                          "elapsed_ms": int((time.monotonic() - started) * 1000)})
+            continue
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        try:
+            payload = json.loads((proc.stdout or "").strip())
+        except json.JSONDecodeError:
+            tried.append({"adapter": name, "ok": False, "error": "not_json", "elapsed_ms": elapsed_ms})
+            continue
+        rows, docs = [], []
+        for key in ("items", "rows", "comments", "answers", "notes", "statuses"):
+            if isinstance(payload.get(key), list) and payload[key]:
+                rows = payload[key]; break
+        for key in ("documents", "articles", "posts", "threads"):
+            if isinstance(payload.get(key), list) and payload[key]:
+                docs = payload[key]; break
+        items.extend(rows); documents.extend(docs)
+        tried.append({"adapter": name, "ok": bool(rows or docs), "rows": len(rows),
+                      "documents": len(docs), "stop_reason": payload.get("stop_reason"),
+                      "elapsed_ms": elapsed_ms})
+        if rows or docs:
+            break
+    return {"tried": tried, "items": items, "documents": documents}
+
+
 
 def _public_receipt(channel, extra, base, timeout):
     # Each native adapter owns its protocol and validation. Never reuse stale receipts.
@@ -1400,6 +1457,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         bypass_block["note"] = ("--no-bypass: only the adapter chain ran; a 安全检测/JS page "
                                "can still look like ok=true here")
     fallback_chain: list = []
+    fallback_chain_tried: list = []
     need_bypass = use_bypass and (
         hollow_rows or (not rows and not documents)
         or (effective_boundary or "") in _BYPASS_TRIGGERS
@@ -1465,6 +1523,20 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
 
     if (not rows and not documents) or (effective_boundary or "") in _BYPASS_TRIGGERS:
         fallback_chain = bypass_kernel.platform_fallbacks(platform, "text")
+        if fallback_chain:
+            try:
+                _fb_run = _run_fallback_chain(platform, url, out_dir, timeout)
+            except Exception as exc:  # noqa: BLE001
+                _fb_run = {"tried": [], "items": [], "documents": [],
+                           "error": f"{type(exc).__name__}: {exc}"}
+            fallback_chain_tried = _fb_run.get("tried") or []
+            for _row in _fb_run.get("items") or []:
+                _rid = _row_id(_row) or f"fallback:{len(merged)}"
+                if _rid not in merged:
+                    merged[_rid] = _row
+                    rows.append(_row)
+            for _doc in _fb_run.get("documents") or []:
+                documents.append(_doc)
 
     subtitle_block: dict | None = None
     if subtitle:
@@ -1738,6 +1810,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
         **({"plain_api": plain_block} if plain_block else {}),
         **({"platform_reader": reader_block} if reader_block else {}),
         "fallback_chain": fallback_chain or None,
+        "fallback_chain_tried": fallback_chain_tried or None,
         **({"discarded_hollow": hollow_rows} if hollow_rows else {}),
         **({"subtitle": subtitle_block,
             "subtitle_status": subtitle_block.get("status")} if subtitle_block else {}),
@@ -2392,9 +2465,9 @@ def _cmd_contract(args) -> int:
                                "SCRIPT_MISSING", "NOT_JSON", "UNSUPPORTED_PLATFORM"}),
         "commands": {
             "get": {"schema": "awr-get-v1", "item_kind": "content",
-                    "flags": ["--max", "--deep", "--full", "--no-cache", "--timeout", "--budget",
+                    "flags": ["--max", "--full", "--no-cache", "--timeout", "--budget",
                               "--no-bypass", "--subtitle", "--no-escalate",
-                              "--max-escalation", "--format", "--save", "--out", "--output-dir", "--proxy", "--preview-chars", "--sign-replay"],
+                              "--max-escalation", "--format", "--save"],
                     "item_fields": ["id", "kind", "text", "title", "url",
                                     "text_full_file", "text_sha256"],
                     "envelope_fields": ["bypass.via", "bypass.attempts",
@@ -2419,47 +2492,49 @@ def _cmd_contract(args) -> int:
                           "note": "all supported social & 3.0 primary/analytics domains"},
             "route": {"schema": "awr-route-v1", "item_kind": None,
                       "flags": ["--platform", "--need", "--include-probes"],
-                      "note": "ordered routes along the 5-tier access ladder"},
+                      "note": "ordered routes along the 4-tier access ladder"},
             "boundaries": {"schema": "awr-boundaries-v1", "item_kind": None,
                            "note": "per-boundary live readiness matrix (research_access_doctor.py)"},
             "locate": {"schema": "awr-locate-v1", "item_kind": None,
                        "note": "locate deep-research-loop and AWR skill directories"},
             "analyze": {"schema": "awr-analyze-v1", "item_kind": "analysis",
-                        "flags": ["--out", "--max", "--deep", "--format", "--save", "--budget", "--proxy", "--timeout"],
+                        "flags": ["--out", "--max", "--deep", "--format", "--save"],
                         "note": "one-shot URL/JSONL comment analytics + Markdown brief"},
             "check": {"schema": "awr-check-v1", "item_kind": None,
                       "note": "live probe of a channel script's runnability"},
             "verify": {"schema": "awr-verify-v1", "item_kind": None,
                        "note": "check an opt-in credential for a partial-wall platform"},
             "get-many": {"schema": "awr-get-many-v1", "item_kind": "read_result",
-                         "flags": ["--brief", "--meta-only", "--jobs", "--full", "--file", "--no-escalate", "--max-escalation", "--format", "--save", "--budget", "--max", "--out", "--preview-chars", "--proxy", "--timeout"],
+                         "flags": ["--brief", "--meta-only", "--jobs", "--full", "--file",
+                                   "--no-escalate", "--max-escalation", "--format", "--save"],
                          "envelope_fields": ["escalation.won_by_level",
                                              "escalation.attempts_by_level",
                                              "escalation.authorized_reads"],
                          "note": "results[].escalation is the per-URL ladder trace; the "
                                  "top-level escalation block is the batch accounting"},
             "search": {"schema": "awr-search-v1", "item_kind": "paper",
-                       "flags": ["--sources", "--limit", "--max", "--no-snippet", "--format", "--save", "--no-cache", "--proxy", "--timeout"],
+                       "flags": ["--sources", "--limit", "--max", "--no-snippet", "--format", "--save"],
                        "item_fields": ["id", "title", "authors", "url", "source",
                                        "citations", "snippet"]},
             "find": {"schema": "awr-find-v1", "item_kind": "search_hit",
-                     "flags": ["--platforms", "--filter-junk", "--limit", "--max", "--city", "--order", "--timeout", "--format", "--save", "--out", "--proxy"],
+                     "flags": ["--platforms", "--filter-junk", "--limit", "--max", "--city",
+                               "--order", "--timeout", "--format", "--save"],
                      "item_fields": ["id", "source", "title", "author", "url", "snippet",
                                      "views", "likes", "published", "junk"],
                      "envelope_fields": ["quality", "reachability"],
                      "note": "parallel multi-platform keyword search; --platforms accepts any "
-                             "name resolve_platform knows (36 platforms, nearest-neighbour "
+                             "name resolve_platform knows (37 platforms, nearest-neighbour "
                              "suggestion on a miss)"},
-            "whois": {"schema": "awr-whois-v1", "item_kind": "identity", "flags": ["--top-sites", "--deep", "--max", "--proxy", "--budget", "--site-timeout", "--cloudflare-bypass"]},
-            "email": {"schema": "awr-email-v1", "item_kind": "site_hit", "flags": ["--only-used", "--profile", "--budget", "--max", "--proxy"]},
-            "domain": {"schema": "awr-domain-v1", "item_kind": "subdomain", "flags": ["--sources", "--budget", "--max", "--proxy"]},
-            "feed": {"schema": "awr-feed-v1", "item_kind": "feed_entry", "flags": ["--url", "--proxy", "--timeout", "--max"]},
-            "history": {"schema": "awr-history-v1", "item_kind": "snapshot", "flags": ["--fetch", "--max-snapshots", "--max", "--proxy", "--timeout"]},
-            "comments": {"schema": "awr-comments-v1", "item_kind": "comment", "flags": ["--max", "--proxy", "--timeout"]},
+            "whois": {"schema": "awr-whois-v1", "item_kind": "identity"},
+            "email": {"schema": "awr-email-v1", "item_kind": "site_hit"},
+            "domain": {"schema": "awr-domain-v1", "item_kind": "subdomain"},
+            "feed": {"schema": "awr-feed-v1", "item_kind": "feed_entry"},
+            "history": {"schema": "awr-history-v1", "item_kind": "snapshot"},
+            "comments": {"schema": "awr-comments-v1", "item_kind": "comment"},
             "walls": {"schema": "awr-walls-v1", "compact": "awr-walls-compact-v1",
-                      "flags": ["<platform> (substring filter)", "--text", "--compact"]},
+                      "flags": ["<platform> (substring filter)", "--compact"]},
             "channels": {"schema": "awr-channels-v1", "compact": "awr-channels-compact-v1",
-                         "flags": ["--platform", "--level", "--access-mode", "--all", "--check", "--compact"]},
+                         "flags": ["--platform", "--level", "--compact"]},
             "doctor": {"schema": "awr-doctor-v1"},
             "quota": {"schema": "awr-quota-v1"},
             "drift": {"schema": "awr-drift-report-v1"},
@@ -5017,7 +5092,7 @@ def main(argv=None) -> int:
     pl.add_argument("--probe", nargs="?", const="all", default="",
                     help="measure live reachability now for 'all' or a comma-separated list, "
                          "then cache it (TTL 1h); without --probe only the cache is reported")
-    route_parser = sub.add_parser("route", help="ordered routes for a platform along the 5-tier access ladder")
+    route_parser = sub.add_parser("route", help="ordered routes for a platform along the 4-tier access ladder")
     route_parser.add_argument("--platform", required=True)
     route_parser.add_argument("--need", default=None, help="e.g. comments, replies, timeline, video, search")
     route_parser.add_argument("--include-probes", action="store_true")
