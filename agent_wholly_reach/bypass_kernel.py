@@ -1494,7 +1494,9 @@ GENERAL_ANTIBOT_PLANS = {
     "akamai_or_tls": ["curl_impersonate", "scrapling_stealth", "cloakbrowser", "crawl4ai", "browser_render"],
     "js_shell": ["crawl4ai", "scrapling_stealth", "cloakbrowser", "browser_render", "jina_reader"],
     "login_wall": ["curl_impersonate", "scrapling_stealth", "cloakbrowser", "crawl4ai", "jina_reader"],
-    "rate_limited": ["curl_impersonate", "jina_reader", "wayback"],
+    "rate_limited": ["curl_impersonate", "jina_reader", "fetch_fallback"],
+    "region_or_redirect": ["egress_route", "jina_reader", "fetch_fallback"],
+    "api_signature": ["browser_render", "scrapling_stealth_solve", "cloakbrowser", "crawl4ai"],
     "unknown": ["curl_impersonate", "scrapling_stealth", "cloakbrowser", "crawl4ai", "browser_render", "jina_reader"],
 }
 
@@ -1502,6 +1504,15 @@ GENERAL_ANTIBOT_PLANS = {
 def classify_anti_bot_wall(body: str, wall: str | None = None, status: int | None = None) -> str:
     """Classify generic anti-bot vendors/mechanisms from real page bytes."""
     low = (body or "").lower()
+    # Pure signed-API / anti-bot JS challenge families need real JS execution.
+    if any(x in low for x in ("x-s", "x-t", "a_bogus", "x-gorgon", "x-khronos", "mstoken",
+                              "verifyfp", "x-signature", "h5st", "x-argus", "x-ladon",
+                              "signature invalid", "invalid signature", "签名错误", "签名验证")):
+        return "api_signature"
+    if status == 451 or any(x in low for x in (
+            "not available in your country", "not available in your region", "geo-block",
+            "geo blocked", "region restricted", "unavailable in your region", "国家/地区", "地区限制", "仅限.*地区")):
+        return "region_or_redirect"
     if any(x in low for x in ("turnstile", "cf-challenge", "cloudflare", "just a moment", "checking your browser", "__cf_chl")):
         return "cloudflare_or_captcha"
     if any(x in low for x in ("datadome", "geo.captcha-delivery", "captchadelivery")):
@@ -1541,7 +1552,11 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
         d = root / ("tool-" + tool); d.mkdir(parents=True, exist_ok=True)
         t = max(15, min(int(timeout), 180))
         run_timeout = t
-        if tool == "curl_impersonate":
+        if tool == "egress_route":
+            script = runtime / "research_public_egress_route.py"
+            cmd = [sys.executable, "-B", str(script), "--url", url, "--output-dir", str(d), "--timeout", str(min(t, 30))]
+            if proxy: cmd += ["--proxy", proxy]
+        elif tool == "curl_impersonate":
             script = runtime / "research_curl_impersonate.py"
             cmd = [sys.executable, "-B", str(script), url, "--json", "--timeout", str(min(t, 60)), "--output-dir", str(d)]
         elif tool in ("scrapling_stealth", "scrapling_stealth_solve"):
@@ -1563,6 +1578,9 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
         elif tool == "jina_reader":
             script = runtime / "research_jina_reader.py"
             cmd = [sys.executable, "-B", str(script), "https://r.jina.ai/" + url]
+        elif tool == "fetch_fallback":
+            script = runtime / "research_fetch_fallback.py"
+            cmd = [sys.executable, "-B", str(script), url, "--want", "text", "--timeout", str(min(t, 60))]
         else:
             continue
         if not script.is_file():

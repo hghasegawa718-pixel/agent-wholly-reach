@@ -139,3 +139,11 @@ python -B scripts/sync_roots.py --check
 - `https://httpbin.org/html`：`curl_impersonate` 成功，3594 chars，语义正文判定通过。
 - `https://nowsecure.nl/`：返回 Cloudflare `522 Connection timed out` 错误页（931 chars）；已修正判定，错误页不再被误判为可用正文。
 - `https://nopecha.com/demo/cloudflare`（Cloudflare 挑战公开 demo）：完整跑过 `Scrapling StealthyFetcher --solve-cloudflare`（147s，293 chars 仍为挑战/无效正文）→ `CloakBrowser`（60 chars）→ `Crawl4AI`（rc=1）→ `browser_render`（113 chars）→ `Jina Reader`（0 chars），全部失败，`anti_bot_fetch` 诚实返回 `ok=false` 与逐工具 attempts；未虚报 Cloudflare 绕过成功。
+
+### 通用反爬分类补齐（2026-01-02 第二轮）
+
+- `classify_anti_bot_wall` 补齐：
+  - 纯 API 签名/JS 签名参数：`x-s/x-t/a_bogus/x-gorgon/x-khronos/msToken/verifyFp/x-signature/h5st/x-argus/x-ladon` 或签名错误 → `api_signature`；计划 `browser_render → Scrapling stealth solve → CloakBrowser → Crawl4AI`（必须在真实页面 JS 上执行生成签名）。
+  - 地区限制/重定向：HTTP 451、`not available in your region/country`、`geo-block`、`地区限制` → `region_or_redirect`；计划 `egress_route（research_public_egress_route.py 直连/proxy 路由探测）→ Jina Reader → research_fetch_fallback.py（direct/json_state/jina/wayback/cors/browser）`。
+- 通用链中的 `fetch_fallback` 分支已落地为真实 subprocess 调用仓库内置 `research_fetch_fallback.py --want text`；`egress_route` 调用 `research_public_egress_route.py`。
+- 分类 smoke：`x-signature invalid → api_signature`，`not available in your region → region_or_redirect`，`x-s x-t a_bogus → api_signature`。
