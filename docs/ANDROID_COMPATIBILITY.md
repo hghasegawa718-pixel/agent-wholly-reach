@@ -153,3 +153,14 @@ MISSING_DEPENDENCY / UNSUPPORTED_PLATFORM / UNVERIFIED）语义不变；新增�
   - CloakBrowser 本地 Chromium 回退 → 917 chars（stealth_binary=false）；nodriver → 1989 chars；crawlee/scrapy/mdream/autoscraper health 与实际 example.com 抓取 ok。
 - 新增两仓 `tests/test_android_crawler_bridges.py`（各 6 项，离线）：Scrapling 当前解释器检测、generic article 的 runtime 路径、curl_cffi 后端、crawl4ai 缓存发现与布局、CloakBrowser 本地 Chromium 查找、Xvfb 辅助函数。
 - 全量 pytest：AWR **2229 passed / 0 failed / 13 skipped**；DRL **3104 passed / 0 failed / 4 skipped**；候选 need READY 181/181、188/188（yt-dlp probe 回执过期需 `awr.py doctor --probe`）；候选入口 `--help` AWR 117/117、DRL 124/124。
+
+## 13. 2027-01-02：反爬运行时入仓（清单 + 自检/安装器）
+
+此前只在本机安装的四项现已纳入仓库管理。由于 Patchright Chromium 与 apt 包体积/平台限制，不把二进制塞进 Git；改为版本清单 + 可复现安装器：
+
+- `references/antibot-runtime.json`：固定 `xvfb`（Ubuntu 24.04 验证版本 2:21.1.12-1ubuntu1.9）、`nodriver==0.50.99`、`scrapper-tool==4.8.0`、`patchright==1.64.4` + Chromium revision `1248`。
+- `scripts/setup_antibot_runtimes.py`（registry 角色 `maintenance`）：
+  - `--check` / `--check --json`：只读校验，报告每项 `path/version/status`；
+  - `--install`：只装缺失或版本不符项（Linux 用 `apt-get install -y xvfb`，Python 用当前解释器 pip 装固定版本，浏览器用 `python -m patchright install chromium`），结束后重新自检。
+- 使用：`python -B scripts/setup_antibot_runtimes.py --check`；在新机器上先 `python -B scripts/setup_antibot_runtimes.py --install`。新增 `tests/test_antibot_runtime_setup.py`（清单固定版本、check 结构、install 命令含固定版本且跳过已存在项）。
+- 当前本机 `--check` 结果：4/4 ok（`/usr/bin/Xvfb`、nodriver 0.50.99、scrapper-tool 4.8.0、patchright-chromium 1248）。

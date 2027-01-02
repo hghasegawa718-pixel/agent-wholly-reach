@@ -137,6 +137,7 @@ python -B scripts/runtime/research_video_ytdlp.py --url "https://www.youtube.com
   - 登录墙：`curl-impersonate → Scrapling stealth → CloakBrowser → Crawl4AI → Jina`
   - 429 限流：`curl-impersonate → Jina → Wayback`
 - CLI 的 `fetch_with_bypass` 失败后会调用 `anti_bot_fetch`，结果写入回执 `bypass.anti_bot`（category/plan/attempts/via/text）；任一工具得到非墙正文即成功，不按平台硬编码。
+- 可选反爬运行时的本机维护：`python -B scripts/setup_antibot_runtimes.py --check`（只读）或 `--install`（xvfb / Patchright Chromium / nodriver / scrapper-tool，版本清单见 `references/antibot-runtime.json`）；缺失时相关层自动降级或被跳过。
 - 调研依据：Scrapling StealthyFetcher 官方文档称支持 Cloudflare Turnstile/Interstitial 自动求解；curl_cffi 官方 impersonate 文档用于 JA3/Akamai/TLS 指纹；Camoufox/CloakBrowser 类引擎级指纹修补适合 Turnstile/DataDome/PerimeterX 的浏览器级挑战。
 
 ### 通用反爬链真实验收（2026-01-02）

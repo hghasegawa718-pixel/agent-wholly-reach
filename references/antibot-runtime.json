@@ -1,0 +1,37 @@
+{
+  "schema": "antibot-runtime-v1",
+  "description": "Optional anti-bot runtime used by bypass_kernel's generic tool chain and the generic article browser tiers. Versions validated on DSH Go Android (linux/arm64, Ubuntu 24.04).",
+  "system_packages": [
+    {
+      "name": "xvfb",
+      "binary": "Xvfb",
+      "package": "xvfb",
+      "apt_version_validated": "2:21.1.12-1ubuntu1.9",
+      "purpose": "Private virtual display for headed Scrapling --solve-cloudflare on display-less Android/Linux hosts"
+    }
+  ],
+  "python_packages": [
+    {
+      "name": "nodriver",
+      "package": "nodriver",
+      "module": "nodriver",
+      "version": "0.50.99",
+      "purpose": "Optional sixth article tier (scripts/adapters/misc/research_nodriver.py)"
+    },
+    {
+      "name": "scrapper-tool",
+      "package": "scrapper-tool",
+      "module": "scrapper_tool",
+      "version": "4.8.0",
+      "purpose": "TLS-impersonation ladder for scripts/runtime/research_scraptool.py"
+    }
+  ],
+  "browser": {
+    "name": "patchright-chromium",
+    "package": "patchright",
+    "package_version": "1.64.4",
+    "chromium_revision": "1248",
+    "install_args": ["-m", "patchright", "install", "chromium"],
+    "purpose": "Chromium driven by Scrapling StealthySession and the headed Cloudflare solver"
+  }
+}

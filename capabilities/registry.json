@@ -20148,6 +20148,57 @@
       }
     },
     {
+      "path": "scripts/setup_antibot_runtimes.py",
+      "sha256": "8aff351218dd3dbeb48f716681203ab777436ef8d6fde583c60e60c5ad4399ea",
+      "scope": "root",
+      "role": "maintenance",
+      "purpose": "Inspect/install the optional anti-bot runtime (Xvfb, Patchright Chromium, nodriver, scrapper-tool).",
+      "trigger": "仅在安装、同步、维护或离线自检时使用",
+      "needs": [],
+      "requires": [
+        "maintenance-request"
+      ],
+      "target": [],
+      "verify": "--check validates pinned package versions, browser revision and Xvfb presence; --install fetches only missing items.",
+      "priority": 0,
+      "history": "not_tested",
+      "audit": null,
+      "facets": [
+        "maintenance"
+      ],
+      "category": "maintenance-scripts-setup-antibot-runtimes-py",
+      "input_modes": [
+        {
+          "name": "explicit-maintenance",
+          "requires": [
+            "maintenance-request"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "kind": "maintenance-report",
+          "schema": "maintenance.v1",
+          "locator": "stdout or output directory"
+        }
+      ],
+      "dependencies": {
+        "local_scripts": [],
+        "optional": []
+      },
+      "exclusive_group": null,
+      "exclude_facts": [],
+      "local_only": true,
+      "failure_branches": {
+        "input": "Controller blocks this stage and reports missing prerequisites.",
+        "boundary": "Preserve the failed stage and stop dependent controller stages.",
+        "runtime": "Fail the owning stage with exit code and typed error; no success receipt.",
+        "empty": "Report no stage output; do not advance the lifecycle.",
+        "partial": "Preserve partial artifacts and leave the stage uncommitted.",
+        "not_applicable": "This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow."
+      }
+    },
+    {
       "path": "scripts/tools/research_acquisition_gap.py",
       "sha256": "905b7075ac1503a75d0776d0fbb6b6d72f9cec4b0655f54f7991a52b66a62bd4",
       "scope": "tools",
