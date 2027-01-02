@@ -26,6 +26,8 @@ import datetime
 import hashlib
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -176,10 +178,30 @@ def run(args: argparse.Namespace) -> int:
             stop_reason = "PLATFORM_BLOCKED"
         elif pages and pages[-1].get("error"):
             stop_reason = str(pages[-1]["error"])
+    amap_fallback = None
+    if not places and any(p.get("challenge_detected") or p.get("error") for p in pages):
+        # Baidu Maps anti-bot / reCAPTCHA: switch to Amap browser search as an
+        # independent second source and keep its full receipt for cross-checking.
+        amap_dir = out / "amap-browser-fallback"
+        amap_script = Path(__file__).resolve().parents[1] / "amap" / "research_amap_search_browser.py"
+        try:
+            amap_dir.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.run(
+                [sys.executable, str(amap_script), "--query", args.query,
+                 "--output-dir", str(amap_dir), "--timeout", "90"],
+                capture_output=True, text=True, timeout=120)
+            marker_amap = amap_dir / "amap-search-result.json"
+            payload = json.loads(marker_amap.read_text(encoding="utf-8")) if marker_amap.exists() else {}
+            amap_fallback = {"route": "research_amap_search_browser.py", "returncode": proc.returncode,
+                             "status": payload.get("status"), "receipt": payload}
+        except Exception as exc:  # noqa: BLE001
+            amap_fallback = {"route": "research_amap_search_browser.py", "returncode": None,
+                             "error": type(exc).__name__}
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "query": args.query,
         "city": args.city, "city_code": city_code,
         "status": "ok" if places else "failed", "stop_reason": stop_reason, "pages": pages,
+        "amap_fallback": amap_fallback,
         "places": places, "places_returned": len(places),
         "comments": comments, "comments_returned": len(comments),
         "complete": False, "authentication": "none", "cookies_read": False,
