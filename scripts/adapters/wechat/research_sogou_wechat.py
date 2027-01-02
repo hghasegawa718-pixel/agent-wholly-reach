@@ -27,6 +27,8 @@ import hashlib
 import html
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 import urllib.request
@@ -278,6 +280,30 @@ def run(args: argparse.Namespace) -> int:
                         else "mp_weixin" if "mp.weixin.qq.com" in raw_location else "other",
                         "location_sha256": sha256(raw_location.encode("utf-8")),
                         "location_value_persisted": False}
+    fallback_meta = None
+    if not rows:
+        # Sogou captcha/antispider: automatically switch to Baidu's
+        # site:mp.weixin.qq.com public index in an isolated child output dir.
+        fallback_dir = out / "baidu-wechat-fallback"
+        fallback_meta = {"route": "baidu_wechat_search", "started": True}
+        try:
+            fallback_dir.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("research_wechat_search_baidu.py")),
+                 "--query", args.query, "--pages", str(min(max(args.pages, 1), 10)),
+                 "--timeout", str(args.timeout), "--resolve", "0", "--output-dir", str(fallback_dir)],
+                capture_output=True, text=True, timeout=args.timeout + 20)
+            marker = fallback_dir / "wechat-search-baidu-result.json"
+            data = json.loads(marker.read_text(encoding="utf-8")) if marker.exists() else {}
+            fallback_rows = data.get("results") or []
+            if fallback_rows:
+                rows = fallback_rows
+                last_route = "public Baidu site:mp.weixin.qq.com index"
+                fallback_meta.update(ok=True, rows=len(fallback_rows), status=data.get("status"))
+            else:
+                fallback_meta.update(ok=False, rows=0, status=data.get("status"), returncode=proc.returncode)
+        except Exception as exc:  # noqa: BLE001
+            fallback_meta.update(ok=False, error=type(exc).__name__)
     stop_reason = None
     if not rows:
         if any(p.get("challenge_detected") for p in pages):
@@ -288,7 +314,7 @@ def run(args: argparse.Namespace) -> int:
         "schema": SCHEMA, "retrieved_at": utc_now(), "query": args.query,
         "status": "ok" if rows else "failed", "source": "Sogou WeChat public web index",
         "route": last_route, "pages": pages, "results": rows, "results_returned": len(rows),
-        "stop_reason": stop_reason,
+        "stop_reason": stop_reason, "fallback": fallback_meta,
         "redirect_boundary": boundary, "complete": False,
         "authentication": "none", "cookies_read": False, "credential_values_persisted": False,
         "automatic_retries": 0,

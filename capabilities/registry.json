@@ -12379,7 +12379,7 @@
     },
     {
       "path": "scripts/adapters/wechat/research_sogou_wechat.py",
-      "sha256": "8099d13f41313ccfc7f6c69e72dac074c2815059d9ee389471919e745793601d",
+      "sha256": "5629ce34cb2135d7395c38ebd58509c40c243038993076d0518781100f8fb84e",
       "scope": "wechat",
       "role": "candidate",
       "purpose": "发现候选 · sogou_wechat",
