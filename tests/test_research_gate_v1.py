@@ -58,8 +58,8 @@ def _audit(task: Path, *, verdict="pass", findings=None, open_gaps=None, fresh=F
 def test_reread_receipt_reads_full_skill_and_detects_stale(tmp_path):
     skill = tmp_path / "SKILL.md"
     skill.write_text(
-        "# skill\n\n## 每轮执行流程与分支处置\n\n### 第 0 步\nrule one\n\n"
-        "### 重点情况：豆瓣 IP 风控\n\ncheck exit ip\n\n## next\n\nother\n",
+        "# skill\n\n## 硬性流程\n\n### 第 0 步\nrule one\n\n"
+        "## 反爬与多源调度\n\ncheck exit ip\n\n## next\n\nother\n",
         encoding="utf-8",
     )
     receipt = rg.make_reread_receipt(skill, None, "R7")
@@ -67,7 +67,7 @@ def test_reread_receipt_reads_full_skill_and_detects_stale(tmp_path):
     rg._write_json(p, receipt)
     assert rg.check_reread_receipt(p, skill)["ok"] is True
     assert receipt["full_read"] is True
-    assert set(receipt["sections"]) == {"workflow", "douban_ip"}
+    assert set(receipt["sections"]) == {"workflow", "anti_crawl"}
     skill.write_text(skill.read_text(encoding="utf-8") + "\nchanged\n", encoding="utf-8")
     assert rg.check_reread_receipt(p, skill)["ok"] is False
 

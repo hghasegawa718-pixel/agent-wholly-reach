@@ -20506,7 +20506,7 @@
     },
     {
       "path": "scripts/tools/research_gate.py",
-      "sha256": "99f8a39aeabcf5bc5ffb282f616e9327eb13700a74706445990b6a0987c6581d",
+      "sha256": "f9368e603d0e83cf3258e72646f5a2926cf93e338c6cac6d3e9491f49b8a0f9f",
       "scope": "tools",
       "role": "review",
       "purpose": "访问或专项边界登记 · gate",

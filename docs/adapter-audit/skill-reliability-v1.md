@@ -18,7 +18,7 @@ python scripts/drl.py gate reread --round R1 --out receipts/reread-r1.json
 python scripts/drl.py gate reread-check --receipt receipts/reread-r1.json
 ```
 
-`reread` 完整读取 `SKILL.md` 并记录 whole-file SHA、`workflow` 章节 SHA、`重点情况：豆瓣 IP 风控` 章节 SHA、ROLES SHA、时间、随机 nonce。只写一行 `SKILL_REREAD=true` 不再算完成。SKILL 变更后旧 receipt 变为 `REREAD_STALE_SKILL_HASH`。
+`reread` 完整读取 `SKILL.md` 并记录 whole-file SHA、`workflow`（`## 硬性流程`）章节 SHA、`anti_crawl`（`## 反爬与多源调度`）章节 SHA、ROLES SHA、时间、随机 nonce。只写一行 `SKILL_REREAD=true` 不再算完成。SKILL 变更后旧 receipt 变为 `REREAD_STALE_SKILL_HASH`。
 
 ## 2. 红队盲审 prompt / canonical audit
 
