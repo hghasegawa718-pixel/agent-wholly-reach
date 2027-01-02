@@ -76,6 +76,16 @@ def run(args: argparse.Namespace) -> int:
     opener = build_opener(*handlers)
     visitor, visit_error = ajax_visitor_bootstrap(opener, args.timeout)
     if not visitor:
+        # A fresh anonymous cookie jar + short backoff often clears a transient
+        # visitor bootstrap failure before declaring the route blocked.
+        import time as _time
+        for _attempt in range(2):
+            _time.sleep(0.6 * (_attempt + 1))
+            opener = build_opener(*handlers)
+            visitor, visit_error = ajax_visitor_bootstrap(opener, args.timeout)
+            if visitor:
+                break
+    if not visitor:
         marker.write_text(json.dumps({"schema": SCHEMA, "status": "failed",
             "error": "visitor_bootstrap_failed", "detail": str(visit_error)[:300],
             "complete": False}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

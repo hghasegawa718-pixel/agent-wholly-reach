@@ -13397,7 +13397,7 @@
     },
     {
       "path": "scripts/adapters/weibo/research_weibo_pc_search.py",
-      "sha256": "6bd723093c2607b16cad5ad50dd25f55d60edced6c89b1bfb343a8752daf64e8",
+      "sha256": "836840c51b85222ef829ad621160de24f31cec59b1a52fe89747e28afe90660c",
       "scope": "weibo",
       "role": "manual",
       "purpose": "公开列表待核 · weibo_pc_search",
