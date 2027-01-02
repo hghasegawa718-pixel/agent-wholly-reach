@@ -1,27 +1,30 @@
 ---
-name: agent-wholly-reach
-description: "只读公开内容获取与检索。用于按关键词找候选、按链接读取帖子或职位、获取公开评论与字幕、分析本地资料、导出结果，或排查 AWR 路由。平台原生优先，允许公开索引兜底并区分来源；需要研究、事实核查或正式报告时交给 deep-research-loop。"
+name: deep-research-loop
+description: "深度研究、技术综述、事实核查、尽调、舆情和公开史料溯源。新研究先确认模式，续案先 status；建案后按工作台 workflow 取证、复核、独立盲审与发布。普通链接查阅转 agent-wholly-reach；技能维护不建案。"
 ---
 
-# Agent Wholly Reach｜只读获取
+# Deep Research Loop｜研究工作台
 
-先辨认用户要的是**找链接、读原文、取评论、取字幕，还是分析已有材料**。只执行所需动作。单次查阅不建研究案卷；作为 DRL 上游时只提供候选和回执，不签发研究结论。
+先分流：只找链接、读帖或导出公开数据用 AWR。排错、审计和维护不建案。形成研究结论、比较或正式报告时走以下工作台，不用旧版文件案卷替代。
 
 ## 每轮执行流程与分支处置
 
 > **强制第 0 步（工作流闸门）**：每个新会话、每个新任务以及宿主/依赖发生任何变化后，执行业务命令前**必须先运行 `python -B awr.py doctor`**（DRL 也可运行 `python -B scripts/drl.py preflight`）。`doctor` 只读诊断，检查输出中的 `ok`、`source`、`detail` 与 `fetch_latest`。只要任一 `required_for` 项为 `ok=false` 或版本/模块健康检查失败，就必须停止业务动作：向用户说明失败项，由 agent 按当前 OS+CPU 从 `fetch_latest` 上游拉取最新原生版，核对来源/摘要后安装到本机，再次运行 `doctor` 直至全部通过。`doctor`/`version`/`locate` 等只读诊断可先行，其余 CLI 业务命令会被入口 preflight 以 `PREFLIGHT_REQUIRED` 阻止；不得绕过闸门、不得把缺失依赖当空结果、不得重复用旧运行结果。通用运行时由 agent 在本机获取，不打包进 skill；Whisper、固定摘要 yt-dlp 等专用资产可由包内提供。 DSH Go 本机模式下命令实际运行在其内置 Ubuntu rootfs（aarch64 glibc，经 tawcroot/PRoot），`doctor` 的 `host` 是 `linux/arm64`、`runtime.kind` 是 `dsh-go-local-rootfs`；按 linux/arm64 取证与选包，不得写成 android 或 termux。
 
-1. 从技能根运行下方预检。脚本缺失、哈希异常或合同不符时先定位差异，不自动更新登记。已有回执先核平台、动作、对象、时间和来源，适用时离线处理。
-2. 用 `list` 查需求名，`plan` 只传输入类型；按 `next_steps` 选当前无依赖缺口的一批，按 `show` 复核输入、依赖、失败分支和验收字段。同一互斥组一次只选一个。没有候选时报告缺什么，不能猜账号或参数。
-3. 关键词先选站内检索。允许公开索引补充时使用 `union` 或显式 `index`；精确用户名用 `profile`，不要算作关键词结果。已知链接直接读对象，不先搜一遍。只需源站时，不用跨平台 `find` 替代 `direct`。
-4. 给每次调用分配新输出目录，保留原始回执。按稳定 ID 或规范 URL 去重，保留 `sources`、`field_sources`、`alternates`；同名账号不得自动合并。结果够用就停止。
-5. 交付时写清查询条件、来源、实际返回数、限制和原链接。`ok` 只表示可能有可用行，不能覆盖 `partial`、`boundary` 和 `stop_reason`。`complete=false` 不是全量。字段缺失记未知，不填 0。
+1. **开工。** 新研究未指定模式时，询问并等待用户选择 `forensic` 法证核查、`academic-tech` 学术技术、`due-diligence` 尽调、`opinion-quant` 舆情定量，可组合；公开史料追踪可加 `detective`。已明确则沿用，换模式需确认。`task_open` 后保存任务 ID、模式和范围。续案、恢复或压缩上下文后先 `status`，不重建案卷。
+2. **看工作台指令。** 每步读 `workflow.output`、`action`、`gaps`、`stop_count`。`progress_only` 只报进度，`review_only` 只审稿。缺字段、报错或版本冲突不发布。只按当前任务的 `release_verified_bundle` 交付；聊天结论、表格、排名和附件均受同一约束。
+3. **取证。** 用 `search` 找线索；`investigate` 之前区分 `required` 与 `exploratory`，默认必需。用 `source_read` 核正文、日期、对象与上下文。必要时 `artifact_submit` 提交明确绑定对象的本地原件。公开索引可兜底找链接，不替代原件，也不证明匿名站内检索成功。
+4. **写作。** 必需缺口清零、证据足够后 `article_write` → `ground`。主张绑定来源、原句和定位，列竞争解释、反证、局限及模式要求。未到 `review_ready=true` 不送审。
+5. **独立盲审。** 自动用 `controlled-review`，或分步 `review_request` → `review_bind` → 独立审稿会话 `review_read` → `review_submit` → 主角色 `status` → `publish`。二选一，不重复申请票据。不得自签、猜会话 ID 或让旧审稿人冒充新盲审。退修先补原件或反证，按 finding 逐条记录处理，升版重跑 `ground` 并重新送审。
+6. **发布。** 最后核对当前版本 `publish` 或等价受控 `--bundle` 结果：`completed=true`、`seal_accepted=true`、`delivery_blocked=false`，同时具备 md、docx、verification 并核验文件。仅发该包，不另写未审答案；审稿通过、导出成功和退出码 0 均不等于发布。没有独立审稿条件时保持待审。
 
 ### 重点情况：豆瓣 IP 风控
 
-登录、验证码、权限拒绝、限流和付费提示均停止该对象的联网访问，保留原因和此前取得的结果。豆瓣 `need_permission` 不是内容不存在，也不能据此判定整个站点失效。不要切换出口、身份或读取个人浏览器配置。此规则同样适用于其他平台。
+豆瓣 `need_permission`、平台登录页、验证、拒绝、限流或付费提示不等于没有内容。停止该对象的网络访问，保留失败回执。`stop_urls`、`network_stop_urls` 中的对象不得改别名重试；不更换身份或出口。已存原件可以离线核验。探索失败不自动阻断其他取件，必需缺口不能用索引摘要或降低等级消除。
 
 ## 脚本选路：每个对象先查合同，再执行
+
+本节只约束研究中的取件和分析选路，不取代 `task_open`、`status`、受控审稿或发布。已建案以工作台允许的动作为先。
 
 **硬性步骤**：每次选择获取或分析脚本，先在当前技能根运行 `python -B capabilities/plan.py route --text "任务短句"`，或对已经明确的对象使用结构化 `plan`。CLI 每次加载本仓登记并审计；审计失败就停。不得从记忆、文件名或其他仓库的结果直接调用业务脚本。以下命令只生成计划，绝不联网。
 
@@ -48,30 +51,14 @@ python -B capabilities/plan.py plan --platform xiaohongshu --object note --need 
 
 **按需查表**：遇别名歧义、多动作、跨站、失败或回执补齐，先读[路由及重规划手册](capabilities/ROUTING.md)对应段。来源与重试规则见[共享工作流](docs/adapter-audit/current/workflow.md)。
 
-## 入口与示例
+## 取件与回合约束
 
-在技能根执行。Windows 用 PowerShell；无安装环境先确认依赖，禁止静默安装。示例目录仅用一次。
-
-```powershell
-$env:AWR_BYPASS='0'; $env:AWR_NO_ESCALATE='1'; $env:AWR_NO_SIGN_REPLAY='1'
-python -B capabilities/plan.py audit
-python -B capabilities/plan.py list
-python -B capabilities/plan.py plan --platform bilibili --object video --need roots danmaku --have url cid
-python -B capabilities/plan.py show --path scripts/adapters/x/research_x_union.py
-python -B awr.py locate
-```
-
-| 目标 | 入口 | 核验重点 |
-|---|---|---|
-| 公开关键词发现 | `python -B awr.py find NASA --platforms instagram --limit 5` | 限定平台；看 `platforms_summary`，不是原文 |
-| 已知公开链接 | `python -B awr.py get https://www.v2ex.com/member/Livid --no-bypass --no-escalate --sign-replay off` | URL、作者、对象类型、正文是否实际取得 |
-| X 时间线 | `python -B scripts/adapters/x/research_x_union.py --action tweets --username NASA --source direct --output-dir out/x1` | `syndication_profile`、作者、日期；镜像另计 |
-| Instagram 账号发现 | `python -B scripts/adapters/instagram/research_instagram_union.py --action search --query nasa --source union --output-dir out/ig1` | `native_rows` 与 `exact_rows` 分开；看来源字段 |
-| 小红书笔记发现 | `python -B scripts/adapters/xhs/research_xhs_union.py --action search --query Python --source union --output-dir out/xhs1` | 排除壳页；索引只给笔记候选 |
-| LinkedIn 职位 | `python -B scripts/adapters/linkedin/research_linkedin_jobs.py --query Python --location London --source direct --output-dir out/jobs1` | 职位编号、公司、地区；列表不是职位全文 |
-| V2EX | `python -B scripts/adapters/v2ex/research_v2ex.py --user Livid --output-dir out/v1` | `--user` 是资料；`--username` 是发帖列表 |
-
-视频搜索、详情、单轨字幕、评论和媒体本体分开请求。`--deep` 含义取决于路由；小红书评论按一级计数。仅凭封面、标题或字幕，不能声称已观看视频。历史资料仅在适配器支持时用 `--source local --include-receipt PATH`，不计本次联网成功。
+- 从技能根运行 `python -B scripts/drl.py harness` 查看接入方式。MCP 用 `python -B scripts/drl.py cworkbench`；无 MCP 时用 `python -B scripts/drl.py cworkbench --call status --payload -`，标准输入传当前案卷 JSON。Windows 可用 `./drl.ps1`。工作台状态与密钥留在受控目录，禁止手改回执或签发结果。
+- 每轮先回读本文件；记录规则版本、对象、所需证据、预算、停止条件。规则变化导致 `RULES_CHANGED_RESTART_ROUND` 时先核 `status`，无在审任务再按指示 `restart_round`，保留同案历史。不要将旧规则回执当成当前放行。
+- `investigate` 每批 2–8 个不同公开 HTTPS 原件，至少一个 `web` 和一个真实 `primary` 或 `platform`。预检失败按 `issues[].source_number` 修输入。首次 `FETCH_INCOMPLETE`、`notify_user_now=true` 或审稿复取失败时，先向用户报告案号、失败数/总数、失败来源及原因、归档数和下一步，再继续。`coverage.gaps` 决定实际缺口。
+- 显式 `search.plan.awr` 只接收符合合同的成功回执（1–40 条）；仅投影 URL 和标题，记 `external_unverified`、`evidence=false`。`partial`、受阻或混有停止来源的回执不得通过删字段改为成功。后续绑定 `candidate_id` 和原 URL，完成真实取件才能作为证据。
+- `ground.packet` 按[研究回合合同](docs/research-rounds.md)提交逐句主张、真实引用、至少两个不同来源、3–5 个竞争假说、反证、信息增益与 `mode_evidence`。数值须可复算；同名实体逐跳核实；视频原件、画面和音轨按所需证据分别验证。只有摘要就明确限度。
+- 不能继续时只交接案号、轮次、版本、阶段、有效原件、缺口、失败码及下一步。附工作台实际提供的入口，不猜地址。区分工作台封签与宿主端到端保证。
 
 ## 跨平台运行时与视频工具
 
@@ -93,6 +80,32 @@ python -B scripts/runtime/research_video_ytdlp.py --url "https://www.youtube.com
 
 ## 结构与维护
 
-- `awr.py` / `awr.ps1` → `agent_wholly_reach/` 路由与信封 → `scripts/adapters/` 平台动作 → `scripts/runtime/` 共享组件。`scripts/tools/`、`scripts/engine/` 按合同调用；`vendor/`、`assets/` 和 `tests/` 不参与业务选路。
-- [来源与失败处理](docs/adapter-audit/current/workflow.md) · [信封与字段](AGENT_CONTRACT.md) · [逐脚本目录](capabilities/SCRIPT_CATALOG.md) · [规划器合同](capabilities/README.md)。历史稿件材料仅参考[长文回退说明](references/self-written-longform-fallback-1.6.375.md)，不授予发布权限。
-- 本文件定义执行约束，不保证旧 CLI 默认参数与之相同。严格匿名任务优先用已核实的公开适配器。遗留诊断、授权、升级和维护入口不自动执行。共享脚本在 DRL 修改后定向同步，AWR 独有代码单独维护。
+`drl.ps1` → `scripts/drl.py` → 工作台与 `scripts/tools/`；`scripts/engine/` 负责专项分析，`scripts/adapters/` 负责来源，`scripts/runtime/` 提供共用实现。`vendor/`、`assets/`、`tests/` 分属依赖、材料、测试，不从中挑业务入口。
+
+```powershell
+python -B capabilities/plan.py audit
+python -B capabilities/plan.py list
+python -B capabilities/plan.py plan --platform bilibili --object video --need roots danmaku --have url cid
+python -B capabilities/plan.py catalog --catalog-check
+python -B scripts/sync_roots.py --check
+```
+
+[来源和失败分支](docs/adapter-audit/current/workflow.md) · [逐脚本索引](capabilities/SCRIPT_CATALOG.md) · [脚本规划合同](capabilities/README.md) · [历史长文回退说明](references/self-written-longform-fallback-1.6.375.md)。历史资料只供参考，不更改当前工作台流程。共享适配器以 DRL 为源，定向同步；不覆盖 AWR 本地例外。
+
+## 反爬绕过与多源调度（强制）
+
+- 任何平台返回 `PLATFORM_BLOCKED`、`LOGIN_REQUIRED`、验证码、限流、空壳/风控页时，**不得直接放弃该对象**；记录边界后继续尝试：匿名访客 Cookie、完整浏览器头、移动端/嵌入页、多客户端协议、公开索引、归档镜像、渲染代理、浏览器渲染、内置爬虫脚本及二手数据源。只有所有路线均失败才输出最终 `stop_reason`，保留已有结果为 partial。
+- 已接线的自动回退：
+  - Bilibili 搜索：WBI + 匿名 `buvid3/buvid4` + 搜索页 Referer，`/wbi/search/type` 返回 `-412` 时降级 `/wbi/search/all/v2`。
+  - YouTube 视频：桌面 Chrome UA 读取 watch 页；登录/机器人墙时回退 `yt-dlp` 多客户端 `web_embedded,tv_embedded,android_vr` 取完整元数据。
+  - 雪球行情：Tencent 被验证码/登录/安全验证拦截时自动切换 Sina `hq.sinajs.cn` 行情源。
+  - 搜狗微信：验证码/反爬时切百度微信搜索与 `wechat_search_multi` 公共索引。
+  - 百度贴吧：aiotieba 风控/登录时回退 `research_visible_tieba.py` HTML 路线。
+  - 百度地图：reCAPTCHA/风控时切换 Amap 浏览搜索交叉取证。
+  - 微博 PC 搜索：visitor bootstrap 失败时重试，并继续走移动端/轻量/Jina/会话深翻路线。
+  - 大众点评搜索：360 被挡时自动切 Yahoo 第二索引。
+  - Instagram 搜索：Yahoo 被挡时自动切 360 第二索引。
+  - union/scoped runner：单个 provider 的 Stop 只记录该 provider，不再 `break` 后续索引/镜像；Reddit 主源被墙仍走 Arctic Shift 与 `web_public`。
+- 调度器 `target` 读取模式同样会运行 router 推荐的平台适配器；边界只记录到路由状态，不作为跳过剩余路线的理由。
+- 不因“未登录/未授权”而伪造成功：使用匿名或绕过路线得到的结果按实际来源标注；只有确认无更多可用回退时才标最终边界。
+

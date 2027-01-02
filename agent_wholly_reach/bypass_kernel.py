@@ -1710,8 +1710,12 @@ def _static_chain(key: str) -> tuple[list[dict], bool]:
                            "正文适配器：文章 HTML → 标题/作者/正文/发布时间", ("text",)),
             _adapter_route("wechat_search_sogou", "research_sogou_wechat.py",
                            ("research_wechat_message_digest.py",),
-                           "搜狗微信关键词检索（research_wechat_search_baidu.py 不在包内，已降级）",
-                           ("search", "text")),
+                           "搜狗微信关键词检索；验证码/反爬时下游切百度微信与公共索引", ("search", "text")),
+            _adapter_route("wechat_search_baidu", "research_wechat_search_baidu.py",
+                           ("research_wechat_search.py",),
+                           "百度微信搜索：搜狗验证码时切换第二搜索源", ("search", "text")),
+            _adapter_route("wechat_search_multi", "research_wechat_search_multi.py",
+                           (), "微信多引擎公共索引汇总（sogou/百度/bing 交叉回退）", ("search", "text")),
             _adapter_route("wechat_index_body", "research_wechat_index_body.py",
                            ("research_wechat_mp_article.py",),
                            "索引页/正文兜底（缓存页与镜像正文）", ("text",)),
@@ -1818,6 +1822,27 @@ def _static_chain(key: str) -> tuple[list[dict], bool]:
                    "嵌入播放页，绕过主站未登录/consent 拦截读取视频信息", ("text",)),
             _route("youtube_jina", "mirror", "https://r.jina.ai/{url}",
                    "Jina 渲染代理读取被登录墙拦住的主站页面", ("text",)),
+        ],
+        "tieba": [
+            _adapter_route("tieba_aiotieba", "research_tieba_aiotieba.py", (), "贴吧公开 JSON 主路线", ("text", "search")),
+            _adapter_route("tieba_visible_html", "research_visible_tieba.py", (), "贴吧被风控/需登录时回退可见 HTML 帖子", ("text", "search")),
+            _route("tieba_jina", "mirror", "https://r.jina.ai/{url}", "贴吧页面渲染镜像", ("text",)),
+        ],
+        "baidu_map": [
+            _adapter_route("baidu_map_places", "research_baidu_map_places.py", (), "百度地图 POI 主路线", ("text", "search")),
+            _adapter_route("amap_search_browser", "research_amap_search_browser.py", (), "reCAPTCHA/风控时切换高德地图 POI 浏览搜索交叉取证", ("text", "search")),
+            _adapter_route("baidu_map_comments", "research_baidu_map_comments.py", (), "百度地图评论回退", ("comments",)),
+        ],
+        "instagram": [
+            _adapter_route("instagram_search", "research_instagram_search.py", (), "Instagram 公共索引搜索（Yahoo 被挡时自动切换 360）", ("search",)),
+            _adapter_route("instagram_ssr_comments", "research_instagram_ssr_comments.py", (), "Instagram SSR/浏览器渲染回退", ("text", "comments")),
+        ],
+        "dianping": [
+            _adapter_route("dianping_search", "research_dianping_search.py", (), "点评公共索引搜索（360 被挡时自动切换 Yahoo）", ("search",)),
+            _adapter_route("dianping_shop", "research_dianping_shop.py", (), "点评公开 shop.bin 页面回退", ("text",)),
+        ],
+        "xueqiu": [
+            _adapter_route("xueqiu_public", "research_xueqiu.py", (), "行情/搜索主路线（Tencent 被挡时自动回退新浪行情）", ("text", "search")),
         ],
     }
 
