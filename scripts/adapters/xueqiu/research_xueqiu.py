@@ -150,10 +150,10 @@ class _StockStop(Exception):
     """Terminal receipt code; never include server text or proxy details."""
 
 
-def _stock_item(kind: str, symbol: str, name: str, **fields) -> dict:
+def _stock_item(kind: str, symbol: str, name: str, *, via: str = "tencent", **fields) -> dict:
     raw = {"symbol": symbol, "name": name, **fields}
     return {"id": symbol, "kind": kind, "title": f"{name} ({symbol})",
-            "url": f"https://xueqiu.com/S/{symbol}", "via": "tencent",
+            "url": f"https://xueqiu.com/S/{symbol}", "via": via,
             "text": json.dumps(raw, ensure_ascii=False), "raw": raw}
 
 
@@ -175,6 +175,27 @@ def _tencent_quote(code: str, timeout: float, proxy: str) -> dict:
             extra.update(market_capital=f[45], market_capital_unit="亿元")
     return _stock_item("quote", symbol, f[1], current=f[3], last_close=f[4], open=f[5],
                        time=f[30], chg=f[31], percent=f[32], high=f[33], low=f[34], **extra)
+
+
+def _sina_quote(code: str, timeout: float, proxy: str) -> dict:
+    """Alternate public quote source when Tencent answers a captcha/denial page."""
+    proxies = {"https": proxy} if proxy else {}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler(proxies), _NoRedirect())
+    req = urllib.request.Request(f"https://hq.sinajs.cn/list={code}", headers={
+        "User-Agent": UA, "Referer": "https://finance.sina.com.cn/"})
+    with opener.open(req, timeout=timeout) as response:
+        body = response.read(2_000_000).decode("gbk", errors="replace")
+    match = re.search(r'="([^"]*)"', body)
+    if not match:
+        raise _StockStop("UPSTREAM_BROKEN")
+    f = match.group(1).split(",")
+    if len(f) < 32 or not f[0]:
+        raise _StockStop("NOT_FOUND")
+    symbol = _xueqiu_symbol(code[:2], code[2:])
+    if not symbol:
+        raise _StockStop("UPSTREAM_BROKEN")
+    return _stock_item("quote", symbol, f[0], via="sina", current=f[3], last_close=f[2], open=f[1],
+                       high=f[4], low=f[5], volume=f[8], volume_unit="股", time=f"{f[30]} {f[31]}")
 
 
 def _tencent_search(query: str, limit: int, timeout: float, proxy: str) -> list[dict]:
@@ -217,8 +238,19 @@ def _public_stocks(args) -> tuple[list[dict], str | None]:
         else:
             if args.query or (args.url and args.symbol):
                 return [], "BAD_INPUT"
+            last_error = None
             for code in _quote_codes(args):
-                items.append(_tencent_quote(code, args.timeout, args.proxy))
+                try:
+                    items.append(_tencent_quote(code, args.timeout, args.proxy))
+                except _StockStop as exc:
+                    last_error = exc
+                    try:
+                        items.append(_sina_quote(code, args.timeout, args.proxy))
+                    except Exception:
+                        if not items:
+                            raise exc
+            if not items and last_error:
+                raise last_error
     except _StockStop as exc:
         return items, str(exc)
     except urllib.error.HTTPError as exc:

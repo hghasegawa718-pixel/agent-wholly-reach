@@ -15489,7 +15489,7 @@
     },
     {
       "path": "scripts/adapters/xueqiu/research_xueqiu.py",
-      "sha256": "021ef01de8df90a6293110c78e0e58270759864dd502aaba507e813f0f648a53",
+      "sha256": "7fce4e4fe469786998f9cae8ee3e30ae29e1621a9d4589a4de39a53ef2905a02",
       "scope": "xueqiu",
       "role": "candidate",
       "purpose": "腾讯公开行情快照与证券检索，不是雪球社区内容",
