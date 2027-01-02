@@ -258,7 +258,7 @@ PARENTS={'replies':('roots',),'merge':('roots','replies'),'sample':('roots','rep
 
 
 def scopes(data):
-    return {'generic'}|{c['scope'] for c in data['cards'] if c['scope']!='*' and (c['role'] in ('manual','candidate') or c['path'].startswith('scripts/adapters/'))}
+    return {'generic'}|{c['scope'] for c in data['cards'] if c['scope']!='*' and (c['role'] in ('manual','candidate') or (c['path'].startswith('scripts/adapters/') and c['role']!='support'))}
 
 
 def ordered(lanes):

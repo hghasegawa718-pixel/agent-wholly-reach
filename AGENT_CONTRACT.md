@@ -53,6 +53,7 @@ agent 可只读 JSON 的 status，退出码供 shell 编排。
 | `walls` | `awr-walls-v1` / `awr-walls-compact-v1` | — | walls[]: platform, status, reliability |
 | `channels` | `awr-channels-v1` / `awr-channels-compact-v1` | — | channels[]: name, level, actions, script |
 | `version` | `awr-version-v1` | — | version 字符串 |
+| 宿主受限（仅诊断） | `awr-runtime-v1` | — | error.code=UNSUPPORTED_PLATFORM；只允许离线诊断与路由 |
 | `contract` | `awr-contract-v1` | — | 本契约的机器可读版本；`commands` 是 命令名→{schema,item_kind,flags,note} 映射，`common_fields` 恒有、`conditional_fields` 按需 |
 | `resolve` | `awr-resolve-v1` | — | URL→platform/channel/routes，零网络开销 |
 | `platforms` | `awr-platforms-v1` | — | 全部支持的 30+ 社媒平台与 3.0 一手源/定量领域 |

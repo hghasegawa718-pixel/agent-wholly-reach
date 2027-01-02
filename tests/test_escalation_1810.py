@@ -130,6 +130,8 @@ def wired(monkeypatch):
     monkeypatch.setattr(cli.routes, "chain_for", lambda platform: [_FakeRoute()])
     monkeypatch.setattr(cli, "_channel_or_script", lambda token: ("fake.py", "fake"))
     monkeypatch.setattr(cli, "_supports", lambda script, flag: False)
+    monkeypatch.setattr(cli, "assess_script", lambda *a, **k: {
+        "status": "READY", "reason": "test fixture", "missing": [], "evidence": []})
 
     def _run_script(script, argv, **kwargs):
         return {"ok": False, "script": script,

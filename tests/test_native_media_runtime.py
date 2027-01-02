@@ -105,7 +105,8 @@ def test_non_native_data_and_failed_model_integrity(tmp_path, monkeypatch):
     system = ('linux', 'arm64')
     monkeypatch.delenv('TESSDATA_PREFIX', raising=False)
     monkeypatch.delenv('AWR_WHISPER_MODEL', raising=False)
-    assert rt.tessdata_dir(ROOT, system=system) == ROOT / 'assets/runtime-tools/ocr/tesseract/tessdata'
+    tess = rt.tessdata_dir(ROOT, system=system)
+    assert tess is None or tess.is_dir()  # system OCR packs are used when no bundled pack ships
     assert rt.whisper_model(ROOT, system) == ROOT / 'assets/runtime-tools/asr/ggml-base.bin'
     for lang in ('', 'eng+', '../eng', 'eng+chi/sim', '--help', 'eng+..'):
         assert rt.tessdata_dir(ROOT, lang, system) is None

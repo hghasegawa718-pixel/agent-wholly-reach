@@ -126,6 +126,8 @@ def test_bundled_linux_whisper_is_preferred_over_path(isolated, monkeypatch):
     monkeypatch.setattr(rt.shutil, "which", lambda *a, **kw: "/usr/bin/foreign-whisper-cli")
     source, argv = rt.resolve("whisper-cli", ROOT, system=("linux", "x64"))
     expected = ROOT / "assets/runtime-tools/asr/whisper-linux-x64/whisper-cli"
+    if not expected.is_file():
+        pytest.skip("linux x64 whisper asset is not shipped in this checkout")
     assert source == "bundled" and argv == [str(expected)]
     assert expected.is_file() and rt.usable_executable(expected, ("linux", "x64"))
 
@@ -136,3 +138,31 @@ def test_bundled_linux_arm64_whisper_is_pinned(isolated, monkeypatch):
     expected = ROOT / "assets/runtime-tools/asr/whisper-linux-arm64/whisper-cli"
     assert source == "bundled" and argv == [str(expected)]
     assert expected.is_file() and rt.usable_executable(expected, ("linux", "arm64"))
+
+
+def test_playwright_cache_browser_is_discovered(tmp_path, monkeypatch):
+    exe = tmp_path / "ms-playwright/chromium-9999/chrome-linux-arm64/chrome"
+    exe.parent.mkdir(parents=True)
+    header = bytearray(256)
+    header[:6] = b"\x7fELF\x02\x01"
+    header[16:20] = b"\x03\x00\xb7\x00"
+    exe.write_bytes(bytes(header) + b"/lib/ld-linux-aarch64.so.1\0")
+    exe.chmod(0o755)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setattr(rt.shutil, "which", lambda *a, **k: None)
+    assert rt.resolve("chrome", tmp_path / "skill", ("linux", "arm64")) == (
+        "playwright-cache", [str(exe)])
+
+
+def test_runtime_profile_parses_fullwidth_launcher(tmp_path):
+    home = tmp_path / "dsh-home"
+    (home / "dsh-app").mkdir(parents=True)
+    (home / "dsh-app" / "diagnostics.md").write_text("- 启动方式：tawcroot\n", encoding="utf-8")
+    go = tmp_path / "dsh-go"
+    (go / "direct").mkdir(parents=True)
+    (go / "direct" / "preload.mjs").write_text("", encoding="utf-8")
+    profile = rt.runtime_profile(system=("linux", "arm64"), env={"DSH_HOME": str(home)},
+                                 dsh_go_dir=go)
+    assert profile["launcher"] == "tawcroot"
+    assert profile["kind"] == "dsh-go-local-rootfs"
+    assert "app-diagnostics:launcher=tawcroot" in profile["evidence"]

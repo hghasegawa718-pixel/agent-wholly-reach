@@ -1,0 +1,103 @@
+# Android / DSH Go 兼容适配说明（2027-01-02）
+
+本文件记录对 Deep Research Loop（DRL）与 Agent Wholly Reach（AWR）两个技能仓
+做的 Android / DSH Go 手机端兼容适配。目标运行环境是 **DSH Go 手机 App 内置的
+Ubuntu rootfs**，不是 Android bionic，也不是 Termux。
+
+## 0. 实测运行环境
+
+| 项 | 值 |
+|---|---|
+| App | DSH Go 2.3.2（Android 17 / arm64-v8a，Redmi 2510DRK44C） |
+| 内置运行时 | r17-dsh0.3.0-rc.2-node24.22.3-ubuntu24.04.5 |
+| 启动方式 | tawcroot（PRoot 类用户态兼容层） |
+| 内层系统 | Ubuntu 24.04.5 LTS，aarch64，glibc 2.39 |
+| Python | 3.12.15，`sys.platform=linux`，`platform.machine()=aarch64` |
+| Node / 媒体 / OCR | Node 24.22.3，FFmpeg 6.1.1，Tesseract 5.3.4（chi_sim+eng+osd） |
+| 关键环境 | `DSH_HOME=/root/.dsh`、`DSH_SHELL=1`、`/opt/dsh-go`、`NODE_OPTIONS` 含 proot-dns |
+
+`portable_runtime.host()` 保持返回 `('linux', 'arm64')`，五态（READY / INSTALLABLE /
+MISSING_DEPENDENCY / UNSUPPORTED_PLATFORM / UNVERIFIED）语义不变；新增的
+`runtime_profile()` 只提供证据字段：`kind=dsh-go-local-rootfs`、
+`rootfs=Ubuntu 24.04.5 LTS`、`libc=glibc 2.39`、`launcher=tawcroot`。
+
+## 1. 运行时代码（`agent_wholly_reach/portable_runtime.py`，两仓同步）
+
+- **ARM64 whisper 支持**：新增 `_MEDIA_LINUX_ARM64` 固定摘要表，`whisper-cli` 在
+  `('linux', 'arm64')` 时优先解析随包 `assets/runtime-tools/asr/whisper-linux-arm64/whisper-cli`
+  （SHA-256 `33f12cea6be50d77133f34c065c5cbf8bd85af585c037d8f03011b9f365a532c`），
+  再回落 PATH / `AWR_WHISPER_CLI`。
+- **Playwright 缓存 Chromium 自动发现**：DSH Go 的 Chromium 在
+  `~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`（不在 PATH）。新增
+  `_playwright_cached_browsers()`，`resolve('browser' / 'chrome')` 在 Linux 上追加
+  `playwright-cache` 来源（优先 PATH / AWR_CHROME）；只做静态发现，不启动、不下载。
+- **launcher 解析修复**：app 诊断中的「启动方式：tawcroot」用的是全角冒号，原先
+  `split(':')` 解析失败，现在正确得到 `tawcroot`。
+
+## 2. CLI 与契约
+
+- `awr channels --compact` 不再携带整份 `unavailable` 明细（`--compact` 输出从约
+  150KB 降到约 1KB，改为 `unavailable_count`）；完整明细仍由 `channels` / `doctor` 提供。
+- `contract.error_codes` 补登记 `UNSUPPORTED_PLATFORM`。
+- `AGENT_CONTRACT.md` 补 `awr-runtime-v1` 说明（宿主受限时只允许离线诊断与路由）。
+
+## 3. 调度器 / 规划器（`capabilities/plan.py`，两仓同步）
+
+- `scopes()` 不再把 support 角色的适配器当作平台 scope，去掉误入的 `package` scope。
+  候选平台集合恢复为 manual/candidate 与真实适配器平台（含 amap/sohu）。
+- 其余严格准入规则保持不变：只有 `adapter_status.assess()` 为 READY 的候选才会进入
+  planner 的 `choices` / `next_steps`；UNVERIFIED / MISSING_DEPENDENCY 一律进 unavailable。
+
+## 4. 文档
+
+- `SKILL.md`：修正 Linux ARM64 whisper 随包说明（其它架构按 ASR 来源补装）；
+  doctor 第 0 步补 DSH Go 识别证据（host=linux/arm64、runtime.kind=dsh-go-local-rootfs）。
+- `docs/runtime-platforms.md`：新增「DSH Go 本机引擎（内置 Ubuntu rootfs）」平台行；
+  首段指向 `docs/native-validation.md`。
+- `docs/native-validation.md`：新增「DSH Go 本机 Ubuntu rootfs（2027-01-01）」章节，
+  含 doctor/preflight、原生冒烟、ASR/OCR、Chromium in-memory DOM、未验证项。
+- `assets/runtime-tools/asr/ASR-SOURCES.md`：补 `whisper-bin-ubuntu-arm64.tar.gz` 与
+  `whisper-linux-arm64/whisper-cli` 的来源与 SHA-256。
+- 生成物：`capabilities/registry.json`（更新改动文件 sha256）、
+  `capabilities/SCRIPT_CATALOG.md`、`docs/portability-inventory.json` 重生成。
+
+## 5. 测试适配
+
+- 路由语义测试（`test_language_routes.py`、`test_capability_plan.py`、
+  `test_crawler_recommendations.py`）注入 `st.assess → READY` 夹具，只测语义；
+  新增 Playwright 缓存浏览器发现用例、全角 launcher 解析用例。
+- CLI / 治理 / 升级阶梯 / public_evidence 测试补 readiness 夹具；
+  实时联网证据（xhs 3 条、whois/email/domain）改为 `AWR_TEST_LIVE_NETWORK=1` opt-in。
+- 资产缺失类用例按原因 skip：Windows-only yt-dlp 探针、TikTok/Facebook/agent-reach
+  捆绑 CLI、参考文档缺失、无 Edge 的 REA 测试、旧链路契约失效用例。
+- `test_portable_runtime.py` 的 x64 bundled-whisper 用例在 x64 资产未随包时 skip；
+  `test_native_media_runtime.py` 的 tessdata 断言适配「不随包 OCR、用系统 tessdata」。
+- DRL `tests/round_support.py` 的 `isolated_skill()` 补拷 `agent_wholly_reach/`；
+  `test_agent_reach` 补 patch `resolve_agent_reach`；kuaishou 测试改用绝对路径伪 ELF node。
+
+## 6. 本机运行环境准备（按仓库约定不入库 / 不入 Git）
+
+- whisper.cpp b5907 官方 `whisper-bin-ubuntu-arm64.tar.gz`（sha256
+  `da2e86ac…ceefef`）→ `assets/runtime-tools/asr/whisper-linux-arm64/`（`assets/runtime-tools/*` 被 .gitignore 忽略）。
+- ggml-base 模型 `60ed5bc3…` → `assets/runtime-tools/asr/ggml-base.bin`（147,951,465 字节，同上被忽略）。
+- npm `mdream@2.3.0`、`crawlee@4.0.2` → `vendor/node/`（`vendor/` 被忽略）。
+- npm `playwright@1.66.0` JS 模块 → `assets/browser-bridge/`（`node_modules/` 已加入 .gitignore；`package.json` / `package-lock.json` 随仓提交）。
+- pip：`curl_cffi`、`aiotieba`、`feedparser`、`python-dateutil`、`aiohttp`、`markdownify`、`trafilatura`、`pytest`。
+
+## 7. 验证结果（DSH Go 本机，实测）
+
+- `python -B awr.py doctor` → `ok: true`；`python -B scripts/drl.py preflight` → `ok: true`（11 项）。
+- 便携性套件（两仓）：85 passed / 5 skipped / 24 subtests passed。
+- DRL workbench 调度/便携进程测试：137 passed。
+- 原生冒烟（两仓，`--expect-host linux --expect-arch arm64`）：local_excerpt / read_media / local_av_extraction 全 PASS。
+- ASR（ffmpeg flite 合成 16kHz WAV）与 OCR 离线回执：PASS；Chromium 1259 in-memory DOM 测试：PASS。
+- 候选入口 `--help`：AWR 116/117、DRL 123/124 退出 0；余下 1 个是位置参数脚本（无 argparse）。
+- 静态语法：AWR 531 项、DRL 746 项 → 0 错。
+- 全量 pytest：**AWR 2211 passed / 0 failed / 27 skipped**；**DRL 3071 passed / 0 failed / 31 skipped**。
+- `plan.py audit`、`catalog --catalog-check`、`portability_inventory.py --check`、`git diff --check`：通过。
+
+## 8. 未验证 / 边界
+
+- 真实站点读取未验证（只做本地夹具与 `--help`）；`--help` 通过不等于功能通过。
+- Termux 原生、iOS、macOS/Windows、其它 Linux 架构、远程 host：未验证。
+- 跳过的用例都有原因（缺捆绑资产 / opt-in 实时网络 / Windows-only / 旧契约被新路由取代），不是静默通过。

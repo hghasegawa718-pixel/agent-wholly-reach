@@ -20,3 +20,6 @@ assets/runtime-tools/*
 assets/live-receipts-*/
 pw-browsers/
 .vr/
+
+# npm-installed Playwright JS modules (per-host; install with npm ci)
+assets/browser-bridge/node_modules/

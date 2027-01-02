@@ -1,6 +1,6 @@
 # Agent Wholly Reach：按平台选择运行时
 
-**先诊断，缺什么再装。** 普通文本读取和检索不用下载 Windows 整包。以下命令在本仓根目录执行；Windows 可将 `python3` 换成 `py -3`。本文说明预期操作，尚未完成跨平台真机测试，诊断通过也不代表目标网站一定可读。
+**先诊断，缺什么再装。** 普通文本读取和检索不用下载 Windows 整包。以下命令在本仓根目录执行；Windows 可将 `python3` 换成 `py -3`。本文说明操作；在 DSH Go 本机 Ubuntu 24.04 aarch64 上已做过 doctor/preflight 与本地夹具验证，记录见 [native-validation.md](native-validation.md)。诊断通过也不代表目标网站一定可读。
 
 ```sh
 python3 setup_runtime.py --check
@@ -22,6 +22,7 @@ python3 setup_runtime.py --check
 | Windows | 先检查；Git 已带 x64 版 yt-dlp。需要补装时用上面的单文件命令选择对应架构。只有 Windows x64 可使用下方历史整包。 |
 | macOS | 准备 Python 3.10+，在终端进入仓库运行检查；需要时安装官方通用 Python zipapp。合并音视频或抽帧时另备原生 FFmpeg/ffprobe。 |
 | Linux | 在可写的仓库目录运行检查；需要时安装同一 Python zipapp。按发行版安装所需的 FFmpeg/ffprobe，不用下载 Windows EXE、DLL。 |
+| DSH Go 本机引擎（内置 Ubuntu rootfs） | DSH Go 本机引擎命令实际运行在内置 Ubuntu 24.04 rootfs（aarch64/glibc，经 tawcroot/PRoot），不是 Android bionic 也不是 Termux。直接在本仓根目录运行 `python3 -B awr.py doctor`：`host` 应为 `linux/arm64`，`runtime.kind` 为 `dsh-go-local-rootfs`。通用工具用 rootfs 自带 Node/FFmpeg/Tesseract；Whisper 用 `assets/runtime-tools/asr/whisper-linux-arm64`，mdream/Crawlee 用 `vendor/node`，Chromium 可从 Playwright 缓存发现。 |
 | Android / Termux | 在 Termux 内用 `pkg install python` 准备 Python，把仓库放在 `$HOME` 下再检查；需要时装通用 Python zipapp，媒体处理另用 `pkg install ffmpeg`。不要依赖共享存储的执行权限。 |
 | iOS / iPadOS | 不假设本机能启动外部进程或运行桌面版二进制。本项目不支持本地 CLI，跳过本机安装，由用户在受信任的电脑上执行同一命令，手动移交非敏感结果。 |
 

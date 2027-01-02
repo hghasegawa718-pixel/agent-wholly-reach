@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "a966d725be216604895d1a444fd6e63e788a7274eaea0f46f7ff9710c14a28c3",
+      "sha256": "e922f3e2fc275db655b9e5874a65ee4e94fcefb98462d8be23bca559f2666c7f",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -875,7 +875,7 @@
     },
     {
       "path": "agent_wholly_reach/portable_runtime.py",
-      "sha256": "a6b5fa0945633615e20e61cc08a2b3952c70e817af541812c170a67dad207fad",
+      "sha256": "e7a456c920235e538ab3cb9d9e29e9d585c5ef2d83a37b678f9f19dd0c52a55d",
       "scope": "package",
       "role": "support",
       "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
@@ -1646,7 +1646,7 @@
     },
     {
       "path": "capabilities/plan.py",
-      "sha256": "2df6274b656a6bd03be91eb3ce96f9ebaecdf577edd63e80ea6702f8a3282268",
+      "sha256": "51d1dfae8d050976ed96dc6cfa087ade62414bc2087061a478dd587f56831215",
       "scope": "package",
       "role": "maintenance",
       "purpose": "Offline capability routing. Never imports or starts the scripts being inspected.",

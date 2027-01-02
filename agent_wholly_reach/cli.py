@@ -2383,7 +2383,7 @@ def _cmd_contract(args) -> int:
                                # Emitted by _try_platform_adapters when a routed adapter's
                                # script is absent or its stdout is not JSON. Registering them
                                # keeps contract.error_codes a superset of every literal.
-                               "SCRIPT_MISSING", "NOT_JSON"}),
+                               "SCRIPT_MISSING", "NOT_JSON", "UNSUPPORTED_PLATFORM"}),
         "commands": {
             "get": {"schema": "awr-get-v1", "item_kind": "content",
                     "flags": ["--max", "--deep", "--full", "--no-cache", "--timeout", "--budget",
@@ -5338,7 +5338,8 @@ def main(argv=None) -> int:
             rows = [r for r in rows if r["level"] == args.level]
         rows, unavailable = assess_routes(rows)
         if getattr(args, "compact", False):
-            return emit({"ok": True, "schema": "awr-channels-compact-v1", "unavailable": unavailable,
+            return emit({"ok": True, "schema": "awr-channels-compact-v1",
+                         "unavailable_count": len(unavailable),
                          "count": len(rows),
                          "channels": [{"name": r["name"], "level": r["level"]} for r in rows]})
         return emit({"ok": True, "schema": "awr-channels-v1",

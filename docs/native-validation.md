@@ -55,6 +55,19 @@ print(smoke['run'](expect_host='ios'))
 
 由使用者选择并确认可信外部机器，手工传递仓库版本和上述离线指令即可，无需交付设备文件、密钥或个人资料。对方核对版本后在其真实宿主重新生成夹具、运行并返回 JSON。核对版本、宿主、架构及每项结果；将外部回执单独归在实际执行机器名下，**不作为 iOS 本地执行证据**。脚本不发起任何交接连接。
 
+
+
+## DSH Go 本机 Ubuntu rootfs（2027-01-01）
+
+设备：DSH Go 2.3.2（Android 17 / arm64-v8a）。命令实际运行在 DSH Go 内置运行时 `r17-dsh0.3.0-rc.2-node24.22.3-ubuntu24.04.5` 的 Ubuntu 24.04.5 根文件系统内（aarch64、glibc 2.39、Python 3.12.15、Node 24.22.3、FFmpeg 6.1.1、Tesseract 5.3.4 chi_sim+eng）；App 诊断记启动方式为 `tawcroot`。这是内层 Linux rootfs，**不是 Android bionic/Termux，也不是远程 host**。`doctor` 的 `host` 为 `linux/arm64`，`runtime.kind` 为 `dsh-go-local-rootfs`。
+
+- `python -B awr.py doctor`：ok=true；`whisper-cli` 来源 bundled（whisper.cpp 1.9.6 aarch64），`whisper model` bundled，`node mdream`、`node crawlee` health 通过；`python -B scripts/drl.py preflight` 为 ok=true（11 required）。
+- 原生冒烟 `python -B -I tests/native_adapter_smoke.py --expect-host linux --expect-arch arm64 --output <新文件>`：`local_excerpt`、`read_media`、`local_av_extraction` 三项 PASS。
+- 媒体：ffmpeg flite 合成 16 kHz WAV 走 `test_native_offline_asr_receipt` PASS；`test_native_offline_ocr_receipt` PASS。
+- 浏览器：Chromium 1259（arm64）在 `~/.cache/ms-playwright/chromium-1259/chrome-linux-arm64/chrome`；`portable_runtime` 现在会自动发现该缓存路径（`source=playwright-cache`），设置 `AWR_TEST_LOCAL_BROWSER=1` 后 `test_real_browser_on_in_memory_dom_only` PASS（只跑本地 in-memory DOM）。
+- 便携性套件（`test_portable_runtime`、`test_portable_doctor`、`test_native_media_runtime`、`test_browser_portability`、`test_special_cli_portability`、`test_portability_inventory`、`test_portable_installer`）：85 passed / 5 skipped / 24 subtests passed。
+- 未验证：真实网站读取、Termux 原生、iOS、其他宿主与架构；这些组合保持 UNVERIFIED。
+
 ## 边界判读
 
 - `READY` 的 `local_stdlib_entry_verified` 只表示指定宿主的登记、源码闭包和标准库入口通过离线核验，`functional_tested` 仍为 false；它不证明远端内容可读。带 `yt-dlp:` 的本地探针回执同样只证明受摘要约束的工具能解析合成 JSON。

@@ -69,6 +69,7 @@ def test_search_uses_resolved_command_without_path(offline, monkeypatch, system,
     assert args[-2:] == ['--', 'ytsearch1:NASA']
 
 
+@pytest.mark.skipif(rt.host() != ('windows', 'x64'), reason='needs a real Windows x64 host to run the bundled executable')
 def test_registry_planner_schedules_bundled_search(offline):
     from agent_wholly_reach import adapter_status as status
     data = planner.load()

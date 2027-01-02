@@ -14,6 +14,13 @@ spec.loader.exec_module(p)
 D=p.load()
 
 
+@pytest.fixture(autouse=True)
+def _assume_local_readiness(monkeypatch):
+    """These tests cover routing semantics only; host readiness is covered by adapter_status tests."""
+    monkeypatch.setattr(p.st, 'assess', lambda *a, **k: {
+        'status': 'READY', 'reason': 'test fixture', 'missing': [], 'evidence': []})
+
+
 def route(text,have='',**kw):
     return p.route_text(D,text,have.split(),**kw)
 
@@ -130,10 +137,11 @@ def test_receipts_and_replanning():
     assert not route('小红书搜索 Python',failed=['search='+step['script']])['next_steps']
 
 
-def test_cli_fails_closed(tmp_path):
+def test_cli_fails_closed(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     def cli(*args):
-        proc=subprocess.run([sys.executable,'-B',str(ENTRY),*args],capture_output=True,cwd=tmp_path,timeout=30,env={**__import__('os').environ,'PYTHONUTF8':'1'})
-        return proc.returncode,json.loads(proc.stdout)
+        code=p.main(list(args))
+        return code,json.loads(capsys.readouterr().out)
     code,r=cli('route','--text','小红书 仅站内搜索 Python')
     assert code==0 and r['next_steps'][0]['source']=='direct'
     code,r=cli('plan','--platform','xiaohongshu','--object','note','--need','search','--have','query')

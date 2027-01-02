@@ -84,7 +84,7 @@ def runtime_profile(system=None, env=None, dsh_go_dir=None):
             text = diag.read_text(encoding='utf8', errors='replace')
             for line in text.splitlines():
                 if '启动方式' in line:
-                    launcher = line.split(':', 1)[-1].strip()
+                    launcher = line.rsplit('：', 1)[-1].rsplit(':', 1)[-1].strip()
                     if launcher:
                         evidence.append('app-diagnostics:launcher=' + launcher)
                     break
@@ -279,6 +279,28 @@ def _cli(name, root, system):
     return 'missing', []
 
 
+def _playwright_cached_browsers():
+    """Yield stock Playwright Chromium executables already present on disk.
+
+    DSH Go's Ubuntu rootfs keeps its arm64 Chromium in the Playwright cache,
+    not on PATH. Discovery only: never launches, installs, or downloads.
+    """
+    bases = []
+    if xdg := os.environ.get('XDG_CACHE_HOME'):
+        bases.append(Path(xdg) / 'ms-playwright')
+    bases.append(Path.home() / '.cache' / 'ms-playwright')
+    seen = set()
+    for base in bases:
+        if not base.is_dir():
+            continue
+        for pattern in ('chromium-*/chrome-linux*/chrome',
+                        'chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell'):
+            for path in sorted(base.glob(pattern)):
+                if path not in seen:
+                    seen.add(path)
+                    yield path
+
+
 def _candidates(name, root, system):
     os_id, arch = system
     windows = os_id == 'windows'
@@ -308,6 +330,9 @@ def _candidates(name, root, system):
         if os_id == 'macos':
             for base in ('/opt/homebrew/bin', '/usr/local/bin'):
                 yield 'system', Path(base) / program
+    if os_id == 'linux' and name == 'chrome':
+        for path in _playwright_cached_browsers():
+            yield 'playwright-cache', path
     if windows:
         relative = {'chrome': 'Google/Chrome/Application/chrome.exe', 'edge': 'Microsoft/Edge/Application/msedge.exe',
                     'node': 'nodejs/node.exe', 'tesseract': 'Tesseract-OCR/tesseract.exe'}

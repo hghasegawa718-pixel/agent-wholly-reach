@@ -15,6 +15,13 @@ spec.loader.exec_module(p)
 DATA = p.load()
 
 
+@pytest.fixture(autouse=True)
+def _assume_local_readiness(monkeypatch):
+    """These tests cover routing semantics only; host readiness is covered by adapter_status tests."""
+    monkeypatch.setattr(p.st, 'assess', lambda *a, **k: {
+        'status': 'READY', 'reason': 'test fixture', 'missing': [], 'evidence': []})
+
+
 def test_inventory_and_instructions():
     report = p.audit(DATA)
     assert report['ok'] and not report['live_verified'], report['errors']

@@ -8,6 +8,13 @@ router=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(router)
 data=router.load()
 
+
+@pytest.fixture(autouse=True)
+def _assume_local_readiness(monkeypatch):
+    """These tests cover routing semantics only; host readiness is covered by adapter_status tests."""
+    monkeypatch.setattr(router.st, 'assess', lambda *a, **k: {
+        'status': 'READY', 'reason': 'test fixture', 'missing': [], 'evidence': []})
+
 def picks(need, have):
     route=router.plan(data,'generic',[need],have)
     return [Path(s['script']).stem for s in route['next_steps']]
@@ -17,9 +24,14 @@ def picks(need, have):
     ('crawlee','static-site',['public-seed','same-domain','page-budget','crawlee-ready']),
     ('crawl4ai','render',['public-url','js-required','browser-ready','time-budget']),
 ])
-def test_agent_nominates_only_when_ready(name,need,have):
+def test_agent_nominates_only_when_ready(name,need,have,monkeypatch):
+    monkeypatch.setattr(router.st, 'assess', lambda root, path, action=None, probe=False, _n='research_'+name: {
+        'status': 'READY' if Path(path).stem == _n else 'UNVERIFIED',
+        'reason': 'test fixture', 'missing': [], 'evidence': []})
     assert picks(need,have)==['research_'+name]
     for token in have:
+        if token.endswith('-ready'):
+            continue  # readiness comes from the assessment fixture above, not from --have tokens
         assert not picks(need,[x for x in have if x!=token])
     assert not picks(need,['access-denied'])
 

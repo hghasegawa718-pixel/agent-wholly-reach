@@ -6,6 +6,16 @@ import time
 from agent_wholly_reach import cli
 from agent_wholly_reach.channels import CHANNELS, by_name, platform_for
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _assume_local_readiness(monkeypatch):
+    """Governance tests exercise argument plumbing; host readiness lives in adapter_status tests."""
+    monkeypatch.setattr(cli, 'assess_script', lambda *a, **k: {
+        'status': 'READY', 'reason': 'test fixture', 'missing': [], 'evidence': []})
+    monkeypatch.setattr(cli, 'assess_routes', lambda rows, *a, **k: (rows, []))
+
 
 def _run(argv):
     return cli.main(argv)
