@@ -208,7 +208,7 @@
     },
     {
       "path": "agent_wholly_reach/bypass_kernel.py",
-      "sha256": "eef18f6de6a499c3e25e19ecf57fdb5238e58b0a3076cdd618d054181469bc25",
+      "sha256": "fea3d3d0149ba45e270606ea940a88fd0549d27ad337d14e414889ab0551fd90",
       "scope": "package",
       "role": "support",
       "purpose": "配套入口 · bypass_kernel",
@@ -19613,7 +19613,7 @@
     },
     {
       "path": "scripts/runtime/research_scrapling.py",
-      "sha256": "fff2177f4c49b795801236f2069ace3557f121fdb8b041d360345f23e002f61f",
+      "sha256": "6a19c92162e5e0bba920fe09c72bc904526d34178f20d3e0d6cca3472bf10518",
       "scope": "runtime",
       "role": "review",
       "purpose": "访问或专项边界登记 · scrapling",

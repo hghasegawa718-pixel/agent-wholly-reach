@@ -57,7 +57,9 @@ api_capture = []
 if mode == "stealth":
     # One browser session lets record_requests() collect the background API responses that
     # actually carry SPA data -- then network.search() reads them without re-sending.
-    with StealthySession(headless=True, record_requests=True) as session:
+    # Headed mode is materially more reliable for Turnstile/interstitial challenges;
+    # keep headless only for plain JS rendering without an explicit solver request.
+    with StealthySession(headless=not solve_cf, record_requests=True) as session:
         page = session.fetch(url, solve_cloudflare=solve_cf)
         try:
             api_capture = [str(r.get("body") or "")[:4000]

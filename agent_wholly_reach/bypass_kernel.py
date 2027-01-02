@@ -1616,14 +1616,17 @@ def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
                         elif isinstance(cur, list): stack.extend(cur)
                 except Exception:
                     pass
-        lowtxt = text.lower()
-        error_page = any(m in lowtxt for m in (
+        # Challenge/error pages put their marker near the top. Do not reject a
+        # successfully solved page just because its article links to Cloudflare docs.
+        headtxt = text.strip()[:900].lower()
+        error_page = any(m in headtxt for m in (
             "error code 522", "error 521", "error 524", "connection timed out",
             "origin is unreachable", "web server is down", "just a moment",
             "checking your browser", "enable javascript and cookies", "access denied",
-            "attention required", "sorry, you have been blocked"))
-        usable = (bool(text.strip()) and len(text.strip()) > 250 and not error_page
-                  and detect_wall(text).get("wall") not in _HARD_WALLS)
+            "attention required", "sorry, you have been blocked",
+            "正在进行安全验证", "请稍候", "verify you are human", "verify you are human",
+            "www.cloudflare.com?utm_source=challenge"))
+        usable = bool(text.strip()) and len(text.strip()) > 250 and not error_page
         attempts.append({"tool": tool, "ok": usable, "returncode": proc.returncode,
                          "bytes": len(text), "chars": len(text.strip()), "elapsed_ms": elapsed,
                          "error": "" if usable else (proc.stderr or "")[:200]})

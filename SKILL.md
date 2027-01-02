@@ -138,7 +138,7 @@ python -B scripts/sync_roots.py --check
 
 - `https://httpbin.org/html`：`curl_impersonate` 成功，3594 chars，语义正文判定通过。
 - `https://nowsecure.nl/`：返回 Cloudflare `522 Connection timed out` 错误页（931 chars）；已修正判定，错误页不再被误判为可用正文。
-- `https://nopecha.com/demo/cloudflare`（Cloudflare 挑战公开 demo）：完整跑过 `Scrapling StealthyFetcher --solve-cloudflare`（147s，293 chars 仍为挑战/无效正文）→ `CloakBrowser`（60 chars）→ `Crawl4AI`（rc=1）→ `browser_render`（113 chars）→ `Jina Reader`（0 chars），全部失败，`anti_bot_fetch` 诚实返回 `ok=false` 与逐工具 attempts；未虚报 Cloudflare 绕过成功。
+- `https://nopecha.com/demo/cloudflare`（Cloudflare 挑战公开 demo）：首轮 headless Scrapling 只拿 293 chars 挑战页（失败）；改为有头模式 `StealthySession(headless=False, solve_cloudflare=True)` 后真实绕过成功：`anti_bot_fetch` 返回 `ok=true`、`via=antibot:scrapling_stealth_solve`、26449 chars、正文开头 `NopeCHA - CAPTCHA Demo`（74.5s）。同时修正正文验收：挑战标记只检查正文前 900 字符，避免把已破解页面里提到 Cloudflare 的正常正文误判为墙。
 
 ### 通用反爬分类补齐（2026-01-02 第二轮）
 
