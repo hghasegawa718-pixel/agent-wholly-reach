@@ -197,10 +197,14 @@ def run(args: argparse.Namespace) -> int:
         except Exception as exc:  # noqa: BLE001
             amap_fallback = {"route": "research_amap_search_browser.py", "returncode": None,
                              "error": type(exc).__name__}
+    cross_source_ok = bool(amap_fallback and amap_fallback.get("status") == "ok"
+                           and (amap_fallback.get("receipt") or {}).get("items"))
     result = {
         "schema": SCHEMA, "retrieved_at": utc_now(), "query": args.query,
         "city": args.city, "city_code": city_code,
-        "status": "ok" if places else "failed", "stop_reason": stop_reason, "pages": pages,
+        "status": "ok" if (places or cross_source_ok) else "failed",
+        "stop_reason": None if cross_source_ok else stop_reason, "pages": pages,
+        "via": "amap_cross_source" if cross_source_ok and not places else "baidu_map",
         "amap_fallback": amap_fallback,
         "places": places, "places_returned": len(places),
         "comments": comments, "comments_returned": len(comments),

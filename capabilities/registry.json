@@ -2375,7 +2375,7 @@
     },
     {
       "path": "scripts/adapters/baidu/research_baidu_map_places.py",
-      "sha256": "ae905520fcce79aef2e4a7001b4e3569689b056c4b48eb5eb0a1677d1b7962a6",
+      "sha256": "5ad5b5fecd2d4811ee0e9bd396f6b7a67bdda3305640ff65e025191beaeeb498",
       "scope": "baidu",
       "role": "candidate",
       "purpose": "发现候选 · baidu_map_places",
