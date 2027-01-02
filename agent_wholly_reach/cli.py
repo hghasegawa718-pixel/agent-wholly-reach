@@ -335,8 +335,12 @@ def _spawn(cmd: list[str], env: dict, timeout: int) -> tuple[int, str, str, bool
     if cmd and cmd[0] == sys.executable:
         index = 3 if cmd[1:3] == ['-X', 'utf8'] else 1
         if index < len(cmd) and str(cmd[index]).endswith('.py'):
-            state = assess_script(Path(cmd[index]), action_for(cmd[index + 1:]), literal=True)
-            if state['status'] != 'READY':
+            action_token = action_for(cmd[index + 1:])
+            state = assess_script(Path(cmd[index]), action_token, literal=True)
+            # Diagnostic/utility scripts without CLI action choices are not candidate
+            # adapters; only adapter scripts need a READY action contract here.
+            if state['status'] != 'READY' and not (
+                    action_token is None and state['reason'] == 'unknown_cli_action'):
                 return EXIT_ERROR, '', f"{state['status']}: {state['reason']}", False
     kwargs: dict = {}
     if os.name == "nt":

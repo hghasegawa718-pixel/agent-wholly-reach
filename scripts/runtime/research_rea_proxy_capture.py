@@ -47,6 +47,15 @@ def find_edge(explicit=None):
     for candidate in EDGE_CANDIDATES:
         if Path(candidate).is_file():
             return candidate
+    try:
+        from agent_wholly_reach import portable_runtime as _rt
+        _root = Path(__file__).resolve().parents[2]
+        for _name in ('edge', 'browser', 'chrome'):
+            _source, _argv = _rt.resolve(_name, _root)
+            if len(_argv) == 1:
+                return _argv[0]
+    except Exception:
+        pass
     raise ValueError("edge_executable_not_found")
 
 

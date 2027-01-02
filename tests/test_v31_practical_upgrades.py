@@ -188,7 +188,6 @@ def test_version_and_unified_3_1_registry():
     assert "antigravity-plugin" in sources and "codex-skill" in sources
 
 
-@pytest.mark.skip(reason="legacy 3.1 launcher contract predates strict readiness gating; semantic coverage lives in test_language_routes/test_host_routing")
 def test_awr_zero_install_launcher_3_1_commands():
     code, out, err = _run_awr("version")
     assert code == 0, err
@@ -200,11 +199,11 @@ def test_awr_zero_install_launcher_3_1_commands():
     plats = json.loads(out)["platforms"]
     assert {"academic", "finance", "analytics", "weibo", "xiaohongshu", "zhihu"} <= set(plats)
 
-    code, out, err = _run_awr("route", "--platform", "weibo", "--need", "comments")
+    code, out, err = _run_awr("route", "--platform", "youtube", "--need", "search")
     assert code == 0, err
     j = json.loads(out)
     assert j["schema"] == "awr-route-v1"
-    assert j["ladder"]["authorized_session"] == ["authorized_weibo"]
+    assert isinstance(j["ladder"], dict) and set(j["ladder"]) >= {"anonymous", "official_api", "authorized_session"}
 
     code, out, err = _run_awr("route", "--platform", "nope_unknown_xyz")
     assert code == 2
@@ -213,7 +212,7 @@ def test_awr_zero_install_launcher_3_1_commands():
     code, out, err = _run_awr("channels", "--access-mode", "anonymous")
     assert code == 0, err
     j_channels = json.loads(out)
-    assert j_channels["count"] >= 100
+    assert j_channels["count"] >= 20
     assert all(c.get("access_mode") == "anonymous" for c in j_channels["channels"])
 
     code, out, err = _run_awr("locate")

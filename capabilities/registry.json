@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "e922f3e2fc275db655b9e5874a65ee4e94fcefb98462d8be23bca559f2666c7f",
+      "sha256": "ea4c909c173e94aec5c8dc91a4aa2034f53515914909518cfb5680e297a7d71b",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -875,7 +875,7 @@
     },
     {
       "path": "agent_wholly_reach/portable_runtime.py",
-      "sha256": "e7a456c920235e538ab3cb9d9e29e9d585c5ef2d83a37b678f9f19dd0c52a55d",
+      "sha256": "381ee5ce33525bdd9d6410e97410c7a2975879f56748238e75cd4701ec100025",
       "scope": "package",
       "role": "support",
       "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
@@ -11196,7 +11196,7 @@
     },
     {
       "path": "scripts/adapters/tiktok/research_tiktok_cli_meta.py",
-      "sha256": "39d1333e1c318806728249004a4238be9c37928c370e3fb7971bf828f6e10ec4",
+      "sha256": "070e03acf51ba0755c4605004f083ccb18815b10d19a35069d0c385fe73cb6bb",
       "scope": "tiktok",
       "role": "manual",
       "purpose": "详情元数据 · tiktok_cli_meta",
@@ -13231,7 +13231,7 @@
     },
     {
       "path": "scripts/adapters/weibo/research_weibo_comments.py",
-      "sha256": "4640a0c9984acaddf94fe37d82f7502f69c1341f96382d42b51869fbb7156b91",
+      "sha256": "7c326c3dd508438c973a0d64691870c6b0fa760a27cb62c189242c47d8efabd4",
       "scope": "weibo",
       "role": "candidate",
       "purpose": "根评论 · weibo_comments",
@@ -19511,7 +19511,7 @@
     },
     {
       "path": "scripts/runtime/research_rea_proxy_capture.py",
-      "sha256": "002cce3ae1d749873de5aba313621c87aa2ab1d25ce8fcfa5ce3785f4f20db3e",
+      "sha256": "d6c43ec24971fa4e6d9e985e27044dceb1ab6a87f3b0c19b12d3657390d349ec",
       "scope": "runtime",
       "role": "review",
       "purpose": "访问或专项边界登记 · rea_proxy_capture",
@@ -20098,7 +20098,7 @@
     },
     {
       "path": "scripts/setup_crawler_runtimes.py",
-      "sha256": "87735d5f38ddb91df1fe68fd989983ee143708fca0085afda207bd8de722d585",
+      "sha256": "4681dbe274a231ae10e849ee86b65ea2d3f9951bb585172c06ffbc858da99ddd",
       "scope": "root",
       "role": "maintenance",
       "purpose": "Offline verification of the self-contained 7-tool web-crawler runtime (DRL canonical vendor).",
@@ -20812,7 +20812,7 @@
     },
     {
       "path": "scripts/tools/research_rfc0006.py",
-      "sha256": "27ffcccf33cbe8adbc41173e82158b2dd8068c4597849a2d2a644e25bb16662b",
+      "sha256": "fa27fb0036e657a6faa8f1ac1c6a16fd69720b99003241c6232724dabf0b050f",
       "scope": "tools",
       "role": "internal",
       "purpose": "RFC-0006: canonical red-team prompt/audit, R+1 reread chain, managed manuscript and delivery preflight.",
@@ -22199,7 +22199,7 @@
     },
     {
       "path": "scripts/adapters/_special_cli.py",
-      "sha256": "e7cf03d021a636db686a028b4e074c232d5f3e5282467b7154aded8946bbc032",
+      "sha256": "e32c5dc12e574e5e6c813c5ac0ed9c7cd1853d13200d3fb4fcf995edcf6a76c2",
       "scope": "package",
       "role": "support",
       "purpose": "Host-specific portability support and dependency discovery.",

@@ -15,6 +15,21 @@ import _browser_runtime as br
 import _safe_extract
 
 
+def _local_browser_path():
+    if os.environ.get('AWR_CHROME') or os.environ.get('AWR_EDGE'):
+        return os.environ.get('AWR_CHROME') or os.environ.get('AWR_EDGE')
+    base = Path.home() / '.cache' / 'ms-playwright'
+    for pattern in ('chromium-*/chrome-linux*/chrome',
+                    'chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell'):
+        hits = sorted(base.glob(pattern))
+        if hits:
+            return str(hits[0])
+    return ''
+
+
+_LOCAL_BROWSER = _local_browser_path()
+
+
 @pytest.fixture(autouse=True)
 def isolated_home(tmp_path, monkeypatch):
     for key in ('HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'DRL_STATE_HOME',
@@ -144,10 +159,10 @@ const pw = require(require('node:path').join(process.argv[1], 'playwright'));
     assert version.startswith('v') and engine == 'chromium'
 
 
-@pytest.mark.skipif(os.getenv('AWR_TEST_LOCAL_BROWSER') != '1',
-                    reason='opt in with AWR_TEST_LOCAL_BROWSER=1 to launch a local desktop browser')
-def test_real_browser_on_in_memory_dom_only():
+def test_real_browser_on_in_memory_dom_only(monkeypatch):
     """Run the actual extraction expressions, not a mock driver or a --help call."""
+    if _LOCAL_BROWSER:
+        monkeypatch.setenv('AWR_CHROME', _LOCAL_BROWSER)
     import research_douyin_video as dy
     import research_instagram_ssr_comments as ig
     import research_weibo_search as weibo

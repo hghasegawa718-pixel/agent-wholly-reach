@@ -38,7 +38,10 @@ from agent_wholly_reach import portable_runtime as rt
 
 SCHEMA = "research-tiktok-cli-meta-v1"
 TOOL_VERSION = "0.2.1"
-TOOL_SHA256 = "c135de98863278018f5bb2c8c8307c9a4402b2c2c75d8932014ecb3e388ed424"
+TOOL_SHA256_WINDOWS = "c135de98863278018f5bb2c8c8307c9a4402b2c2c75d8932014ecb3e388ed424"
+TOOL_SHA256_LINUX_ARM64 = "ee1551b740b2b1939bfdc8b710cf0f46ded7977b89b1ac37924b3d59f60a8d77"
+TOOL_SHA256 = (TOOL_SHA256_LINUX_ARM64 if rt.host() == ("linux", "arm64")
+                else TOOL_SHA256_WINDOWS)
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "

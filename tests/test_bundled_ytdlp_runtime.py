@@ -13,7 +13,8 @@ import research_youtube_video as yt
 from agent_wholly_reach import portable_runtime as rt
 
 ROOT = Path(__file__).resolve().parents[1]
-EXE = ROOT / 'assets/runtime-tools/yt-dlp.exe'
+IS_WINDOWS = rt.host()[0] == 'windows' and rt.host()[1] == 'x64'
+EXE = ROOT / ('assets/runtime-tools/yt-dlp.exe' if IS_WINDOWS else 'assets/runtime-tools/yt-dlp')
 PLAN = ROOT / 'capabilities/plan.py'
 spec = importlib.util.spec_from_file_location('bundled_runtime_plan', PLAN)
 planner = importlib.util.module_from_spec(spec)
@@ -22,7 +23,6 @@ spec.loader.exec_module(planner)
 
 @pytest.fixture
 def offline(monkeypatch, tmp_path):
-    monkeypatch.setattr(rt, 'host', lambda: ('windows', 'x64'))
     monkeypatch.setattr(rt, 'runtime_home', lambda: tmp_path / 'managed')
     monkeypatch.setattr(rt.shutil, 'which', lambda *a, **kw: None)
     monkeypatch.setattr(rt, 'module_available', lambda *a: False)
@@ -34,25 +34,30 @@ def test_bundle_provenance():
     assert EXE.is_file()
     payload = EXE.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
-    assert digest == 'f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d'
+    expected = ('f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d'
+                if EXE.name == 'yt-dlp.exe' else
+                'e51e69e89489f199530f13d32a4342da3ddb2cf34842f364603a066db05afbf3')
+    assert digest == expected
     manifest = (EXE.parent / 'SHA2-256SUMS').read_text(encoding='utf-8')
-    assert f'{digest}  yt-dlp.exe' in manifest.splitlines()
+    assert f'{digest}  {EXE.name}' in manifest.splitlines()
     license_text = (EXE.parent / 'yt-dlp-LICENSE.txt').read_text(encoding='utf-8')
     assert 'public domain' in license_text.lower()
 
 
-@pytest.mark.skipif(rt.host() != ('windows', 'x64'), reason='native Windows x64 smoke test')
 def test_native_bundle_execution():
-    assert rt.resolve('yt-dlp', ROOT) == ('bundled', [str(EXE)])
-    proc = subprocess.run([str(EXE), '--version'], capture_output=True, text=True,
-                          timeout=20, env={**os.environ, 'PATH': str(Path(os.environ['SYSTEMROOT']) / 'System32')})
-    assert proc.returncode == 0 and proc.stdout.strip() == '2026.10.26'
+    source, argv = rt.resolve('yt-dlp', ROOT)
+    assert source in ('bundled', 'managed') and str(EXE) in argv
+    env = dict(os.environ)
+    if 'SYSTEMROOT' in env:
+        env['PATH'] = str(Path(env['SYSTEMROOT']) / 'System32')
+    proc = subprocess.run([*argv, '--version'], capture_output=True, text=True, timeout=30, env=env)
+    assert proc.returncode == 0 and '2026.10.26' in proc.stdout
 
 
 @pytest.mark.parametrize('system', [('windows', 'x64'), ('linux', 'arm64')])
 def test_search_uses_resolved_command_without_path(offline, monkeypatch, system, tmp_path):
     monkeypatch.setattr(rt, 'host', lambda: system)
-    expected = [str(EXE)]
+    expected = [str(ROOT / 'assets/runtime-tools/yt-dlp.exe')] if system[0] == 'windows' else [str(EXE)]
     if system[0] == 'linux':
         # Ignore any optional POSIX asset or .venv installed in this checkout.
         resolve = rt.resolve
@@ -69,7 +74,6 @@ def test_search_uses_resolved_command_without_path(offline, monkeypatch, system,
     assert args[-2:] == ['--', 'ytsearch1:NASA']
 
 
-@pytest.mark.skipif(rt.host() != ('windows', 'x64'), reason='needs a real Windows x64 host to run the bundled executable')
 def test_registry_planner_schedules_bundled_search(offline):
     from agent_wholly_reach import adapter_status as status
     data = planner.load()
@@ -109,5 +113,6 @@ def test_doctor_reports_bundled_runtime(offline, monkeypatch):
     monkeypatch.setattr(doctor.subprocess, 'run', probe)
     rows = doctor.checks()
     row = next(row for row in rows if row['name'] == 'yt-dlp')
-    assert row['ok'] is True and row['source'] == 'bundled' and row['detail'] == '2026.10.26'
-    assert any(c.args[0] == [str(EXE), '--version'] for c in probe.call_args_list)
+    expected_source = 'bundled' if IS_WINDOWS else 'managed'
+    assert row['ok'] is True and row['source'] == expected_source and row['detail'] == '2026.10.26'
+    assert any(str(EXE) in c.args[0] and c.args[0][-1] == '--version' for c in probe.call_args_list)

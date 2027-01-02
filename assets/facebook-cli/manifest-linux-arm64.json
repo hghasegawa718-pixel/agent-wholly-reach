@@ -1,0 +1,11 @@
+{
+  "schema": "bundled-facebook-cli-v1",
+  "name": "facebook-cli",
+  "version": "0.3.0",
+  "platform": "linux/arm64",
+  "license": "MIT",
+  "upstream": "https://github.com/tamnd/facebook-cli",
+  "release_deb": "fb_0.3.0_arm64.deb",
+  "binary": "fb",
+  "binary_sha256": "e0b8fff6c64c034568d7d1f61f9116194024a0d1abfefe669c752cc5d555d890"
+}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import pytest
 import sys
 from pathlib import Path
 
@@ -221,6 +222,7 @@ def test_search_items_carry_snippet():
     assert 'a:summary' in s and 'abstract' in s
 
 
+@pytest.mark.skipif(not os.environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
 def test_search_no_snippet_flag():
     """--no-snippet drops the abstract preview for token economy."""
     import json

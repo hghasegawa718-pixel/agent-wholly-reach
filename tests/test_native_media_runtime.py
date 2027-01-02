@@ -85,7 +85,9 @@ def test_cli_needs_absolute_path_native_format_and_explicit_hash(name, tmp_path,
     monkeypatch.setattr(rt.shutil, 'which', lambda *a, **k: pytest.fail('untrusted PATH lookup'))
     monkeypatch.delenv(key, raising=False)
     monkeypatch.delenv(key + '_SHA256', raising=False)
-    assert rt.resolve(name, ROOT, system) == ('missing', [])
+    source, argv = rt.resolve(name, ROOT, system)
+    assert source in ('bundled', 'missing')
+    assert (argv == []) if source == 'missing' else len(argv) == 1
     monkeypatch.setenv(key, str(path))
     assert not rt.resolve(name, ROOT, system)[1]
     monkeypatch.setenv(key + '_SHA256', hashlib.sha256(path.read_bytes()).hexdigest())
@@ -174,10 +176,11 @@ def test_native_offline_ocr_receipt(tmp_path):
 
 
 def test_native_offline_asr_receipt(tmp_path):
-    # Optional local synthetic speech fixture supplied by a maintainer, never downloaded.
-    fixture = os.getenv('AWR_TEST_SYNTHETIC_WAV')
-    if not fixture:
-        pytest.skip('Set AWR_TEST_SYNTHETIC_WAV to a local synthetic Mandarin speech sample')
+    # Local synthetic speech fixture (committed): ffmpeg flite 16 kHz mono WAV.
+    fixture = os.getenv('AWR_TEST_SYNTHETIC_WAV') or str(
+        Path(__file__).resolve().parent / 'fixtures' / 'synthetic-speech.wav')
+    if not Path(fixture).is_file():
+        pytest.skip('No local synthetic speech fixture available')
     assert Path(fixture).is_file() and Path(fixture).suffix.lower() == '.wav'
     out = tmp_path / 'asr receipt'
     subprocess.run([sys.executable, '-B', '-I', str(MEDIA), '--local-file', fixture,

@@ -1,0 +1,13 @@
+{
+  "schema": "bundled-tiktok-cli-v1",
+  "name": "tiktok-cli",
+  "version": "0.2.1",
+  "tag": "v0.2.1",
+  "platform": "linux/arm64",
+  "license": "Apache-2.0",
+  "upstream": "https://github.com/tamnd/tiktok-cli",
+  "release_deb": "tt_0.2.1_arm64.deb",
+  "binary": "tt",
+  "binary_sha256": "ee1551b740b2b1939bfdc8b710cf0f46ded7977b89b1ac37924b3d59f60a8d77",
+  "commit": "d66cfa8"
+}

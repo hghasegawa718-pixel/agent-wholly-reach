@@ -99,8 +99,9 @@ def test_reader_error_does_not_break_get(tmp_path, monkeypatch):
     assert out.get("schema") == "awr-get-v1"
 
 
-@pytest.mark.skip(reason="xhs URLs now resolve via public_target/_public_get; the old reader stage is unreachable")
 def test_xhs_reader_uses_url_token(tmp_path, monkeypatch):
+    from agent_wholly_reach import url_router
+    monkeypatch.setattr(url_router, "public_target", lambda url: None)
     monkeypatch.setenv("AWR_BYPASS", "1")
     monkeypatch.setattr(cli.bypass_kernel, "fetch_with_bypass",
                         lambda *a, **k: {"ok": False, "via": "", "wall": None,

@@ -118,3 +118,15 @@ MISSING_DEPENDENCY / UNSUPPORTED_PLATFORM / UNVERIFIED）语义不变；新增�
 - `tests/test_route_flags.py` 的脚本查找改为递归（原先只找 `scripts/<name>`，漏掉子目录脚本），真正校验所有已声明 flag。
 - 安装 `scrapling[fetchers]`、`mcp`、`playwright-blocker` 后，两仓 `test_scrapling_mandatory_gate_1778.py` 由 skip 变 PASS。
 - 结果：AWR 全量 pytest **2214 passed / 0 failed / 24 skipped**；DRL **3073 passed / 0 failed / 29 skipped**；AWR 候选 need 181/181 READY，DRL 188/188 READY。
+
+## 11. 第四轮（2027-01-02）：专用 CLI、真实链路与 skip 清理
+
+- 官方 release 取 linux arm64 的 x-cli 0.5.0 / facebook-cli 0.3.0 / tiktok-cli 0.2.1 `.deb`，解出 ELF 二进制放入 `assets/x-cli/x`、`assets/facebook-cli/fb`、`assets/tiktok-cli/tt`，并写 `manifest-linux-arm64.json`（binary_sha256 / version / commit）。`portable_runtime._cli()` 支持 linux/arm64 bundled 解析；`_special_cli` 按宿主读 `manifest-<os>-<arch>.json`；`research_tiktok_cli_meta` 按宿主选 TOOL_SHA256。
+- 修复 `research_weibo_comments.py` 的 AJAX 首页抓取缺失（`response = ajax_fetch(...)` 从未初始化，沿用上一段 hotflow 响应）：`tests/test_weibo_ajax_150.py` 3 passed。
+- `cli._spawn` 就绪门禁放宽：没有 CLI action 选择的诊断/工具脚本（review/manual/support 等）不再被误判 unknown_cli_action，`awr boundaries` 恢复 exit 0 + 合法 JSON。
+- `setup_crawler_runtimes.py` 与 `research_agent_reach_setup.py` 资产校验改为宿主感知：非 Windows 接受宿主已装 Python 包，Windows-only 压缩包列为可选。
+- 浏览器与 REA：`test_browser_portability` 自动发现 `~/.cache/ms-playwright` 的 Chromium；`research_rea_proxy_capture.find_edge()` 回退到 `portable_runtime.resolve` 的 edge/browser/chrome。
+- 恢复 `references/self-written-longform-fallback-1.6.375.md`；两仓补同步 `assets/{x,facebook,tiktok}-cli` 的 LICENSE/README；新增 `tests/fixtures/synthetic-speech.wav`（ffmpeg flite 16kHz 单声道）作为 ASR 测试默认夹具。
+- 测试适配：yt-dlp 测试宿主感知（8 passed）；weibo_ajax 用 argparse.Namespace/真实 opener；platform_search 与 mandatory_sources 修正 MagicMock 类型；social_obstacles 不再要求 Edge；AWR 移除两个 DRL-only 测试。
+- 全量结果：AWR **2223 passed / 0 failed / 13 skipped**；DRL **3098 passed / 0 failed / 4 skipped**；候选 need READY 181/181、188/188（yt-dlp 的本地 probe 回执 1 小时有效，过期用 `awr.py doctor --probe` 刷新）。
+- 剩余 skip：AWR 13 条（live-network opt-in 公开站点取证、本地 RSSHub 未运行、外部重跑手册）；DRL 4 条（原生 Codex 2、Windows Internet Settings 1、Douyin live 回执 1）。依赖外部服务或非本机平台，属平台边界而非 Android 兼容缺陷。

@@ -155,6 +155,11 @@ _CLI = {
     'fb': (('facebook-cli',), 'ce5fb5ab0538fcf206c48645d56863133fd1e105e5a82b6b98d4acaecc6909ce'),
     'tt': (('tiktok-cli', 'tiktok-cli-0.2.1'), 'c135de98863278018f5bb2c8c8307c9a4402b2c2c75d8932014ecb3e388ed424'),
 }
+_CLI_LINUX_ARM64 = {
+    'x': (('x-cli',), '6f61d34d09672a3c8d612c491ec8393e6fd52f77d993dafc08accaf2cd99dfcd'),
+    'fb': (('facebook-cli',), 'e0b8fff6c64c034568d7d1f61f9116194024a0d1abfefe669c752cc5d555d890'),
+    'tt': (('tiktok-cli',), 'ee1551b740b2b1939bfdc8b710cf0f46ded7977b89b1ac37924b3d59f60a8d77'),
+}
 _MEDIA = {
     'tesseract': ('ocr/tesseract/tesseract.exe', 'c66f0f12ed76f6aa455dac97684bbc86756d6a732380bee09122454cfda3f420'),
     'whisper-cli': ('asr/whisper/Release/whisper-cli.exe', '5d6dfed3346283b7deda6059540903c9fcffb438bdb9691dbbef8703215e74ab'),
@@ -271,6 +276,22 @@ def _cli(name, root, system):
             if name in ('x', 'tt'):
                 try:
                     manifest = json.loads(path.with_name('manifest.json').read_text(encoding='utf-8'))
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(manifest, dict) or manifest.get('binary_sha256') != pin:
+                    continue
+            return 'bundled', [str(path)]
+    if system == ('linux', 'arm64') and name in _CLI_LINUX_ARM64:
+        dirs, pin = _CLI_LINUX_ARM64[name]
+        for directory in dirs:
+            path = root / 'assets' / directory / name
+            if not _pinned(path, pin) or not _usable(path, system, native=True):
+                continue
+            if not path.resolve().is_relative_to(root.resolve()):
+                continue
+            if name in ('x', 'tt'):
+                try:
+                    manifest = json.loads(path.with_name('manifest-linux-arm64.json').read_text(encoding='utf-8'))
                 except (OSError, ValueError):
                     continue
                 if not isinstance(manifest, dict) or manifest.get('binary_sha256') != pin:

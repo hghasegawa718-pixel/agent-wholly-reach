@@ -11,6 +11,7 @@ script only verifies their presence and the matching adapter files.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -30,16 +31,24 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+def _module_installed(name: str) -> bool:
+    """Host Python package check for non-bundled installs (Linux/Android rootfs)."""
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def _runtime_ok(root: Path) -> dict[str, bool]:
     v = root / "vendor"
     return {
         "crawlee": (v / "node/crawlee/node_modules/crawlee/package.json").is_file(),
-        "scrapy": (v / "runtime/scrapy/Lib/site-packages/scrapy").is_dir(),
-        "markitdown": (v / "runtime/markitdown/Lib/site-packages/markitdown").is_dir(),
-        "autoscraper": (v / "runtime/autoscraper/Lib/site-packages/autoscraper").is_dir(),
-        "curl-impersonate": (v / "tools/curl-impersonate/curl-impersonate.exe").is_file() and (v / "tools/curl-impersonate/curl_chrome136.bat").is_file(),
-        "crawl4ai": any((v / "runtime").glob("**/crawl4ai/__init__.py")) if (v / "runtime").is_dir() else False,
-        "Scrapling": (v / "runtime/scrapling/scrapling").is_dir(),
+        "scrapy": (v / "runtime/scrapy/Lib/site-packages/scrapy").is_dir() or _module_installed("scrapy"),
+        "markitdown": (v / "runtime/markitdown/Lib/site-packages/markitdown").is_dir() or _module_installed("markitdown"),
+        "autoscraper": (v / "runtime/autoscraper/Lib/site-packages/autoscraper").is_dir() or _module_installed("autoscraper"),
+        "curl-impersonate": ((v / "tools/curl-impersonate/curl-impersonate.exe").is_file() and (v / "tools/curl-impersonate/curl_chrome136.bat").is_file()) or _module_installed("curl_cffi"),
+        "crawl4ai": (any((v / "runtime").glob("**/crawl4ai/__init__.py")) if (v / "runtime").is_dir() else False) or _module_installed("crawl4ai"),
+        "Scrapling": (v / "runtime/scrapling/scrapling").is_dir() or _module_installed("scrapling"),
     }
 
 

@@ -179,26 +179,5 @@ class AdapterStatus(unittest.TestCase):
         self.assertNotEqual(st.assess(ROOT, yt, 'search', literal=True)['status'], st.READY)
         self.assertEqual(st.assess(ROOT, yt, 'metadata', literal=True)['status'], st.UNVERIFIED)
 
-    def test_native_comparison_fixture(self):
-        rel = 'scripts/adapters/misc/research_social_compare.py'
-        if not (ROOT / rel).is_file():
-            self.skipTest('DRL-only comparison adapter')
-        self.assertEqual(st.assess(ROOT, rel, 'comparison')['status'], st.READY)
-        sample = dict(id='s1', url='https://example.invalid/s1', platform='fixture', language='en',
-                      public_author_role='sample', published_at='unknown', observed_at='2025-01-02',
-                      locator='item1', source_family='example', voice_scope='post_body',
-                      attribution='author', content_origin='original', stance={'label': 'neutral'},
-                      action=dict(stage='none', basis='unknown', target='none', description='none'))
-        data = dict(question='sample', proposition='fixture', sampling='synthetic',
-                    stance_definitions={'neutral': 'neutral', 'unknown': 'unknown'}, samples=[sample])
-        raw = self.tmp / 'samples.json'
-        raw.write_text(json.dumps(data), encoding='utf-8')
-        result = subprocess.check_output([sys.executable, '-I', '-B', '-S', str(ROOT / rel),
-                                          'check', str(raw)], cwd=self.tmp, timeout=30)
-        row = json.loads(result)
-        self.assertEqual(row['counts']['valid'], 1)
-        self.assertEqual(row['matrix'][0]['sample_ids'], ['s1'])
-
-
 if __name__ == '__main__':
     unittest.main()

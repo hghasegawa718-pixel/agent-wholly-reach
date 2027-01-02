@@ -45,6 +45,19 @@ def _check_version(name: str, path: Path) -> None:
         raise ValueError(f"{name}_cli_version_mismatch")
 
 
+def _bundled_manifest(path: Path):
+    """Read the host-specific bundled manifest, falling back to manifest.json."""
+    os_id, arch = rt.host()
+    for candidate in (path.with_name(f"manifest-{os_id}-{arch}.json"),
+                      path.with_name("manifest.json")):
+        if candidate.is_file():
+            try:
+                return json.loads(candidate.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+    return None
+
+
 def require_cli(name: str, root: Path) -> NativeCLI:
     """Resolve only when executing a validated request; not a planner/readiness check."""
     version = VERSIONS[name]
@@ -65,9 +78,10 @@ def require_cli(name: str, root: Path) -> NativeCLI:
         if source == "configured":
             expected = os.getenv(f"AWR_{name.upper()}_CLI_SHA256", "").lower()
         elif name == "fb":
-            expected = "ce5fb5ab0538fcf206c48645d56863133fd1e105e5a82b6b98d4acaecc6909ce"
+            manifest = _bundled_manifest(path)
+            expected = (manifest or {}).get("binary_sha256") or "ce5fb5ab0538fcf206c48645d56863133fd1e105e5a82b6b98d4acaecc6909ce"
         else:
-            manifest = json.loads(path.with_name("manifest.json").read_text(encoding="utf-8"))
+            manifest = _bundled_manifest(path)
             expected = manifest["binary_sha256"]
             commit = manifest["commit"]
             if manifest["version"] != version:

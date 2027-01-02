@@ -521,6 +521,7 @@ def main(argv=None):
                     # A transient upstream failure must not end the whole crawl.
                     # A 97-page run stopped dead on one SSL EOF at page 98, which is
                     # why the deep pass plateaued far below total_number.
+                    response = ajax_fetch(url, opener_ajax, args.timeout)
                     attempts = 0
                     while response["error"] and attempts < retries:
                         attempts += 1

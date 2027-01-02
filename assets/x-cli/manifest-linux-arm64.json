@@ -1,0 +1,12 @@
+{
+  "schema": "bundled-x-cli-v1",
+  "name": "x-cli",
+  "version": "0.5.0",
+  "commit": "ff9aa9e",
+  "platform": "linux/arm64",
+  "license": "AGPL-3.0",
+  "upstream": "https://github.com/tamnd/x-cli",
+  "release_deb": "x_0.5.0_arm64.deb",
+  "binary": "x",
+  "binary_sha256": "6f61d34d09672a3c8d612c491ec8393e6fd52f77d993dafc08accaf2cd99dfcd"
+}

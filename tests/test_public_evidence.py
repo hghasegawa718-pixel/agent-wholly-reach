@@ -1930,6 +1930,7 @@ def test_history_returns_empty_for_social_timelines():
     assert doc["snapshots_found"] == 0 or doc.get("stop_reason") == "EMPTY"
 
 
+@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
 def test_open_web_search_is_blocked_but_topic_apis_are_not():
     """The honest state of search: general web search is walled, topic APIs are open.
 

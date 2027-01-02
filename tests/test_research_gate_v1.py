@@ -207,40 +207,6 @@ def test_drl_gate_redteam_alias_and_findings_cli(tmp_path):
     assert "R1-01" in json.loads(p3.stdout)["open_blocking"]
 
 
-def test_manuscript_revise_preserves_all_versions(tmp_path):
-    root = tmp_path / "ms"
-    ledger = {"task": {"question": "Question"}, "sources": [], "claims": []}
-    ledger_path = tmp_path / "ledger.json"
-    ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
-    manuscript = SCRIPTS / "tools" / "research_manuscript.py"
-    if not manuscript.is_file():
-        pytest.skip("research_manuscript.py is DRL-only (not part of the AWR subset)")
-    init = subprocess.run([sys.executable, str(manuscript), "--dir", str(root), "init",
-                           "--question", "Question", "--title", "Title", "--ledger", str(ledger_path),
-                           "--mode", "deep", "--language", "en", "--target-length", "100", "--min-length", "10"],
-                          capture_output=True, text=True, encoding="utf-8")
-    assert init.returncode == 0, init.stdout
-    initial = json.loads(init.stdout)
-    for i, section in enumerate(initial["sections"]):
-        f = tmp_path / (section["id"] + ".md")
-        f.write_text(f"Section {i} has a unique paragraph. It explains the scope and a second concrete point with uncertainty.\n", encoding="utf-8")
-        r = subprocess.run([sys.executable, str(manuscript), "--dir", str(root), "commit", section["id"], "--file", str(f)],
-                           capture_output=True, text=True, encoding="utf-8")
-        assert r.returncode == 0, r.stdout
-    first = subprocess.run([sys.executable, str(manuscript), "--dir", str(root), "assemble"],
-                           capture_output=True, text=True, encoding="utf-8")
-    assert first.returncode == 0, first.stdout
-    opening = tmp_path / "opening-v2.md"
-    opening.write_text("This revised opening has a new concrete claim and a bounded explanation with two distinct sentences and an explicit uncertainty.\n", encoding="utf-8")
-    revised = subprocess.run([sys.executable, str(manuscript), "--dir", str(root), "revise", "opening", "--file", str(opening), "--assemble"],
-                             capture_output=True, text=True, encoding="utf-8")
-    assert revised.returncode == 0, revised.stdout
-    assert (root / "drafts" / "v0001" / "article.md").is_file()
-    assert (root / "drafts" / "v0002" / "article.md").is_file()
-    assert (root / "chapters" / "opening" / "v0001.md").is_file()
-    assert (root / "chapters" / "opening" / "v0002.md").is_file()
-
-
 def test_grounding_apply_exemptions_requires_manifest(tmp_path):
     manuscript = tmp_path / "m.md"
     manuscript.write_text("# T\n\n（推断：内部归档记录，非外部事实主张）。\n", encoding="utf-8")

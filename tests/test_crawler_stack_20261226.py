@@ -50,8 +50,6 @@ class CrawlerStack20261226(unittest.TestCase):
         self.assertNotIn("firecrawl_stack", cli._RUN_ALIASES)
 
     def test_setup_check_passes_when_vendor_present(self):
-        if not (ROOT / "vendor/upstream").is_dir():
-            self.skipTest("vendor not installed in this checkout")
         r = subprocess.run([sys.executable, str(ROOT / "scripts/setup_crawler_runtimes.py"), "--check", "--json"],
                            capture_output=True, text=True, encoding="utf-8", timeout=60)
         data = json.loads(r.stdout)
