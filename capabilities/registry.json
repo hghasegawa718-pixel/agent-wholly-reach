@@ -208,7 +208,7 @@
     },
     {
       "path": "agent_wholly_reach/bypass_kernel.py",
-      "sha256": "424ea3c3915bad89982c0c34805529b3ef3ce0bfa1423d57ea45a62ffb400fb6",
+      "sha256": "52b2c13d53d39260ae4b61cd648dbb81b746d6a0684354bac07506d95b212193",
       "scope": "package",
       "role": "support",
       "purpose": "配套入口 · bypass_kernel",
@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "83c3a42715fb58762074ed3701405d05cf508269e80968d16da882c85af6c32c",
+      "sha256": "ffd37675f02801e2bdbf9342366ace175ff0d0ced82f68534c60aa5a444bb2a6",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",

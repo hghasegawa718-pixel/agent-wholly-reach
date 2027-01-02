@@ -1497,9 +1497,22 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
                       "chars": 0, "levels_tried": 0, "attempts": [],
                       "egress_attempts": [], "url_variants": [],
                       "reachability": {}, "error": f"{type(exc).__name__}: {exc}"}
+        if not report.get("ok") and use_bypass:
+            try:
+                _ab = bypass_kernel.anti_bot_fetch(
+                    url, wall=report.get("wall"), timeout=min(max(int(timeout), 30), 180),
+                    proxy=proxy_url or None, out_dir=str(root), status=report.get("status"))
+            except Exception as exc:  # noqa: BLE001
+                _ab = {"ok": False, "via": "", "category": "error", "text": "", "attempts": [],
+                       "error": f"{type(exc).__name__}: {exc}"}
+            report["anti_bot"] = _ab
+            if _ab.get("ok") and _ab.get("text"):
+                report.update(ok=True, text=_ab["text"], via=_ab.get("via") or "antibot",
+                              chars=len(_ab["text"]), stop_reason="", wall=None)
         bypass_block.update({
             "ok": bool(report.get("ok")),
             "via": report.get("via") or "",
+            "anti_bot": report.get("anti_bot"),
             "wall": report.get("wall"),
             "stop_reason": report.get("stop_reason") or "",
             "chars": report.get("chars", 0),

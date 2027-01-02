@@ -120,3 +120,16 @@ python -B scripts/sync_roots.py --check
 - 大众点评 `火锅`：ok，2 条。
 - Instagram `openai`：ok，2 条账号/索引结果。
 - 微博搜索 `人工智能`：PC 原生 visitor 主路由返回 LOGIN_REQUIRED；已自动改用 `visitor.passport.weibo.cn/visitor/genvisitor2` 换取真实 SUB/SUBP，再请求 `m.weibo.cn/api/container/getIndex`，实测返回 8 条原生微博（source=m_weibo_cn_genvisitor2）；仍保留 360 公共索引作为第二回退。
+
+### 通用反爬墙型 → 工具链分类（2026-01-02 联网调研）
+
+- 通用入口 `bypass_kernel.anti_bot_fetch(url, wall, status, timeout, proxy)` 不绑定平台名，任何页面均可进入；`classify_anti_bot_wall` 识别 Cloudflare/Turnstile、DataDome、PerimeterX、Akamai TLS、JS shell、登录墙、429 限流与未知墙型。
+- 映射：
+  - Cloudflare/Turnstile/验证码：`Scrapling StealthyFetcher --solve-cloudflare → CloakBrowser 隐身 Chromium → Crawl4AI → stock browser render → Jina Reader`
+  - DataDome / PerimeterX：`curl-impersonate TLS 指纹 → Scrapling stealth → CloakBrowser → Crawl4AI → browser render`
+  - Akamai / TLS 指纹：`curl-impersonate → Scrapling stealth → CloakBrowser → Crawl4AI → browser render`
+  - JS shell/SPA 空壳：`Crawl4AI → Scrapling stealth → CloakBrowser → browser render → Jina`
+  - 登录墙：`curl-impersonate → Scrapling stealth → CloakBrowser → Crawl4AI → Jina`
+  - 429 限流：`curl-impersonate → Jina → Wayback`
+- CLI 的 `fetch_with_bypass` 失败后会调用 `anti_bot_fetch`，结果写入回执 `bypass.anti_bot`（category/plan/attempts/via/text）；任一工具得到非墙正文即成功，不按平台硬编码。
+- 调研依据：Scrapling StealthyFetcher 官方文档称支持 Cloudflare Turnstile/Interstitial 自动求解；curl_cffi 官方 impersonate 文档用于 JA3/Akamai/TLS 指纹；Camoufox/CloakBrowser 类引擎级指纹修补适合 Turnstile/DataDome/PerimeterX 的浏览器级挑战。

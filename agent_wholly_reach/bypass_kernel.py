@@ -1488,6 +1488,123 @@ def fetch_with_bypass(url: str, *, want: str = "text", timeout: float = 20.0,
     return result
 
 
+GENERAL_ANTIBOT_PLANS = {
+    "cloudflare_or_captcha": ["scrapling_stealth_solve", "cloakbrowser", "crawl4ai", "browser_render", "jina_reader"],
+    "datadome_or_perimeterx": ["curl_impersonate", "scrapling_stealth_solve", "cloakbrowser", "crawl4ai", "browser_render"],
+    "akamai_or_tls": ["curl_impersonate", "scrapling_stealth", "cloakbrowser", "crawl4ai", "browser_render"],
+    "js_shell": ["crawl4ai", "scrapling_stealth", "cloakbrowser", "browser_render", "jina_reader"],
+    "login_wall": ["curl_impersonate", "scrapling_stealth", "cloakbrowser", "crawl4ai", "jina_reader"],
+    "rate_limited": ["curl_impersonate", "jina_reader", "wayback"],
+    "unknown": ["curl_impersonate", "scrapling_stealth", "cloakbrowser", "crawl4ai", "browser_render", "jina_reader"],
+}
+
+
+def classify_anti_bot_wall(body: str, wall: str | None = None, status: int | None = None) -> str:
+    """Classify generic anti-bot vendors/mechanisms from real page bytes."""
+    low = (body or "").lower()
+    if any(x in low for x in ("turnstile", "cf-challenge", "cloudflare", "just a moment", "checking your browser", "__cf_chl")):
+        return "cloudflare_or_captcha"
+    if any(x in low for x in ("datadome", "geo.captcha-delivery", "captchadelivery")):
+        return "datadome_or_perimeterx"
+    if any(x in low for x in ("_px", "px-captcha", "perimeterx", "human error", "access to this page has been denied")):
+        return "datadome_or_perimeterx"
+    if any(x in low for x in ("akamai", "ak_bmsc", "_abck", "bm-verify")):
+        return "akamai_or_tls"
+    if wall == "js_shell":
+        return "js_shell"
+    if wall in ("login_wall", "security_check") and any(x in low for x in ("sign in", "log in", "登录", "注册")):
+        return "login_wall"
+    if status == 429 or any(x in low for x in ("too many requests", "rate limit", "访问过于频繁")):
+        return "rate_limited"
+    if wall in ("cf_challenge", "captcha"):
+        return "cloudflare_or_captcha"
+    return "unknown"
+
+
+def anti_bot_fetch(url: str, *, wall: str | None = None, timeout: float = 45.0,
+                   proxy: str | None = None, out_dir: str | None = None,
+                   body_hint: str = "", status: int | None = None) -> dict:
+    """Run the generic wall-type -> built-in tool chain and return first usable text.
+
+    Not platform-specific: any page can enter this ladder. Every attempted tool and
+    its rc/bytes/error is recorded; the first usable text wins.
+    """
+    import subprocess, tempfile
+    runtime = Path(__file__).resolve().parent.parent / "scripts" / "runtime"
+    root = Path(out_dir or tempfile.mkdtemp(prefix="awr-antibot-"))
+    root.mkdir(parents=True, exist_ok=True)
+    category = classify_anti_bot_wall(body_hint, wall, status)
+    plan = GENERAL_ANTIBOT_PLANS[category]
+    attempts = []
+    proxy_args = ["--proxy", proxy] if proxy else []
+    for tool in plan:
+        d = root / ("tool-" + tool); d.mkdir(parents=True, exist_ok=True)
+        t = max(15, min(int(timeout), 180))
+        if tool == "curl_impersonate":
+            script = runtime / "research_curl_impersonate.py"
+            cmd = [sys.executable, "-B", str(script), url, "--json", "--timeout", str(min(t, 60)), "--output-dir", str(d)]
+        elif tool in ("scrapling_stealth", "scrapling_stealth_solve"):
+            script = runtime / "research_scrapling.py"
+            cmd = [sys.executable, "-B", str(script), "--url", url, "--output-dir", str(d), "--mode", "stealth", "--timeout", str(t)]
+            if tool.endswith("_solve"):
+                cmd.append("--solve-cloudflare")
+        elif tool == "cloakbrowser":
+            script = runtime / "research_cloakbrowser.py"
+            cmd = [sys.executable, "-B", str(script), "--url", url, "--output-dir", str(d), "--timeout", str(t), *proxy_args]
+        elif tool == "crawl4ai":
+            script = runtime / "research_crawl4ai.py"
+            cmd = [sys.executable, "-B", str(script), url, "--json", "--timeout", str(min(t, 90))]
+        elif tool == "browser_render":
+            script = runtime / "research_browser_render.py"
+            cmd = [sys.executable, "-B", str(script), url, "--json", "--save", str(d / "rendered.html"), "--timeout", str(min(t, 60))]
+        elif tool == "jina_reader":
+            script = runtime / "research_jina_reader.py"
+            cmd = [sys.executable, "-B", str(script), "https://r.jina.ai/" + url]
+        else:
+            continue
+        if not script.is_file():
+            attempts.append({"tool": tool, "ok": False, "error": "script_missing"}); continue
+        started = time.monotonic()
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=t, cwd=str(runtime.parent.parent))
+        except Exception as exc:  # noqa: BLE001
+            attempts.append({"tool": tool, "ok": False, "error": type(exc).__name__}); continue
+        elapsed = int((time.monotonic() - started) * 1000)
+        text = ""
+        # Prefer explicit JSON stdout fields, then any receipt JSON in output dir.
+        try:
+            payload = json.loads(proc.stdout.strip())
+            for key in ("text", "markdown", "content", "body", "html", "result"):
+                v = payload.get(key)
+                if isinstance(v, str) and len(v) > len(text): text = v
+        except Exception:
+            text = proc.stdout or ""
+        if len(text) < 300:
+            for fp in sorted(d.glob("*.json")):
+                try:
+                    obj = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+                    stack = [obj]
+                    while stack:
+                        cur = stack.pop()
+                        if isinstance(cur, dict):
+                            for key in ("text", "markdown", "content", "body", "html", "clean_text"):
+                                v = cur.get(key)
+                                if isinstance(v, str) and len(v) > len(text): text = v
+                            stack.extend(cur.values())
+                        elif isinstance(cur, list): stack.extend(cur)
+                except Exception:
+                    pass
+        usable = bool(text.strip()) and len(text.strip()) > 250 and detect_wall(text).get("wall") not in _HARD_WALLS
+        attempts.append({"tool": tool, "ok": usable, "returncode": proc.returncode,
+                         "bytes": len(text), "chars": len(text.strip()), "elapsed_ms": elapsed,
+                         "error": "" if usable else (proc.stderr or "")[:200]})
+        if usable:
+            return {"ok": True, "via": "antibot:" + tool, "category": category, "text": text,
+                    "attempts": attempts, "plan": plan}
+    return {"ok": False, "via": "", "category": category, "text": "", "attempts": attempts, "plan": plan}
+
+
 # --- subtitles (bilibili / youtube) ---------------------------------------
 
 def _bilibili_ids(url: str) -> tuple[str, str]:
