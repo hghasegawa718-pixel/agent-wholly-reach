@@ -163,6 +163,68 @@ def run(args: argparse.Namespace) -> int:
             stop_reason = last_err
     fallback_meta = None
     if not nodes and stop_reason in ("LOGIN_REQUIRED", "RATE_LIMITED", "PLATFORM_BLOCKED"):
+        # Native anonymous bypass: POST visitor.passport genvisitor2 to mint real
+        # SUB/SUBP cookies, then call m.weibo.cn search container API.
+        try:
+            import requests as _rq
+            _s = _rq.Session()
+            _mua = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148")
+            _gr = _s.post("https://visitor.passport.weibo.cn/visitor/genvisitor2",
+                          data={"cb": "visitor_callback", "from": "weibo", "tid": "",
+                                "return_url": "https://m.weibo.cn/"},
+                          headers={"User-Agent": _mua}, timeout=args.timeout)
+            import re as _re, json as _json
+            _m = _re.search(r"visitor_callback\((.*)\)", _gr.text or "")
+            _payload = _json.loads(_m.group(1)) if _m else {}
+            _data = _payload.get("data") or {}
+            _sub, _subp = _data.get("sub"), _data.get("subp")
+            if _sub and _subp:
+                _s.cookies.set("SUB", _sub, domain=".weibo.cn")
+                _s.cookies.set("SUBP", _subp, domain=".weibo.cn")
+                _mr = _s.get("https://m.weibo.cn/api/container/getIndex",
+                             params={"containerid": f"100103type=1&q={args.query}",
+                                     "page_type": "searchall", "page": 1},
+                             headers={"User-Agent": _mua, "Referer": "https://m.weibo.cn/"},
+                             timeout=args.timeout)
+                _mp = _mr.json() if _mr.status_code == 200 else {}
+                _cards = ((_mp.get("data") or {}).get("cards") or [])
+                _mblogs = []
+                def _walk(card):
+                    if not isinstance(card, dict):
+                        return
+                    if card.get("card_type") == 9 and isinstance(card.get("mblog"), dict):
+                        _mblogs.append(card["mblog"])
+                    for _g in card.get("card_group") or []:
+                        _walk(_g)
+                for _c in _cards:
+                    _walk(_c)
+                _mnodes = []
+                for _mb in _mblogs:
+                    _txt = re.sub(r"<[^>]+>", " ", str(_mb.get("text") or ""))
+                    _txt = re.sub(r"\s+", " ", _txt).strip()
+                    _mnodes.append({"id": str(_mb.get("id") or ""),
+                                    "kind": "status", "url": "https://m.weibo.cn/detail/" + str(_mb.get("id") or ""),
+                                    "title": _txt[:160], "text": _txt,
+                                    "author": ((_mb.get("user") or {}).get("screen_name")),
+                                    "created_at": _mb.get("created_at"),
+                                    "comments": _mb.get("comments_count"),
+                                    "likes": _mb.get("attitudes_count"),
+                                    "reposts": _mb.get("reposts_count"),
+                                    "source": "m_weibo_cn_genvisitor2"})
+                    if len(_mnodes) >= args.pages * 10:
+                        break
+                if _mnodes:
+                    nodes = _mnodes
+                    stop_reason = None
+                    fallback_meta = {"route": "m_weibo_cn_genvisitor2", "status": _mr.status_code,
+                                     "rows": len(_mnodes), "subp_received": True}
+                    pages_log.append({"page": 1, "url": "https://m.weibo.cn/api/container/getIndex",
+                                      "http_status": _mr.status_code, "rows": len(_mnodes),
+                                      "route": "m_weibo_cn_genvisitor2"})
+        except Exception as exc:  # noqa: BLE001
+            fallback_meta = {"route": "m_weibo_cn_genvisitor2", "error": type(exc).__name__}
+    if not nodes and stop_reason in ("LOGIN_REQUIRED", "RATE_LIMITED", "PLATFORM_BLOCKED"):
         # Weibo anonymous native search is login-gated; fall through to the 360
         # public web index for public weibo.com status/article URLs.
         import requests as _rq, urllib.parse as _up
