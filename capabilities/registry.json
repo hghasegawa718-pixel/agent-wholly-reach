@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "014732311776359f64dc19c1b39d86fd80490221a368251d1a6bacfbd4a42b6e",
+      "sha256": "83c3a42715fb58762074ed3701405d05cf508269e80968d16da882c85af6c32c",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",

@@ -987,31 +987,57 @@ def _try_platform_adapters(url: str, out_dir: str, timeout: int) -> dict:
             "answered": answered}
 
 
-def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int) -> dict:
-    """Execute the platform fallback chain's adapter rungs, not just list them."""
+def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
+                        *, query: str = "", mode: str = "text") -> dict:
+    """Execute the platform fallback chain's adapter rungs with matching argv style.
+
+    URL-read adapters receive --url; keyword adapters receive --query. Rows whose
+    entry style is incompatible are skipped explicitly instead of crashing argparse.
+    """
     from . import bypass_kernel as _bk
     tried: list[dict] = []
     items: list[dict] = []
     documents: list[dict] = []
     scripts_dir = Path(__file__).resolve().parent.parent / "scripts"
     deadline = time.monotonic() + max(20, timeout)
-    for row in _bk.platform_fallbacks(platform, "text"):
+    for row in _bk.platform_fallbacks(platform, mode):
         if row.get("kind") != "adapter" or row.get("available") is False:
             continue
-        if "text" not in (row.get("needs") or []):
+        if mode not in (row.get("needs") or []):
             continue
         name = row.get("target") or ""
         script = _find_script(scripts_dir, name)
         if not script or not script.is_file():
             tried.append({"adapter": name, "ok": False, "error": "script_missing"})
             continue
+        try:
+            src = script.read_text(encoding="utf8", errors="ignore")
+        except OSError:
+            src = ""
+        if mode == "search":
+            if "--query" not in src or not query:
+                tried.append({"adapter": name, "ok": False, "error": "requires_query_args"})
+                continue
+            input_args = ["--query", query]
+        else:
+            if "--url" in src:
+                input_args = ["--url", url]
+            elif "--query" in src:
+                tried.append({"adapter": name, "ok": False, "error": "requires_query_not_url"})
+                continue
+            elif "--input" in src:
+                tried.append({"adapter": name, "ok": False, "error": "requires_input_action"})
+                continue
+            else:
+                tried.append({"adapter": name, "ok": False, "error": "unknown_input_args"})
+                continue
         remaining = deadline - time.monotonic()
         if remaining <= 5:
             tried.append({"adapter": name, "ok": False, "stop_reason": "budget_exhausted"})
             continue
         adapter_out = Path(out_dir or tempfile.mkdtemp(prefix="awr-fallback-")) / name
         adapter_out.mkdir(parents=True, exist_ok=True)
-        cmd = [sys.executable, str(script), "--url", url, "--output-dir", str(adapter_out),
+        cmd = [sys.executable, str(script), *input_args, "--output-dir", str(adapter_out),
                "--timeout", str(max(10, min(60, int(remaining))))]
         started = time.monotonic()
         try:
