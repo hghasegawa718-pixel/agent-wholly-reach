@@ -40,7 +40,8 @@
         "manuscript_sha256",
         "ledger_sha256",
         "evidence_pack_sha256",
-        "findings_ledger_sha256"
+        "findings_ledger_sha256",
+        "composite_sha256"
       ],
       "properties": {
         "path": {
@@ -191,7 +192,16 @@
       "required": [
         "fresh_native_refetch_performed",
         "live_recheck_limited",
-        "skill_sha256"
+        "skill_sha256",
+        "reviewer_id",
+        "subagent_session_id",
+        "independent",
+        "blind",
+        "prior_audit_access",
+        "reviewer_continuation_of",
+        "prompt_sha256",
+        "roles_sha256",
+        "fresh_refetch"
       ],
       "properties": {
         "fresh_native_refetch_performed": {
@@ -210,6 +220,37 @@
         "roles_sha256": {
           "type": "string",
           "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "reviewer_id": {
+          "type": "string"
+        },
+        "subagent_session_id": {
+          "type": "string"
+        },
+        "independent": {
+          "type": "boolean"
+        },
+        "blind": {
+          "type": "boolean"
+        },
+        "prior_audit_access": {
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "reviewer_continuation_of": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "fresh_refetch": {
+          "type": "object"
         }
       }
     }

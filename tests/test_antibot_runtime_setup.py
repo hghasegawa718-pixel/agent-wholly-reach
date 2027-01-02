@@ -46,7 +46,7 @@ def test_check_reports_each_managed_item(monkeypatch):
     assert names == {"xvfb", "nodriver", "scrapper-tool", "patchright-chromium"}
     assert report["ok"] is True
     browser = next(i for i in report["items"] if i["kind"] == "browser")
-    assert browser["chromium_revision"] == "1248" and browser["path"] == "/tmp/chrome"
+    assert browser["chromium_revision"] == "1248" and browser["path"] == str(Path("/tmp/chrome"))
 
 
 def test_install_uses_the_pinned_commands_and_skips_present_items(monkeypatch):
@@ -61,7 +61,7 @@ def test_install_uses_the_pinned_commands_and_skips_present_items(monkeypatch):
     monkeypatch.setattr(mod, "check", lambda: fake)
     monkeypatch.setattr(mod.platform, "system", lambda: "Linux")
     monkeypatch.setattr(mod.shutil, "which", lambda name: "/usr/bin/apt-get" if name == "apt-get" else None)
-    monkeypatch.setattr(mod.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(mod.os, "geteuid", lambda: 0, raising=False)
     calls = []
 
     def fake_run(argv, timeout=0):

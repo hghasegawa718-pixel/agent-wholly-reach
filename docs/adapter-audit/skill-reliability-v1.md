@@ -18,22 +18,22 @@ python scripts/drl.py gate reread --round R1 --out receipts/reread-r1.json
 python scripts/drl.py gate reread-check --receipt receipts/reread-r1.json
 ```
 
-`reread` 完整读取 `SKILL.md` 并记录 whole-file SHA、`workflow`（`## 硬性流程`）章节 SHA、`anti_crawl`（`## 反爬与多源调度`）章节 SHA、ROLES SHA、时间、随机 nonce。只写一行 `SKILL_REREAD=true` 不再算完成。SKILL 变更后旧 receipt 变为 `REREAD_STALE_SKILL_HASH`。
+`reread` 完整读取 `SKILL.md` 并记录 whole-file SHA、`workflow`（`## 硬性流程`）章节 SHA、`anti_crawl`（`## 反爬与多源调度`）章节 SHA、ROLES SHA、实际 `skill_path`、时间、随机 nonce。只写一行 `SKILL_REREAD=true` 不再算完成。SKILL 或 ROLES 变更后旧 receipt 分别变为 `REREAD_STALE_SKILL_HASH` / `REREAD_ROLES_HASH_MISMATCH`；必需章节为空、重复、仅前缀相似或标题只在代码围栏中出现都不会被接受。`reread-check --receipt` 默认校验 receipt 记录的路径并实时重算摘要；RFC-0006 preflight 与 RFC-0008 lifecycle/gateway 也会拒绝空对象、垃圾字节、路径不在任务内或内容失效的 receipt。
 
 ## 2. 红队盲审 prompt / canonical audit
 
 ```powershell
 python scripts/drl.py gate redteam prompt --round R1 --question "..." `
   --article manuscript/drafts/v0001/article.md --receipts receipts `
-  --schema docs/adapter-audit/redteam-audit-v1.schema.json `
+  --schema docs/adapter-audit/redteam-audit-v2.schema.json `
   --output red-team-audit-r1.json --out prompt-r1.txt
 python scripts/drl.py redteam check red-team-audit-r1.json --task-dir <case>
 ```
 
 - 模板不包含旧 finding 列表、上一轮修复摘要、“重点复核”或“是否……”式诱导；不要求也不能贴旧审计作为审查边界。
-- canonical schema 见 `docs/adapter-audit/redteam-audit-v1.schema.json`；`findings[].severity` 为 `BLOCKER|MODERATE|MINOR_EVIDENCE|EDITORIAL|VERIFIED`。
-- `pass` 硬条件：无阻塞 severity；`open_logical_gaps=[]`；`missing_crucial_tests=[]`；`accepted_evidence_gaps` 可以为非空；`review_context` 必须声明 `fresh_native_refetch_performed`、`live_recheck_limited`、`skill_sha256`；若没重新联网，必须 `live_recheck_limited=true`。`roles_sha256` 可选记录。
-- `redteam check` 会比对 manuscript/ledger/evidence-pack 三者 hash，输出 `composite_sha256 = sha256(manuscript|ledger|evidence-pack)`；大小写 hash 归一化接受。pass 缺任一 artifact 报错。旧 schema 直接不通过，不会静默升级。
+- 新审计的 canonical schema 是 `docs/adapter-audit/redteam-audit-v2.schema.json`（两仓同步）；`findings[].severity` 为 `BLOCKER|MODERATE|MINOR_EVIDENCE|EDITORIAL|VERIFIED`。
+- `pass` 硬条件：无阻塞 severity；`open_logical_gaps=[]`；`missing_crucial_tests=[]`；`accepted_evidence_gaps` 可以为非空。v2 的 `review_context` 必须包含 `fresh_native_refetch_performed`、`live_recheck_limited`、`skill_sha256`、`reviewer_id`、`subagent_session_id`、`independent`、`blind`、`prior_audit_access`、`reviewer_continuation_of`、`prompt_sha256`、`roles_sha256`、结构化 `fresh_refetch`；其中 `skill_sha256` 与 `roles_sha256` 必须匹配当前 `SKILL.md` / `docs/adapter-audit/ROLES.md`，`fresh_refetch={"performed": bool, "scope": "full|partial|limited|null"}`；若 `performed=true` 还要提供 `sources_refetched`（含 `url` 与 64 位 `sha256`）。未重新联网时 `live_recheck_limited=true`。
+- `redteam check` 会比对 manuscript/ledger/evidence-pack 三者 hash，输出 `composite_sha256 = sha256(manuscript|ledger|evidence-pack)`；大小写 hash 归一化接受。pass 缺任一 artifact 报错。`redteam-audit-v1` 仅作为 legacy 可读，会带 `LEGACY_AUDIT_V1_NOT_FOR_NEW_PASS_CLOSURE` 警告，不得用于新的 pass closure；新研究统一用 v2。
 
 ## 3. findings 生命周期 / R+1
 
@@ -41,13 +41,14 @@ python scripts/drl.py redteam check red-team-audit-r1.json --task-dir <case>
 python scripts/drl.py gate findings init --task-dir <case> --audit red-team-audit-r1.json
 python scripts/drl.py gate findings apply-audit --task-dir <case> --audit red-team-audit-r2.json
 python scripts/drl.py gate findings close --task-dir <case> --id RT1-01 --round R2 `
-  --receipt receipts/r2-verification.json --changed manuscript/drafts/v0002/article.md --auditor-confirmed
+  --receipt receipts/r2-verification.json --changed manuscript/drafts/v0002/article.md `
+  --confirmation-audit red-team-audit-r2-confirmation.json
 python scripts/drl.py gate findings check --task-dir <case>
 ```
 
 - 每条非 VERIFIED finding 进入 `<case>/findings-ledger.json`，状态 `open`。
 - `findings apply-audit`/`findings init` 只新增/更新 last_seen，不自动关闭旧 finding。
-- `findings close` 必须同时有：真实 verification receipt、至少一个 changed file 或 evidence-based refutation、`--auditor-confirmed`。回执和 changed 文件 hash 记录在 closure；事后文件变化使 `findings check` 报 `CLOSURE_ARTIFACT_CHANGED`。
+- `findings close` 必须同时有：真实 verification receipt、至少一个 changed file 或 evidence-based refutation、`--confirmation-audit <pass 审计 JSON>`。旧的 `--auditor-confirmed` 布尔开关会被 `AUDITOR_CONFIRMATION_BOOL_FORBIDDEN` 拒绝。回执、confirmation audit 和 changed 文件 hash 记录在 closure；事后文件变化使 `findings check` 报 `CLOSURE_ARTIFACT_CHANGED`。
 - `findings check` 只允许 `EDITORIAL` 保持 open；其他 open 会失败。pass closure 应同时跑 `redteam check` + `findings check`。
 
 ## 4. 子 Agent 状态机（防止 quota 重派）
@@ -87,7 +88,7 @@ python scripts/drl.py gate manuscript-delivery --result manuscript/result.json -
 - `research_grounding_audit.py --apply-exemptions` 现在必须带 `--exemptions-manifest PATH`，manifest 每条需 `quote/reason/reviewer/round`；无 manifest 报错。`gate exemptions-check` 同样检查 `build.json` 的 `apply_exemptions` 是否有 manifest。
 - `manuscript-delivery --grade full` 要求 `target_met=true`、`status=assembled_full`、`partial_reason=null`；否则只能 `bounded`/`partial`，不能把未达目标长度的短文标 full。
 
-## 7. manuscript 版本链
+## 7. manuscript 版本链（仅 DRL 工作台；AWR 精简仓不包含 `scripts/tools/research_manuscript.py`）
 
 ```powershell
 python scripts/tools/research_manuscript.py --dir manuscript revise opening --file new-opening.md --assemble
@@ -113,4 +114,4 @@ python scripts/drl.py gate negative-check --state research-state.json
 DRL_NO_EGRESS_RETRY=1 python -m pytest tests/test_research_gate_v1.py -q
 ```
 
-测试覆盖：reread 完整读取与 stale、canonical audit/hash/composite、legacy 拒绝、open gaps/blocking、findings 关闭需要 receipt/file/auditor、quota 状态机、盲审 prompt 无泄漏、时间/tier、grounding strict、exemption manifest、negative matrix、fresh-case、manuscript revise 版本链。
+测试覆盖：reread 完整读取、空章节/路径/ROLES 绑定与 stale、RFC-0006/0008 下游 receipt 内容复验、canonical v2 audit/hash/composite、legacy v1 只读警告、open gaps/blocking、findings 关闭需要 receipt/file/confirmation audit、quota 状态机、盲审 prompt 无泄漏、时间/tier、grounding strict、exemption manifest、negative matrix、fresh-case、manuscript revise 版本链。

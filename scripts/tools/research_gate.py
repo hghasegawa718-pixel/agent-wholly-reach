@@ -101,19 +101,66 @@ def _parse_date(value: Any) -> _dt.date | None:
             return None
 
 
+_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_ATX_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+|$)")
+
+
+def _fence_update(line: str, fence: tuple[str, int] | None) -> tuple[str, int] | None:
+    """Track CommonMark-style fenced code blocks so '#' lines inside them are data."""
+    match = _FENCE_RE.match(line)
+    if fence is None:
+        if not match:
+            return None
+        marker = match.group(1)
+        if marker[0] == "`" and "`" in match.group(2):
+            return None
+        return marker[0], len(marker)
+    if not match:
+        return fence
+    marker = match.group(1)
+    if marker[0] == fence[0] and len(marker) >= fence[1] and not match.group(2).strip():
+        return None
+    return fence
+
+
 def _section(text: str, start: str, *, level: int = 2) -> str:
+    """Return one required ATX section.
+
+    The heading must match exactly (trailing whitespace aside), appear once outside
+    fenced code, and end at the next heading of the same or a higher level. A rename
+    such as ``## 硬性流程v2`` is a schema change, not a match for ``## 硬性流程``.
+    """
     lines = text.splitlines()
-    prefix = "#" * level + " "
-    start_idx = next((i for i, line in enumerate(lines) if line.startswith(start)), None)
-    if start_idx is None:
+    matches: list[int] = []
+    fence: tuple[str, int] | None = None
+    for i, line in enumerate(lines):
+        if fence is not None:
+            fence = _fence_update(line, fence)
+            continue
+        opened = _fence_update(line, None)
+        if opened is not None:
+            fence = opened
+            continue
+        if line.rstrip() == start:
+            matches.append(i)
+    if not matches:
         raise ValueError(f"SKILL section missing: {start}")
+    if len(matches) > 1:
+        raise ValueError(f"SKILL section duplicated: {start}")
+    start_idx = matches[0]
     end_idx = len(lines)
+    fence = None
     for i in range(start_idx + 1, len(lines)):
         line = lines[i]
-        if line.startswith("## "):
-            end_idx = i
-            break
-        if level == 3 and line.startswith("### "):
+        if fence is not None:
+            fence = _fence_update(line, fence)
+            continue
+        opened = _fence_update(line, None)
+        if opened is not None:
+            fence = opened
+            continue
+        heading = _ATX_RE.match(line)
+        if heading and len(heading.group(1)) <= level:
             end_idx = i
             break
     return "\n".join(lines[start_idx:end_idx]).strip() + "\n"
@@ -130,6 +177,12 @@ REREAD_SECTIONS = {
 # P0.1 Reread receipt
 # ---------------------------------------------------------------------------
 
+def _section_has_body(section_text: str) -> bool:
+    """True only when a required section carries rule text beyond its heading line."""
+    lines = section_text.splitlines()
+    return len(lines) > 1 and "\n".join(lines[1:]).strip() != ""
+
+
 def make_reread_receipt(skill_path: Path = DEFAULT_SKILL,
                         roles_path: Path | None = DEFAULT_ROLES,
                         round_id: str = "R0") -> dict:
@@ -144,6 +197,8 @@ def make_reread_receipt(skill_path: Path = DEFAULT_SKILL,
     sections = {}
     for key, (start, level) in REREAD_SECTIONS.items():
         body = _section(skill_text, start, level=level)
+        if not _section_has_body(body):
+            raise ValueError(f"REREAD_SECTION_EMPTY:{key}")
         raw = body.encode("utf-8")
         sections[key] = {"heading": start.lstrip("# ").strip(), "bytes": len(raw),
                          "sha256": sha256_bytes(raw)}
@@ -166,31 +221,134 @@ def make_reread_receipt(skill_path: Path = DEFAULT_SKILL,
     return receipt
 
 
-def check_reread_receipt(receipt_path: Path, skill_path: Path = DEFAULT_SKILL) -> dict:
+def check_reread_receipt(receipt_path: Path, skill_path: Path | None = None,
+                         roles_path: Path | None = None) -> dict:
+    """Validate a receipt against current bytes, binding recorded skill/roles paths.
+
+    With no explicit ``skill_path`` the path recorded inside the receipt is used, so
+    ``reread --skill custom`` can be checked by ``reread-check --receipt`` alone.
+    An explicit path is an override assertion and must match the recorded source.
+    """
     errors: list[str] = []
     if not receipt_path.is_file():
         return {"ok": False, "errors": ["REREAD_RECEIPT_MISSING"], "receipt": str(receipt_path)}
-    r = _load_json(receipt_path)
+    try:
+        r = _load_json(receipt_path)
+    except (OSError, ValueError):
+        return {"ok": False, "errors": ["REREAD_RECEIPT_INVALID"], "receipt": str(receipt_path)}
+    if not isinstance(r, dict):
+        return {"ok": False, "errors": ["REREAD_RECEIPT_INVALID"], "receipt": str(receipt_path)}
     if r.get("schema") != SCHEMA_READ:
         errors.append("REREAD_SCHEMA_INVALID")
     if r.get("full_read") is not True:
         errors.append("REREAD_NOT_FULL")
     if not r.get("nonce"):
         errors.append("REREAD_NONCE_MISSING")
-    current = sha256_file(skill_path)
-    if r.get("skill_sha256") != current:
+    recorded_skill = r.get("skill_path")
+    if skill_path is not None:
+        effective_skill: Path | None = Path(skill_path)
+        if not isinstance(recorded_skill, str) or not recorded_skill.strip():
+            errors.append("REREAD_SKILL_PATH_MISMATCH")
+        else:
+            try:
+                if Path(recorded_skill).resolve() != effective_skill.resolve():
+                    errors.append("REREAD_SKILL_PATH_MISMATCH")
+            except OSError:
+                errors.append("REREAD_SKILL_PATH_INVALID")
+    elif isinstance(recorded_skill, str) and recorded_skill.strip():
+        effective_skill = Path(recorded_skill)
+    else:
+        effective_skill = None
+        errors.append("REREAD_SKILL_PATH_MISSING")
+    recorded_roles = r.get("roles")
+    if recorded_roles is not None:
+        if not isinstance(recorded_roles, dict):
+            errors.append("REREAD_ROLES_INVALID")
+        else:
+            recorded_roles_path = recorded_roles.get("path")
+            if not isinstance(recorded_roles_path, str) or not recorded_roles_path.strip():
+                errors.append("REREAD_ROLES_PATH_MISSING")
+            else:
+                effective_roles = Path(recorded_roles_path)
+                if roles_path is not None:
+                    try:
+                        if Path(roles_path).resolve() != effective_roles.resolve():
+                            errors.append("REREAD_ROLES_PATH_MISMATCH")
+                    except OSError:
+                        errors.append("REREAD_ROLES_PATH_INVALID")
+                try:
+                    roles_bytes = effective_roles.read_bytes()
+                except OSError:
+                    errors.append("REREAD_ROLES_MISSING")
+                else:
+                    if sha256_bytes(roles_bytes) != str(recorded_roles.get("sha256") or "").lower():
+                        errors.append("REREAD_ROLES_HASH_MISMATCH")
+                    if recorded_roles.get("bytes") is not None and recorded_roles.get("bytes") != len(roles_bytes):
+                        errors.append("REREAD_ROLES_BYTES_MISMATCH")
+    sections = r.get("sections")
+    sections_valid = isinstance(sections, dict)
+    if not sections_valid:
+        sections = {}
+        errors.append("REREAD_SECTIONS_INVALID")
+    raw: bytes | None = None
+    if effective_skill is not None:
+        try:
+            raw = effective_skill.read_bytes()
+        except OSError:
+            errors.append("REREAD_SKILL_MISSING")
+    current = sha256_bytes(raw) if raw is not None else None
+    if raw is not None and r.get("skill_sha256") != current:
         errors.append("REREAD_STALE_SKILL_HASH")
-    text = skill_path.read_text(encoding="utf-8-sig")
-    try:
+    text: str | None = None
+    if raw is not None:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            errors.append("REREAD_SKILL_ENCODING_INVALID")
+    if text is not None:
         for key, (start, level) in REREAD_SECTIONS.items():
-            sec = _section(text, start, level=level)
-            expected = sha256_bytes(sec.encode("utf-8"))
-            if (r.get("sections") or {}).get(key, {}).get("sha256") != expected:
+            try:
+                sec = _section(text, start, level=level)
+                if not _section_has_body(sec):
+                    errors.append(f"REREAD_SECTION_EMPTY:{key}")
+                    continue
+                expected = sha256_bytes(sec.encode("utf-8"))
+            except ValueError as exc:
+                errors.append(str(exc))
+                continue
+            entry = sections.get(key)
+            actual = entry.get("sha256") if isinstance(entry, dict) else None
+            if sections_valid and actual != expected:
                 errors.append(f"REREAD_SECTION_HASH_MISMATCH:{key}")
-    except ValueError as exc:
-        errors.append(str(exc))
     return {"ok": not errors, "errors": errors, "receipt": str(receipt_path),
-            "skill_sha256": r.get("skill_sha256"), "section_hashes": r.get("sections")}
+            "skill_sha256": r.get("skill_sha256"), "section_hashes": sections}
+
+
+def _reread_round_number(value: Any) -> int | None:
+    match = re.fullmatch(r"[Rr]?([0-9]{1,9})", str(value or "").strip())
+    return int(match.group(1)) if match else None
+
+
+def check_reread_for_round(receipt_path: Path, round_id: Any) -> dict:
+    """Validate receipt content and its recorded round; shared by lifecycle consumers."""
+    result = check_reread_receipt(Path(receipt_path))
+    errors = list(result.get("errors") or [])
+    if not result.get("ok") and "REREAD_RECEIPT_INVALID" not in errors:
+        errors.insert(0, "REREAD_RECEIPT_INVALID")
+    expected = _reread_round_number(round_id)
+    if expected is None:
+        errors.append("REREAD_ROUND_INVALID")
+    actual = None
+    try:
+        data = _load_json(Path(receipt_path))
+        if isinstance(data, dict):
+            actual = _reread_round_number(data.get("round"))
+    except (OSError, ValueError):
+        pass
+    if expected is not None and actual != expected:
+        errors.append("REREAD_ROUND_MISMATCH")
+    return {"ok": not errors, "errors": errors, "receipt": str(receipt_path),
+            "round": round_id, "receipt_round": actual}
 
 
 # ---------------------------------------------------------------------------
@@ -1298,7 +1456,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", required=True)
     rc = sub.add_parser("reread-check")
     rc.add_argument("--receipt", required=True)
-    rc.add_argument("--skill", default=str(DEFAULT_SKILL))
+    rc.add_argument("--skill", default=None)
 
     validate = sub.add_parser('redteam-prompt-validate')
     validate.add_argument('--prompt', required=True, type=Path)
@@ -1407,7 +1565,7 @@ def main(argv: list[str] | None = None) -> int:
             _print({"ok": True, "receipt": str(Path(ns.out).resolve()), **receipt})
             return 0
         if ns.command == "reread-check":
-            res = check_reread_receipt(Path(ns.receipt), Path(ns.skill))
+            res = check_reread_receipt(Path(ns.receipt), Path(ns.skill) if ns.skill else None)
             _print(res)
             return 0 if res["ok"] else 1
         if ns.command == 'redteam-prompt-validate':

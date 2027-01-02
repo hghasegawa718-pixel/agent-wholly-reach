@@ -18,12 +18,9 @@ import _safe_extract
 def _local_browser_path():
     if os.environ.get('AWR_CHROME') or os.environ.get('AWR_EDGE'):
         return os.environ.get('AWR_CHROME') or os.environ.get('AWR_EDGE')
-    base = Path.home() / '.cache' / 'ms-playwright'
-    for pattern in ('chromium-*/chrome-linux*/chrome',
-                    'chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell'):
-        hits = sorted(base.glob(pattern))
-        if hits:
-            return str(hits[0])
+    for path in br.rt._playwright_cached_browsers():
+        if br.rt.usable_executable(path):
+            return str(path)
     return ''
 
 

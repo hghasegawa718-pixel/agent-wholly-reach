@@ -171,6 +171,16 @@ def load_checksums():
     return rows, errors
 
 
+WINDOWS_ONLY_ARCHIVES = frozenset({
+    'browser/cloakbrowser-windows-x64.zip',
+    'browser/opencli-extension-1.0.27.zip',
+    'browser/opencli-npm-1.8.7.zip',
+    'runtime-tools/ffmpeg-9.0.2-full_build-minimal.zip',
+    'runtime-tools/node-v26.9.0-win-x64.zip',
+    'runtime-tools/playwright-node-modules.zip',
+})
+
+
 def verify_assets():
     errors = []
     checks = []
@@ -181,6 +191,8 @@ def verify_assets():
     for relative, expected in sorted(checksums.items()):
         path = ASSET_ROOT / relative
         if not path.is_file():
+            if not host_supports_bundled_tools() and relative in WINDOWS_ONLY_ARCHIVES:
+                continue
             errors.append(f"asset_missing:{relative}")
             continue
         actual = sha256_file(path)

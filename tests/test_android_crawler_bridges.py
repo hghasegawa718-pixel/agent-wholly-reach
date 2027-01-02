@@ -102,6 +102,8 @@ def test_curl_impersonate_uses_curl_cffi_without_native_wrapper(monkeypatch):
 
 
 def test_crawl4ai_finds_playwright_cache_chromium(tmp_path, monkeypatch):
+    if os.name == "nt":
+        return  # POSIX Playwright cache layout; Windows uses the legacy junction path below.
     mod = _load("android_crawl4ai", RUNTIME / "research_crawl4ai.py")
     cache = tmp_path / "ms-playwright"
     chrome = cache / "chromium-9999" / "chrome-linux-arm64" / "chrome"
@@ -124,6 +126,7 @@ def test_cloakbrowser_finds_local_chromium_without_windows_paths(tmp_path, monke
     chrome.write_bytes(b"#!/bin/sh\nexit 0\n")
     chrome.chmod(0o755)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     for key in ("CLOAKBROWSER_BINARY_PATH", "DEEP_RESEARCH_CLOAKBROWSER_EXE",
                 "CLOAKBROWSER_EXE", "PLAYWRIGHT_BROWSERS_PATH", "XDG_CACHE_HOME"):
         monkeypatch.delenv(key, raising=False)

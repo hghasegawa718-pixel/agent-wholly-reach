@@ -154,6 +154,118 @@ def test_playwright_cache_browser_is_discovered(tmp_path, monkeypatch):
         "playwright-cache", [str(exe)])
 
 
+def _fake_pe_x64(path):
+    data = bytearray(256)
+    data[0:2] = b"MZ"
+    data[60:64] = (128).to_bytes(4, "little")
+    data[128:132] = b"PE\0\0"
+    data[132:134] = (0x8664).to_bytes(2, "little")  # IMAGE_FILE_MACHINE_AMD64
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(bytes(data))
+
+
+def _fake_macho_arm64(path):
+    data = bytearray(64)
+    data[0:4] = b"\xcf\xfa\xed\xfe"  # MH_MAGIC_64
+    data[4:8] = (0x100000c).to_bytes(4, "little")  # CPU_TYPE_ARM64
+    data[12:16] = (2).to_bytes(4, "little")  # MH_EXECUTE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(bytes(data))
+    path.chmod(0o755)
+
+
+def _isolate_browser_lookup(monkeypatch, tmp_path):
+    for key in ("AWR_CHROME", "AWR_EDGE", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_NODE_MODULES", "NODE_PATH"):
+        monkeypatch.delenv(key, raising=False)
+    empty = tmp_path / "no-system-browsers"
+    for key in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA", "USERPROFILE", "HOME"):
+        monkeypatch.setenv(key, str(empty))
+
+
+def test_playwright_cache_windows_target_is_resolved(isolated, tmp_path, monkeypatch):
+    _isolate_browser_lookup(monkeypatch, tmp_path)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    exe = tmp_path / "ms-playwright/chromium-9999/chrome-win64/chrome.exe"
+    _fake_pe_x64(exe)
+    assert rt.resolve("chrome", isolated, ("windows", "x64")) == (
+        "playwright-cache", [str(exe)])
+
+
+def test_playwright_cache_macos_target_is_resolved(isolated, tmp_path, monkeypatch):
+    _isolate_browser_lookup(monkeypatch, tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg-must-not-be-used"))
+    exe = (tmp_path / "Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64"
+           "/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")
+    _fake_macho_arm64(exe)
+    assert rt.resolve("chrome", isolated, ("macos", "arm64")) == (
+        "playwright-cache", [str(exe)])
+
+
+def test_playwright_cache_linux_arm64_headless_shell_layout(isolated, tmp_path, monkeypatch):
+    _isolate_browser_lookup(monkeypatch, tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    exe = tmp_path / "ms-playwright/chromium_headless_shell-1255/chrome-linux/headless_shell"
+    header = bytearray(256)
+    header[:6] = b"\x7fELF\x02\x01"
+    header[16:20] = b"\x03\x00\xb7\x00"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(bytes(header) + b"/lib/ld-linux-aarch64.so.1\0")
+    exe.chmod(0o755)
+    assert rt.resolve("chrome", isolated, ("linux", "arm64")) == (
+        "playwright-cache", [str(exe)])
+
+
+def test_playwright_cache_honors_browsers_path_override(isolated, tmp_path, monkeypatch):
+    _isolate_browser_lookup(monkeypatch, tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "default-cache"))
+    default_exe = tmp_path / "default-cache/ms-playwright/chromium-9999/chrome-linux-arm64/chrome"
+    custom_exe = tmp_path / "custom-browsers/chromium-1255/chrome-linux-arm64/chrome"
+    for exe in (default_exe, custom_exe):
+        header = bytearray(256)
+        header[:6] = b"\x7fELF\x02\x01"
+        header[16:20] = b"\x03\x00\xb7\x00"
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        exe.write_bytes(bytes(header) + b"/lib/ld-linux-aarch64.so.1\0")
+        exe.chmod(0o755)
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path / "custom-browsers"))
+    assert rt.resolve("chrome", isolated, ("linux", "arm64")) == (
+        "playwright-cache", [str(custom_exe)])
+
+
+def test_playwright_browsers_path_zero_uses_package_local_browsers(isolated, tmp_path, monkeypatch):
+    _isolate_browser_lookup(monkeypatch, tmp_path)
+    modules = tmp_path / "node_modules"
+    monkeypatch.setenv("PLAYWRIGHT_NODE_MODULES", str(modules))
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", "0")
+    exe = modules / "playwright-core/.local-browsers/chromium-1255/chrome-linux-arm64/chrome"
+    header = bytearray(256)
+    header[:6] = b"\x7fELF\x02\x01"
+    header[16:20] = b"\x03\x00\xb7\x00"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(bytes(header) + b"/lib/ld-linux-aarch64.so.1\0")
+    exe.chmod(0o755)
+    assert rt.resolve("chrome", isolated, ("linux", "arm64")) == (
+        "playwright-cache", [str(exe)])
+
+
+def test_playwright_cache_prefers_highest_revision_numerically(isolated, tmp_path, monkeypatch):
+    _isolate_browser_lookup(monkeypatch, tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    older = tmp_path / "ms-playwright/chromium-9999/chrome-linux-arm64/chrome"
+    newer = tmp_path / "ms-playwright/chromium-10000/chrome-linux-arm64/chrome"
+    for exe in (older, newer):
+        header = bytearray(256)
+        header[:6] = b"\x7fELF\x02\x01"
+        header[16:20] = b"\x03\x00\xb7\x00"
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        exe.write_bytes(bytes(header) + b"/lib/ld-linux-aarch64.so.1\0")
+        exe.chmod(0o755)
+    assert rt.resolve("chrome", isolated, ("linux", "arm64")) == (
+        "playwright-cache", [str(newer)])
+
+
 def test_runtime_profile_parses_fullwidth_launcher(tmp_path):
     home = tmp_path / "dsh-home"
     (home / "dsh-app").mkdir(parents=True)

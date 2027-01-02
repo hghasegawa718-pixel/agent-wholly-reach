@@ -300,26 +300,80 @@ def _cli(name, root, system):
     return 'missing', []
 
 
-def _playwright_cached_browsers():
-    """Yield stock Playwright Chromium executables already present on disk.
+def _playwright_cached_browsers(system=None, root=None):
+    """Yield stock Playwright Chromium executables for the target OS.
 
-    DSH Go's Ubuntu rootfs keeps its arm64 Chromium in the Playwright cache,
-    not on PATH. Discovery only: never launches, installs, or downloads.
+    DSH Go's rootfs and desktop installations keep Playwright Chromium in a
+    per-user cache instead of PATH. Discovery only: never launches, installs or
+    downloads. Bases and patterns follow the target system, never the host, so
+    cross-target planning (``resolve(..., system=(...))``) stays deterministic.
+    ``PLAYWRIGHT_BROWSERS_PATH`` wins over defaults; ``0`` means the package-local
+    ``.local-browsers`` beside an installed playwright/playwright-core module.
+    Layouts follow Playwright's registry (including arm64 headless_shell and
+    Google Chrome for Testing on macOS). Revisions are numeric, newest first.
     """
-    bases = []
-    if xdg := os.environ.get('XDG_CACHE_HOME'):
-        bases.append(Path(xdg) / 'ms-playwright')
-    bases.append(Path.home() / '.cache' / 'ms-playwright')
+    os_id = (system or host())[0]
+    root = Path(root).resolve() if root is not None else Path(__file__).resolve().parents[1]
+    bases: list[Path] = []
+    if os_id == 'windows':
+        patterns = ('chromium-*/chrome-win*/chrome.exe',
+                    'chromium_headless_shell-*/chrome-headless-shell-win*/chrome-headless-shell.exe')
+    elif os_id == 'macos':
+        patterns = ('chromium-*/chrome-mac-*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+                    'chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium',
+                    'chromium_headless_shell-*/chrome-headless-shell-mac*/chrome-headless-shell')
+    else:
+        patterns = ('chromium-*/chrome-linux*/chrome',
+                    'chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell',
+                    'chromium_headless_shell-*/chrome-linux/headless_shell')
+    override = str(os.environ.get('PLAYWRIGHT_BROWSERS_PATH') or '').strip()
+    if override == '0':
+        module_dirs = []
+        if os.environ.get('PLAYWRIGHT_NODE_MODULES'):
+            module_dirs.append(Path(os.environ['PLAYWRIGHT_NODE_MODULES']))
+        for entry in os.environ.get('NODE_PATH', '').split(os.pathsep):
+            if entry.strip():
+                module_dirs.append(Path(entry))
+        module_dirs += [root / 'assets/browser-bridge/node_modules', root / 'node_modules',
+                        root / 'vendor/node/node_modules']
+        for module_dir in module_dirs:
+            for package in ('playwright-core', 'playwright'):
+                local = module_dir / package / '.local-browsers'
+                if local.is_dir() and local not in bases:
+                    bases.append(local)
+    elif override:
+        bases.append(Path(override).expanduser())
+    elif os_id == 'windows':
+        if local := os.environ.get('LOCALAPPDATA'):
+            bases.append(Path(local) / 'ms-playwright')
+        bases.append(Path.home() / 'AppData' / 'Local' / 'ms-playwright')
+    elif os_id == 'macos':
+        # Official Playwright on macOS uses ~/Library/Caches only, not XDG.
+        bases.append(Path.home() / 'Library' / 'Caches' / 'ms-playwright')
+    else:
+        if xdg := os.environ.get('XDG_CACHE_HOME'):
+            bases.append(Path(xdg) / 'ms-playwright')
+        bases.append(Path.home() / '.cache' / 'ms-playwright')
     seen = set()
     for base in bases:
         if not base.is_dir():
             continue
-        for pattern in ('chromium-*/chrome-linux*/chrome',
-                        'chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell'):
-            for path in sorted(base.glob(pattern)):
+        for pattern in patterns:
+            hits = [path for path in base.glob(pattern) if path not in seen]
+            for path in sorted(hits, key=lambda item: _cache_revision(item, base), reverse=True):
                 if path not in seen:
                     seen.add(path)
                     yield path
+
+
+def _cache_revision(path, base):
+    """Numeric revision from ``<family>-<revision>/...`` for newest-first order."""
+    try:
+        token = path.relative_to(base).parts[0]
+        tail = token.rsplit('-', 1)[-1]
+        return int(tail) if tail.isdigit() else -1
+    except (ValueError, IndexError):
+        return -1
 
 
 def _candidates(name, root, system):
@@ -351,8 +405,8 @@ def _candidates(name, root, system):
         if os_id == 'macos':
             for base in ('/opt/homebrew/bin', '/usr/local/bin'):
                 yield 'system', Path(base) / program
-    if os_id == 'linux' and name == 'chrome':
-        for path in _playwright_cached_browsers():
+    if os_id in ('windows', 'macos', 'linux') and name == 'chrome':
+        for path in _playwright_cached_browsers(system, root):
             yield 'playwright-cache', path
     if windows:
         relative = {'chrome': 'Google/Chrome/Application/chrome.exe', 'edge': 'Microsoft/Edge/Application/msedge.exe',

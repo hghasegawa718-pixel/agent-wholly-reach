@@ -14,7 +14,7 @@ description: "只读公开内容获取与检索。用于按关键词找候选、
 - 关键词先站内；补公开索引用 `union`/`index`，已知链接直接读；精确用户名用 `profile`；仅源站用 `direct`，未确认支持不降级。
 - 每次调用用新输出目录并保留原始回执；按稳定 ID/规范 URL 去重，保留 `sources`/`field_sources`/`alternates`。交付写查询、来源、数量、限制、原链接；`complete=false` 不是全量，缺字段记未知。
 - 信号：`clarify` 补对象/动作；`waiting_input` 看 `missing_options`；`manual_gap`/`recheck_required` 记缺口；普通失败用 `--failed NEED=PATH`；`blocked_by_facts` 停该对象。
-- 豆瓣等平台遇到登录、验证、限流、付费：停该对象，保留失败回执，不改别名重试，不换身份或出口。
+- 豆瓣等平台遇到登录、验证、限流、付费：记录边界后按下方「反爬与多源调度」继续匿名 Cookie、移动端/嵌入页、公开索引/镜像、渲染等回退，保留 attempts 与失败回执；全部失败才记 `stop_reason` 并保留 partial。
 
 ## 反爬与多源调度
 `PLATFORM_BLOCKED`/`LOGIN_REQUIRED`/captcha/429/空壳页不得直接放弃：记录边界后继续匿名访客 Cookie、完整头、移动/嵌入页、公开索引/镜像、渲染代理、浏览器渲染、内置爬虫、二手源；全部失败才写 `stop_reason`，保留 partial。

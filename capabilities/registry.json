@@ -310,7 +310,7 @@
     },
     {
       "path": "agent_wholly_reach/cli.py",
-      "sha256": "fd014b298a2d812defeb948239f1d38bec6f15d85a6f9d211dd70d4290d2ecf4",
+      "sha256": "048f0d68264c55070eaf9df6e6b68d47db53c37e322454b82d86a1e4b300311b",
       "scope": "package",
       "role": "support",
       "purpose": "CLI entry point: one JSON line per command.",
@@ -875,7 +875,7 @@
     },
     {
       "path": "agent_wholly_reach/portable_runtime.py",
-      "sha256": "381ee5ce33525bdd9d6410e97410c7a2975879f56748238e75cd4701ec100025",
+      "sha256": "59d0433d9fa6b35237fba33c076364f5fb8304469fb5861eea086e36a634f3f2",
       "scope": "package",
       "role": "support",
       "purpose": "Resolve platform, architecture and optional tool argv offline; verify local yt-dlp hashes without starting tools.",
@@ -1903,7 +1903,7 @@
     },
     {
       "path": "scripts/access/research_agent_reach_setup.py",
-      "sha256": "4812273df0b4daf5df04dfc0d393b2d2f131cfcdd57d29f2b5be006d1e22f722",
+      "sha256": "32d0ec7284bbb401d2c0c32266bf1321723689add93c7547fe8ef3030c2caa7f",
       "scope": "access",
       "role": "review",
       "purpose": "访问或专项边界登记 · agent_reach_setup",
@@ -2835,7 +2835,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_comments.py",
-      "sha256": "501df1ba49402f727efd5b230036d78d7d78c0d1c8bac849766790f2828ac32c",
+      "sha256": "79868927c9ca22b1f164aa932352ce70014dc2ba1f39a5a579dc7251013c6a2e",
       "scope": "bilibili",
       "role": "candidate",
       "purpose": "根评论 · bilibili_comments",
@@ -4248,7 +4248,7 @@
     },
     {
       "path": "scripts/adapters/bilibili/research_bilibili_wbi_search.py",
-      "sha256": "431bf5af6db8fc7750bafef1d977ffa98bbc8a908941e6f6cd32936ce7379655",
+      "sha256": "67f7f5c322052c84a601edf29add5f8be3b20e4461cb8c68cc1c9ffac1333e32",
       "scope": "bilibili",
       "role": "review",
       "purpose": "访问或专项边界登记 · bilibili_wbi_search",
@@ -20506,7 +20506,7 @@
     },
     {
       "path": "scripts/tools/research_gate.py",
-      "sha256": "f9368e603d0e83cf3258e72646f5a2926cf93e338c6cac6d3e9491f49b8a0f9f",
+      "sha256": "7507c7eb02d1fde46a5e002c8fb9940ea43339877e96ffeeb4f8643ba0c4d491",
       "scope": "tools",
       "role": "review",
       "purpose": "访问或专项边界登记 · gate",
@@ -20761,7 +20761,7 @@
     },
     {
       "path": "scripts/tools/research_lifecycle.py",
-      "sha256": "a72bbb0ad0efc6964b4d9aae660979061427163e586e3b086a0783dbe767d820",
+      "sha256": "e2ee6b511f240dead3871fe6b240a1bf7a7bb85ab7e4dbf50cd6e3d774559548",
       "scope": "tools",
       "role": "internal",
       "purpose": "RFC-0008: single fail-closed research lifecycle, append-only events, sealed deliverables.",
@@ -20863,7 +20863,7 @@
     },
     {
       "path": "scripts/tools/research_rfc0006.py",
-      "sha256": "fa27fb0036e657a6faa8f1ac1c6a16fd69720b99003241c6232724dabf0b050f",
+      "sha256": "7605dc6e10027718f739a7086e93522ee77777ee24ab1db2f6cc7cc0f70f52fa",
       "scope": "tools",
       "role": "internal",
       "purpose": "RFC-0006: canonical red-team prompt/audit, R+1 reread chain, managed manuscript and delivery preflight.",

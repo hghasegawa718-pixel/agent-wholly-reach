@@ -139,6 +139,13 @@ def _anonymous_spi_cookie(timeout):
 
 
 def error_for(response):
+    status = response.get("http_status")
+    if status == 401:
+        return {"code": "NEED_LOGIN", "upstream_code": status, "message": str(response.get("error") or "http_401")}
+    if status in (403, 412):
+        return {"code": "PLATFORM_BLOCKED", "upstream_code": status, "message": str(response.get("error") or f"http_{status}")}
+    if status == 429:
+        return {"code": "RATE_LIMITED", "upstream_code": status, "message": str(response.get("error") or "http_429")}
     if response.get("error"):
         return {"code": "UPSTREAM_ERROR", "message": response["error"]}
     value = response.get("json")

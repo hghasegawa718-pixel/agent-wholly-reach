@@ -1050,10 +1050,17 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
                           "elapsed_ms": int((time.monotonic() - started) * 1000)})
             continue
         elapsed_ms = int((time.monotonic() - started) * 1000)
+        parse_error = None
         try:
             payload = json.loads((proc.stdout or "").strip())
         except json.JSONDecodeError:
-            tried.append({"adapter": name, "ok": False, "error": "not_json", "elapsed_ms": elapsed_ms})
+            payload, parse_error = {}, "not_json"
+        if not isinstance(payload, dict):
+            payload, parse_error = {}, "not_json"
+        if proc.returncode != 0:
+            tried.append({"adapter": name, "ok": False,
+                          "error": payload.get("stop_reason") or payload.get("error") or f"exit_{proc.returncode}",
+                          "rows": 0, "documents": 0, "elapsed_ms": elapsed_ms})
             continue
         rows, docs = [], []
         for key in ("items", "rows", "comments", "answers", "notes", "statuses"):
@@ -1062,6 +1069,39 @@ def _run_fallback_chain(platform: str, url: str, out_dir: str, timeout: int,
         for key in ("documents", "articles", "posts", "threads"):
             if isinstance(payload.get(key), list) and payload[key]:
                 docs = payload[key]; break
+        if not rows and not docs:
+            # Some adapters only print a count summary; the rows live in their
+            # receipt file (Bilibili WBI stores videos in bilibili-wbi-search-result.json).
+            for receipt_path in sorted(adapter_out.glob("*.json")):
+                try:
+                    receipt = json.loads(receipt_path.read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(receipt, dict):
+                    continue
+                for key in ("items", "rows", "comments", "answers", "notes", "statuses", "videos"):
+                    value = receipt.get(key)
+                    if not (isinstance(value, list) and value):
+                        continue
+                    if key == "videos":
+                        rows = [dict(row, kind="search_hit", source="bilibili",
+                                     id=str(row.get("bvid") or row.get("aid") or ""),
+                                     snippet=(row.get("description") or "")[:320] or None,
+                                     via="platform_fallback_chain")
+                                for row in value if isinstance(row, dict)]
+                    else:
+                        rows = value
+                    if not payload.get("stop_reason"):
+                        payload["stop_reason"] = receipt.get("stop_reason")
+                    break
+                for key in ("documents", "articles", "posts", "threads"):
+                    if isinstance(receipt.get(key), list) and receipt[key]:
+                        docs = receipt[key]; break
+                if rows or docs:
+                    break
+        if not rows and not docs and parse_error:
+            tried.append({"adapter": name, "ok": False, "error": parse_error, "elapsed_ms": elapsed_ms})
+            continue
         items.extend(rows); documents.extend(docs)
         tried.append({"adapter": name, "ok": bool(rows or docs), "rows": len(rows),
                       "documents": len(docs), "stop_reason": payload.get("stop_reason"),
@@ -3136,6 +3176,7 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
             data, _ = _read_receipt_json(pdir / "bilibili-wbi-search-result.json")
             if isinstance(data, dict):
                 stop_reason = data.get("stop_reason")
+                adapter_status = data.get("status")
                 for row in (data.get("videos") or [])[:limit]:
                     bvid = str(row.get("bvid") or row.get("aid") or "")
                     hits.append({
@@ -3152,9 +3193,14 @@ def _find_one_platform(platform: str, query: str, limit: int, city: str, order: 
                     })
                 if stop_reason == "anti_bot_voucher":
                     stop_reason = "PLATFORM_BLOCKED"
-                elif hits:
+                elif hits and adapter_status == "ok":
                     stop_reason = None
-            status = "ok" if hits else "empty"
+                if hits:
+                    status = "partial" if adapter_status == "partial" or stop_reason else "ok"
+                else:
+                    status = "error" if adapter_status == "failed" or _search_stop(stop_reason) else "empty"
+            else:
+                status = "empty"
 
     elif platform == "weibo":
         # Desktop s.weibo.com requires login; the mobile search page renders
@@ -4055,8 +4101,11 @@ def _cmd_find(args) -> int:
                                "builtin_adapters": list(_FIND_BUILTIN),
                                "measured_reachable": matrix["readable"]}})
 
-    out_dir = Path(args.out).expanduser().resolve() if getattr(args, "out", "") else Path(tempfile.mkdtemp(prefix="awr-find-"))
-    out_dir.mkdir(parents=True, exist_ok=True)
+    requested_out = Path(args.out).expanduser().resolve() if getattr(args, "out", "") else Path(tempfile.mkdtemp(prefix="awr-find-"))
+    requested_out.mkdir(parents=True, exist_ok=True)
+    # Every invocation gets its own run directory. Reusing --out must never make
+    # adapters refuse a consumed directory while this process reads an old receipt.
+    out_dir = Path(tempfile.mkdtemp(prefix="run-", dir=str(requested_out)))
 
     all_hits: list[dict] = []
     summaries: list[dict] = []

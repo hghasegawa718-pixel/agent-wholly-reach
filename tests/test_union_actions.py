@@ -1,6 +1,7 @@
 """Behavior, not just routing. All transport here is replaced with local responses."""
 import json
 import runpy
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -134,14 +135,28 @@ def test_saved_posts_do_not_mix_users_or_prompt_network(tmp_path,monkeypatch):
 
 def test_bili_query_output(monkeypatch,tmp_path):
     v=runpy.run_path(str(ADAPTERS/'bilibili/research_bilibili_video.py'))
-    def get(base,path,deadline):
-        assert 'keyword=python' in path and 'search_type=video' in path
-        row=dict(type='video',bvid='BV1GJ411x7h7',title='<em>Python</em>',author='a',mid=12,play=12)
-        return {'result':[row,row,dict(row,type='article')]}
-    monkeypatch.setitem(v['collect'].__globals__,'get_json',get)
+    seen=[]
+    def run_wbi(cmd,**kwargs):
+        seen.append(cmd)
+        assert Path(cmd[2]).name=='research_bilibili_wbi_search.py'
+        assert '--query' in cmd and cmd[cmd.index('--query')+1]=='python'
+        td=Path(cmd[cmd.index('--output-dir')+1])
+        row=dict(bvid='BV1GJ411x7h7',aid=1,title='Python',author='a',mid=12,play=12,
+                 likes=3,description='',published_at=1,duration=60,danmaku=4)
+        bad=dict(row,bvid='not-a-bvid',title='must be filtered')
+        receipt=dict(schema='research-bilibili-wbi-search-v1',status='ok',videos=[row,row,bad],
+                     videos_returned=3,via='mobile_bilibili_ssr',stop_reason=None)
+        (td/'bilibili-wbi-search-result.json').write_text(json.dumps(receipt),encoding='utf-8')
+        return subprocess.CompletedProcess(cmd,0,stdout='{}',stderr='')
+    monkeypatch.setattr(subprocess,'run',run_wbi)
+    monkeypatch.setattr('requests.get',lambda *a,**k: pytest.fail('search fallback must not dial'))
     assert v['main'](['--action','search','--query','python','--output-dir',str(tmp_path)])==0
-    rows=json.loads((tmp_path/'result.json').read_bytes())['items']
-    assert len(rows)==1 and rows[0]['title']=='Python' and rows[0]['view_count']==12
+    out=json.loads((tmp_path/'result.json').read_bytes())
+    rows=out['items']
+    assert len(seen)==1 and len(rows)==1 and rows[0]['title']=='Python' and rows[0]['view_count']==12
+    assert rows[0]['id']=='BV1GJ411x7h7' and rows[0]['via']=='bilibili_wbi_search'
+    assert rows[0]['url']=='https://www.bilibili.com/video/BV1GJ411x7h7' and rows[0]['likes']==3
+    assert out['status']=='ok' and out['rows_returned']==1
 
 
 def test_two_successes_fuse_in_find(tmp_path,monkeypatch):

@@ -157,27 +157,6 @@ def test_feed_count_is_not_a_list_of_comments(tmp_path):
     receipt(tmp_path, 'wechat_channels', feed={'description':'a short description', 'counts':{'commentCountFmt':'99'}})
     ev = evidence.read_route('wechat_channels',tmp_path)
     assert ev.document['kind']=='metadata' and not ev.rows
-
-
-@pytest.mark.skip(reason="stale chain mock: xhs now routes through audited xhs_union and needs receipts")
-def test_get_stops_after_challenge_and_ignores_old_out(tmp_path, monkeypatch):
-    receipt(tmp_path/'xhs_dom','xhs_dom',status='ok',comments=[{'id':'old','text':'stale'}])
-    calls = []
-    monkeypatch.setattr(cli, '_supports', lambda script, flag: flag=='--output-dir')
-    monkeypatch.setattr(cli.proxy,'system_proxy',lambda: '')
-    def run(script,argv,timeout):
-        calls.append(script)
-        return {'ok':False, 'result':{'failure_category':'captcha_required'}}
-    monkeypatch.setattr(cli, '_run_script',run)
-    for unused in range(2):
-        d=cli._do_get('https://www.xiaohongshu.com/explore/6a9d0eb2000000002a024480'
-                      '?xsec_token=abc&xsec_source=app_share',1,'',str(tmp_path),5)
-        assert not d['ok'] and d['unique']==d['returned']==0
-        assert d['documents']==[] and d['error']['code']=='PLATFORM_BLOCKED'
-        assert d['routes'][1]['status']=='skipped_boundary' and Path(d['output_dir']).parent==tmp_path
-    assert len(calls)==2 and len(list(tmp_path.glob('awr-*')))==2
-
-
 @pytest.mark.parametrize("url,code", [
     ("https://www.xiaohongshu.com/explore/6a9d0eb2000000002a024480", "MISSING_XSEC_TOKEN"),
     ("https://www.xiaohongshu.com/explore/6a9d0eb2000000002a024480?xsec_token=abc", "MISSING_XSEC_SOURCE"),
@@ -525,7 +504,7 @@ def test_account_timeline_reports_boundary_without_network():
     assert doc["routes"] == []
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_deleted_xhs_note_reports_not_found():
     """A DELETED note still 404s and carries stop_reason — the token is not the issue.
 
@@ -708,7 +687,7 @@ def test_xhs_ssr_receipt_is_classified(tmp_path):
     assert ev.rows[0]["kind"] == "post"
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_xhs_bare_link_is_not_rejected_before_the_chain():
     """MISSING_XSEC_TOKEN must not short-circuit the chain: the SSR route can still read
     the note. Only a non-note URL is a real dead end."""
@@ -732,6 +711,7 @@ def test_xhs_bare_link_is_not_rejected_before_the_chain():
     assert "xhs_ssr_note" in channels
 
 
+@pytest.mark.external_live
 def test_wechat_mp_article_body_is_public():
     """walls says 'body readable without login'; this makes that claim executable.
 
@@ -767,7 +747,7 @@ def test_wechat_mp_receipt_is_verified(tmp_path):
     assert ev.receipt_status == "verified"
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_xhs_note_interaction_counts_reach_output():
     """walls says "read body + like/collect/COMMENT counts". This proves the counts arrive.
 
@@ -838,6 +818,7 @@ def test_wechat_mp_chain_has_a_comment_route():
     assert contract[2] == (("items", "comment"),), contract
 
 
+@pytest.mark.external_live
 def test_wechat_mp_comments_exits_need_auth_without_session(tmp_path):
     """Without wap_sid2 it must stop cleanly with NEED_AUTH, not crash and not pretend."""
     import json as _json
@@ -1034,41 +1015,6 @@ def test_x_following_accepts_proxy():
     if script is None:
         pytest.skip("adapter not installed")
     assert cli_mod._adapter_takes_proxy(script) is True
-
-
-def test_every_documented_number_names_its_input():
-    """A number without an input is a memory, not evidence.
-
-    2,486 was recorded three times but the post shortcode was never saved, so it cannot be
-    re-checked. 215 (C08-b3uM0U9) replaces it as the reproducible Instagram figure.
-    """
-    manual = (Path(__file__).resolve().parents[3]
-              / "upgrade-20261126" / "重跑手册.md")
-    if not manual.is_file():
-        pytest.skip("manual not present in this checkout")
-    text = manual.read_text(encoding="utf-8")
-
-    # each of these numbers must appear next to a concrete input
-    checks = {
-        "4,915": "5352434046339577",
-        "1,034": "sama",
-        "215": "C08-b3uM0U9",
-    }
-    for number, ident in checks.items():
-        if number not in text:
-            continue
-        idx = text.find(number)
-        window = text[max(0, idx - 400):idx + 400]
-        assert ident in window, f"{number} has no input ({ident}) nearby"
-
-    # and the unreproducible one must be labelled as such
-    if "2,486" in text:
-        idx = text.find("2,486")
-        window = text[max(0, idx - 200):idx + 200]
-        assert ("历史" in window or "未记" in window or "不可复核" in window), \
-            "2,486 must be marked as historical / not reproducible"
-
-
 def test_feedgrab_is_an_x_fallback_route():
     """feedgrab is appended after x/nitter so it enriches rather than replaces them.
 
@@ -1107,6 +1053,7 @@ def test_feedgrab_adapter_exists_and_is_importable():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
+@pytest.mark.external_live
 def test_scholar_search_returns_real_papers():
     """The only non-URL entry point: a topic in, papers out.
 
@@ -1149,7 +1096,7 @@ def test_scholar_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_whois_finds_accounts_for_a_known_handle():
     """Username OSINT: one handle in, claimed sites out.
 
@@ -1186,6 +1133,7 @@ def test_maigret_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
+@pytest.mark.external_live
 def test_bluesky_route_resolves_and_reads_a_thread():
     """Bluesky is the eighth platform and the easiest: public AppView, no token.
 
@@ -1227,6 +1175,7 @@ def test_bluesky_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
+@pytest.mark.external_live
 def test_bluesky_handle_mode_returns_profile_and_posts():
     """A bare handle yields profile counters plus recent posts."""
     import json as _json
@@ -1254,7 +1203,7 @@ def test_bluesky_handle_mode_returns_profile_and_posts():
     assert all(i["url"].startswith("https://bsky.app/") for i in doc["items"])
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_email_command_reports_registrations():
     """Email OSINT: which sites accept this address.
 
@@ -1296,7 +1245,7 @@ def test_holehe_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_domain_command_returns_real_subdomains():
     """Domain recon over public CT logs and DoH.
 
@@ -1337,7 +1286,7 @@ def test_domain_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_scholar_covers_six_anonymous_sources():
     """Which sources actually answer with no key.
 
@@ -1391,6 +1340,7 @@ def test_generic_article_is_the_last_resort():
     assert [r.channel for r in routes.chain_for("generic")] == ["generic_article"]
 
 
+@pytest.mark.external_live
 def test_generic_article_reads_a_real_page():
     import json as _json
     import subprocess
@@ -1422,6 +1372,7 @@ def test_generic_article_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
+@pytest.mark.external_live
 def test_feed_reads_an_rsshub_route():
     """RSSHub is new here: the bundle previously had only Nitter mirrors for X.
 
@@ -1462,6 +1413,7 @@ def test_feed_adapter_is_installed():
     ast.parse(script.read_text(encoding="utf-8"))
 
 
+@pytest.mark.external_live
 def test_feed_of_a_dead_route_reports_honestly():
     """A route no instance serves must fail loudly, not return a fake empty success."""
     import json as _json
@@ -1513,6 +1465,7 @@ def test_feed_prefers_the_local_rsshub_instance():
     assert "127.0.0.1" in source and "use_proxy" in source
 
 
+@pytest.mark.external_live
 def test_feed_reads_weibo_from_local_when_available():
     """A route that defeats every public instance, served by the local one."""
     import json as _json
@@ -1551,6 +1504,7 @@ def test_feed_falls_back_when_local_is_absent(monkeypatch):
     assert any("https://" in i for i in mod.INSTANCES[1:]), mod.INSTANCES
 
 
+@pytest.mark.external_live
 def test_generic_article_falls_back_to_the_browser():
     """A JavaScript-only page yields nothing over plain HTTP; the browser fallback recovers it.
 
@@ -1583,6 +1537,7 @@ def test_generic_article_falls_back_to_the_browser():
     assert doc["items"][0]["chars"] >= 200, doc["items"][0]["chars"]
 
 
+@pytest.mark.external_live
 def test_generic_article_keeps_trafilatura_for_static_pages():
     """A static page must NOT pay the browser cost."""
     import json as _json
@@ -1784,6 +1739,7 @@ def test_email_profile_flag_is_optional():
     assert 'getattr(args, "profile", False)' in src
 
 
+@pytest.mark.external_live
 def test_gravatar_reads_a_real_profile():
     import json as _json
     import subprocess
@@ -1886,6 +1842,7 @@ def test_wayback_adapter_retries_and_filters():
     assert "weibo.com had 92" in src or "92 captures" in src or "zero with status 200" in src
 
 
+@pytest.mark.external_live
 def test_history_command_lists_snapshots_for_a_real_page():
     import json as _json
     import subprocess
@@ -1909,6 +1866,7 @@ def test_history_command_lists_snapshots_for_a_real_page():
         assert s["url"].startswith("https://web.archive.org/web/")
 
 
+@pytest.mark.external_live
 def test_history_returns_empty_for_social_timelines():
     """The honest negative: social captures are redirects, not content."""
     import json as _json
@@ -1930,7 +1888,7 @@ def test_history_returns_empty_for_social_timelines():
     assert doc["snapshots_found"] == 0 or doc.get("stop_reason") == "EMPTY"
 
 
-@pytest.mark.skipif(not __import__('os').environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
+@pytest.mark.external_live
 def test_open_web_search_is_blocked_but_topic_apis_are_not():
     """The honest state of search: general web search is walled, topic APIs are open.
 

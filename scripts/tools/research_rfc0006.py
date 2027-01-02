@@ -39,7 +39,19 @@ def reread_chain(task_dir: Path, rounds: list[str] | None = None) -> dict:
     if rounds is None:
         rounds=sorted({m.group(1) for p in task.glob("red-team-audit-r*.json") if (m:=re.search(r"r(\d+)\.json$",p.name))}, key=lambda x:int(x))
     if not rounds: rounds=["0"]
-    have={int(m.group(1)) for p in (task/"receipts").glob("reread-r*.json") if (m:=re.search(r"r(\d+)\.json$",p.name))}
+    import research_gate as gate
+    have=set()
+    found=[]
+    for p in (task/"receipts").glob("reread-r*.json"):
+        m=re.search(r"r(\d+)\.json$",p.name)
+        if m:
+            found.append((int(m.group(1)),p))
+    for n,p in sorted(found):
+        check=gate.check_reread_for_round(p,f"R{n}")
+        if check["ok"]:
+            have.add(n)
+        else:
+            errors.append(f"REREAD_RECEIPT_INVALID:R{n}:{','.join(check['errors'])}")
     if 0 not in have: errors.append("REREAD_R0_MISSING")
     for r in rounds:
         nxt=int(r)+1

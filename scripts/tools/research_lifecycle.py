@@ -74,8 +74,21 @@ def record_reviewer(task: Path, round_id: str, audit: Path, session_id: str, pro
 
 def record_reread(task: Path, round_id: str, receipt: Path) -> dict:
     if not receipt.is_file(): return {"ok":False,"errors":["REREAD_RECEIPT_MISSING"]}
+    check = _reread_check(receipt, round_id)
+    if not check["ok"]:
+        return {"ok":False,"errors":check["errors"]}
     ev={"event":"reread","round":round_id,"receipt":str(receipt.resolve()),"receipt_sha256":sha(receipt),"time":_now()}
     _append(task,ev); return {"ok":True,"errors":[],"event":ev}
+
+
+def _reread_check(receipt: Path, round_id) -> dict:
+    """Validate reread content through the single gate implementation."""
+    try:
+        import research_gate as gate
+        return gate.check_reread_for_round(Path(receipt), round_id)
+    except Exception as exc:  # fail closed: a missing validator cannot approve a receipt
+        return {"ok":False,"errors":[f"REREAD_VALIDATOR_UNAVAILABLE:{type(exc).__name__}"]}
+
 
 def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
     task = Path(task_dir).resolve()
@@ -109,12 +122,18 @@ def verify(task_dir: Path, sessions_dir: Path | None=None) -> dict:
     rereads={e.get("round") for e in evs if e.get("event")=="reread"}
     for e in evs:
         if e['event'] == 'reread':
+            label = str(e.get('round') or '?')
             try:
                 receipt = Path(e['receipt']).resolve(strict=True)
                 if not receipt.is_relative_to(task) or sha(receipt) != e['receipt_sha256']:
-                    errors.append('REREAD_RECEIPT_CHANGED:' + e['round'])
+                    errors.append('REREAD_RECEIPT_CHANGED:' + label)
+                    continue
             except (KeyError, OSError, TypeError, ValueError, RuntimeError):
-                errors.append('REREAD_RECEIPT_INVALID:' + e['round'])
+                errors.append('REREAD_RECEIPT_INVALID:' + label)
+                continue
+            check = _reread_check(receipt, label)
+            if not check["ok"]:
+                errors.append('REREAD_RECEIPT_INVALID:' + label + ':' + ','.join(check["errors"]))
     if not audits: errors.append("AUDIT_MISSING")
     final=None
     for p in audits:

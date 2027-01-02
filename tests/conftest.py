@@ -26,3 +26,24 @@ _paths_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_paths_mod)
 sys.modules["_paths"] = _paths_mod
 builtins._paths = _paths_mod
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "external_integration(env): opt-in live network or native tool test")
+    config.addinivalue_line("markers", "external_live: real public-network integration test")
+
+
+def pytest_collection_modifyitems(config, items):
+    """Keep external live/native probes out of the default offline suite."""
+    selected, deselected = [], []
+    for item in items:
+        skip = False
+        for mark in item.iter_markers(name="external_integration"):
+            env = mark.args[0] if mark.args else ""
+            if not env or not os.environ.get(env):
+                skip = True
+        if item.get_closest_marker("external_live") and not os.environ.get("AWR_TEST_LIVE_NETWORK"):
+            skip = True
+        (deselected if skip else selected).append(item)
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+        items[:] = selected

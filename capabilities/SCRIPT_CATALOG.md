@@ -174,7 +174,7 @@
 - **Dependencies**：`scripts/runtime/research_public_json.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return BAD_INPUT; do not guess identifiers.；boundary: Record boundary and stop; do not switch identity, credentials or bypass.；runtime: Record typed runtime failure; do not infer empty.；empty: Keep bounded empty window and stop reason.；partial: Keep partial count and complete=false.；not_applicable: Do not invoke when an existing native adapter satisfies the need.
-- **验收 / history**：核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。；`not_tested`；SHA-256 `4b9eef983c2e7a02c1affe11212f254528168eebf3f9acfc63549cae615daec5`。
+- **验收 / history**：核对对象 ID、内容类型、停止原因和时间；公开索引仅提供候选，描述不是视频，字幕须有实际文字；窗口非全量。；`not_tested`；SHA-256 `0e3f08e3c5124a36afc3448bc055058e37fab3bc50b8fcb9b00826146bf7fc74`。
 
 ### `scripts/adapters/bilibili/research_bilibili_dynamic_reply_tree.py`
 
@@ -196,7 +196,7 @@
 - **Dependencies**：`scripts/adapters/bilibili/research_bilibili_wbi_core.py`；exclusive group：`无`
 - **Exclude facts**：`access-denied,captcha,http-401,http-403,http-429,login-required,paywall,rate-limited`；local_only：`false
 - **Failure branches**：input: Return waiting_input with the exact missing mode inputs; acquire none implicitly.；boundary: Record boundary and stop this route; do not retry under another identity.；runtime: Record exception and runtime/version; do not infer an empty result.；empty: Return empty with the searched window and stop reason; do not claim zero beyond that window.；partial: Return partial with count, cursor/window and stop reason; keep dependent tasks blocked unless partial is explicitly accepted.；not_applicable: Do not invoke this candidate; retain the exact unsupported requirement as a gap.
-- **验收 / history**：核对视频 ID 与根评论 ID、分页和截断。；`historical_only`；SHA-256 `501df1ba49402f727efd5b230036d78d7d78c0d1c8bac849766790f2828ac32c`。
+- **验收 / history**：核对视频 ID 与根评论 ID、分页和截断。；`historical_only`；SHA-256 `79868927c9ca22b1f164aa932352ce70014dc2ba1f39a5a579dc7251013c6a2e`。
 
 ### `scripts/adapters/bilibili/research_bilibili_dynamic_comments.py`
 
@@ -2455,7 +2455,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `bd45c3801119f36503f0bd96db6963a42a28f2607a08f1581e157d1c025c8940`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `67f7f5c322052c84a601edf29add5f8be3b20e4461cb8c68cc1c9ffac1333e32`。
 
 ### `scripts/adapters/bilibili/research_bilibili_wbi_typed_comments.py`
 
@@ -2796,7 +2796,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `4812273df0b4daf5df04dfc0d393b2d2f131cfcdd57d29f2b5be006d1e22f722`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`historical_only`；SHA-256 `32d0ec7284bbb401d2c0c32266bf1321723689add93c7547fe8ef3030c2caa7f`。
 
 ### `scripts/access/research_authorized_browser.py`
 
@@ -2895,7 +2895,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Use only to explain a matching need and scope.；boundary: Boundary remains closed; preserve it as the terminal outcome.；runtime: Report the unverified route as a gap.；empty: Do not infer absence from no hit.；partial: Keep advertised and actually observed coverage distinct.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`not_tested`；SHA-256 `59f308a0350df378c3c810648eb0f217b47cc6a4d35689cbeaf194c9b1d075db`。
+- **验收 / history**：未核实或涉及访问边界；保留缺口，不自动运行。；`not_tested`；SHA-256 `7507c7eb02d1fde46a5e002c8fb9940ea43339877e96ffeeb4f8643ba0c4d491`。
 
 ### `scripts/tools/research_gateway.py`
 
@@ -3625,7 +3625,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `fea3d3d0149ba45e270606ea940a88fd0549d27ad337d14e414889ab0551fd90`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `a3083e5365153325b2a619ae4695e1efb6b41a9387724f3a745f590305cf09b9`。
 
 ### `agent_wholly_reach/channels.py`
 
@@ -3647,7 +3647,7 @@
 - **Dependencies**：`agent_wholly_reach/portable_runtime.py`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `f32384d80443b565540a662adceba77e2d305365b97add4872d153a29d2a8651`。
+- **验收 / history**：由父入口的合同测试核对；不提供独立业务证据。；`not_tested`；SHA-256 `048f0d68264c55070eaf9df6e6b68d47db53c37e322454b82d86a1e4b300311b`。
 
 ### `agent_wholly_reach/doctor.py`
 
@@ -3801,7 +3801,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Parent reports the missing dependency.；boundary: Propagate the parent boundary without independent retry.；runtime: Propagate a typed error to the parent; emit no source receipt.；empty: Return the parent-defined empty value with no evidence claim.；partial: Mark the parent result incomplete; do not upgrade its status.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：Check portable runtime tests and host diagnostics. Discovery alone is not execution.；`not_tested`；SHA-256 `381ee5ce33525bdd9d6410e97410c7a2975879f56748238e75cd4701ec100025`。
+- **验收 / history**：Check portable runtime tests and host diagnostics. Discovery alone is not execution.；`not_tested`；SHA-256 `59d0433d9fa6b35237fba33c076364f5fb8304469fb5861eea086e36a634f3f2`。
 
 ### `scripts/adapters/_special_cli.py`
 
@@ -4254,7 +4254,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：核对版本、输入输出绑定及阶段回执；不单独判定研究通过。；`not_tested`；SHA-256 `a72bbb0ad0efc6964b4d9aae660979061427163e586e3b086a0783dbe767d820`。
+- **验收 / history**：核对版本、输入输出绑定及阶段回执；不单独判定研究通过。；`not_tested`；SHA-256 `e2ee6b511f240dead3871fe6b240a1bf7a7bb85ab7e4dbf50cd6e3d774559548`。
 
 ### `scripts/tools/research_rfc0005.py`
 
@@ -4276,7 +4276,7 @@
 - **Dependencies**：`无本地脚本依赖`；exclusive group：`无`
 - **Exclude facts**：`无专属排除；通用边界仍作用于联网卡`；local_only：`true
 - **Failure branches**：input: Controller blocks this stage and reports missing prerequisites.；boundary: Preserve the failed stage and stop dependent controller stages.；runtime: Fail the owning stage with exit code and typed error; no success receipt.；empty: Report no stage output; do not advance the lifecycle.；partial: Preserve partial artifacts and leave the stage uncommitted.；not_applicable: This role is not an independent business candidate; keep it in its parent, diagnostic, review or maintenance flow.
-- **验收 / history**：核对版本、输入输出绑定及阶段回执；不单独判定研究通过。；`not_tested`；SHA-256 `fa27fb0036e657a6faa8f1ac1c6a16fd69720b99003241c6232724dabf0b050f`。
+- **验收 / history**：核对版本、输入输出绑定及阶段回执；不单独判定研究通过。；`not_tested`；SHA-256 `7605dc6e10027718f739a7086e93522ee77777ee24ab1db2f6cc7cc0f70f52fa`。
 
 ## maintenance（6）
 

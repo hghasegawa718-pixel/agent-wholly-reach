@@ -10,8 +10,9 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def call(run,*args):
-    env={k:v for k,v in os.environ.items() if k.upper() in ('PATH','SYSTEMROOT','WINDIR','TEMP','TMP','COMSPEC','SYSTEMDRIVE')}
+    env={k:v for k,v in os.environ.items() if k.upper() in ('PATH','SYSTEMROOT','WINDIR','TEMP','TMP','COMSPEC','SYSTEMDRIVE','PROCESSOR_ARCHITECTURE','PROCESSOR_ARCHITEW6432')}
     env.update(HOME=str(run),USERPROFILE=str(run),APPDATA=str(run),LOCALAPPDATA=str(run),PYTHONUTF8='1',AWR_BYPASS='0',AWR_NO_ESCALATE='1',AWR_NO_SIGN_REPLAY='1')
+    env['AWR_PREFLIGHT_SELFTEST']='1'
     result=subprocess.run([sys.executable,'-B',str(ROOT/'awr.py'),'analyze',*map(str,args)],cwd=run,capture_output=True,env=env,timeout=40)
     doc=json.loads(result.stdout)
     assert result.returncode==(0 if doc['ok'] else 2),result.stderr

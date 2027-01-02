@@ -222,16 +222,38 @@ def test_search_items_carry_snippet():
     assert 'a:summary' in s and 'abstract' in s
 
 
-@pytest.mark.skipif(not os.environ.get('AWR_TEST_LIVE_NETWORK'), reason='live network evidence; opt in with AWR_TEST_LIVE_NETWORK=1')
-def test_search_no_snippet_flag():
-    """--no-snippet drops the abstract preview for token economy."""
+def test_search_no_snippet_flag(tmp_path, monkeypatch, capsys):
+    """--no-snippet drops the abstract preview without contacting any provider."""
     import json
-    import subprocess
-    env = _cli_env(AWR_NO_CACHE="1")
-    p = subprocess.run([*_cli_cmd(), "search", "machine learning", "--limit", "2",
-                        "--no-snippet"], capture_output=True, timeout=120, env=env)
-    j = json.loads(p.stdout.decode("utf-8"))
-    assert j["items"] and all("snippet" not in it for it in j["items"])
+    from agent_wholly_reach import cli
+    receipt = {"items": [{"id": "fixture-1", "source": "local", "title": "Fixture",
+                          "authors": ["A"], "abstract": "private abstract", "url": "https://example.invalid/1"}],
+               "sources_tried": [{"source": "local", "rows": 1}], "stop_reason": "OK"}
+    def fake_spawn(cmd, env, timeout):
+        out = Path(cmd[cmd.index("--output-dir") + 1]); out.mkdir(parents=True, exist_ok=True)
+        (out / "scholar-search-result.json").write_text(json.dumps(receipt), encoding="utf-8")
+        return 0, "", "", False
+    monkeypatch.setattr(cli, "_spawn", fake_spawn)
+    made = []
+    def fake_mkdtemp(*args, **kwargs):
+        folder = tmp_path / f"search-out-{len(made)}"
+        folder.mkdir()
+        made.append(folder)
+        return str(folder)
+    monkeypatch.setattr(cli.tempfile, "mkdtemp", fake_mkdtemp)
+    code = cli.main(["search", "machine learning", "--limit", "2", "--no-snippet", "--no-cache"])
+    from io import StringIO
+    from contextlib import redirect_stdout
+    # cli.emit prints to stdout; parse the synthetic result our fake child produced.
+    out = capsys.readouterr().out
+    # emit may have been called already; for direct-call path, rerun with captured stdout.
+    if not out.strip():
+        buf = StringIO()
+        with redirect_stdout(buf): code = cli.main(["search", "machine learning", "--limit", "2", "--no-snippet", "--no-cache"])
+        out = buf.getvalue()
+    doc = json.loads(out)
+    assert code == 0 and doc["items"] and all("snippet" not in it for it in doc["items"])
+    assert made and all(p.is_relative_to(tmp_path) for p in made)
 
 
 def test_complete_boundedness_on_all_envelopes():

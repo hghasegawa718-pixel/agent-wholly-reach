@@ -43,8 +43,8 @@ def test_shared_adapters_are_identical_in_both_roots():
     awr = AWR_ROOT / "scripts"
     if not DRL_ROOT.is_dir() or not awr.is_dir():
         pytest.skip("one of the script roots is absent in this environment")
-    drl_files = {p.name: p for p in DRL_ROOT.glob("*.py")}
-    awr_files = {p.name: p for p in awr.glob("*.py")}
+    drl_files = {p.relative_to(DRL_ROOT).as_posix(): p for p in DRL_ROOT.rglob("*.py")}
+    awr_files = {p.relative_to(awr).as_posix(): p for p in awr.rglob("*.py")}
     shared = sorted(set(drl_files) & set(awr_files))
     assert shared, "no shared adapters found; the roots look wrong"
     divergent = [name for name in shared if _digest(drl_files[name]) != _digest(awr_files[name])]
@@ -65,4 +65,3 @@ def test_fixed_caps_present_in_both_roots():
         yt = _paths.find_script(root, "research_youtube_comments_api.py").read_text(encoding="utf-8")
         assert "pages_at_start" in yt, f"{root}: youtube budget fix missing"
         assert "len(self.pages) < pages" not in yt, f"{root}: accumulating budget is back"
-

@@ -121,23 +121,43 @@ def mobile_ssr_search(query, limit, timeout):
     """Read public m.bilibili.com/search SSR __INITIAL_STATE__ (no login/signature)."""
     import requests as _rq
     url = "https://m.bilibili.com/search?" + urlencode({"keyword": query})
-    resp = _rq.get(url, timeout=min(max(int(timeout), 8), 40), headers={
-        "User-Agent": ("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
-                       "(KHTML, like Gecko) Chrome/146.0 Mobile Safari/537.36"),
-        "Accept-Language": "zh-CN,zh;q=0.9",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    })
-    meta = {"url": url, "http_status": resp.status_code, "bytes": len(resp.content or b""),
+    meta = {"url": url, "http_status": None, "bytes": 0,
             "route": "mobile_bilibili_ssr", "rows": 0}
+    try:
+        resp = _rq.get(url, timeout=min(max(int(timeout), 8), 40), headers={
+            "User-Agent": ("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+                           "(KHTML, like Gecko) Chrome/146.0 Mobile Safari/537.36"),
+            "Accept-Language": "zh-CN,zh;q=0.9",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        })
+    except Exception as exc:  # requests.RequestException, OSError: last fallback must still write a receipt
+        meta["error"] = f"transport:{type(exc).__name__}"
+        meta["error_type"] = type(exc).__name__
+        return [], meta
+    body = getattr(resp, "content", None)
+    if body is None:
+        body = (getattr(resp, "text", "") or "").encode("utf-8")
+    meta["http_status"] = resp.status_code
+    meta["bytes"] = len(body)
     if resp.status_code != 200:
         return [], meta
-    m = re.search(r"__INITIAL_STATE__\s*=\s*(\{.*?\})\s*;", resp.text or "", re.S)
-    if not m:
+    page = resp.text or ""
+    marker = re.search(r"__INITIAL_STATE__\s*=\s*", page)
+    if not marker:
+        meta["error"] = "initial_state_missing"
+        return [], meta
+    start = page.find("{", marker.end())
+    if start < 0:
         meta["error"] = "initial_state_missing"
         return [], meta
     try:
-        data = json.loads(m.group(1))
-    except Exception:
+        # raw_decode follows JSON syntax instead of regex: a literal "};" inside a
+        # title/description string must not terminate the state object early.
+        data, _end = json.JSONDecoder().raw_decode(page, start)
+    except (ValueError, RecursionError):
+        meta["error"] = "initial_state_invalid_json"
+        return [], meta
+    if not isinstance(data, dict):
         meta["error"] = "initial_state_invalid_json"
         return [], meta
     raw = (((data.get("search") or {}).get("searchAllResult") or {}).get("totalrank") or {}).get("result") or []
@@ -176,6 +196,8 @@ def run(args: argparse.Namespace) -> int:
     by_id: dict[str, dict] = {}
     pages_log = []
     hints = []
+    terminal_stop = None
+    saw_voucher = False
     for order in args.orders:
         for page in range(1, args.pages + 1):
             params = {"search_type": "video", "keyword": args.query, "page": page,
@@ -187,13 +209,21 @@ def run(args: argparse.Namespace) -> int:
             payload = response.get("json") or {}
             data = payload.get("data") or {}
             rows = data.get("result") or []
+            primary_payload, primary_data = payload, data
+            primary_challenged = bool(data.get("v_voucher"))
+            primary_error = failure
+            if primary_error is None and primary_challenged:
+                primary_error = {"code": "ANTI_BOT_VOUCHER",
+                                 "message": "primary endpoint returned v_voucher instead of results"}
             entry_fallback = False
-            if not rows and ((failure and failure.get("code") in ("PLATFORM_BLOCKED", "ANTI_BOT_VOUCHER")) or data.get("v_voucher")):
+            fallback_error = None
+            if not rows and ((failure and failure.get("code") in ("PLATFORM_BLOCKED", "ANTI_BOT_VOUCHER")) or primary_challenged):
                 alt_params = {"keyword": args.query, "page": page,
                               "page_size": args.page_size, "order": order}
                 alt_url = ENDPOINT_ALL + "?" + urlencode(wbi_sign(alt_params, mixin))
                 alt = _search_get(alt_url, args.timeout, args.query, cookie)
-                if error_for(alt) is None:
+                fallback_error = error_for(alt)
+                if fallback_error is None:
                     response, failure, payload = alt, None, alt.get("json") or {}
                     data = payload.get("data") or {}
                     rows = _rows_from_all(data)
@@ -203,17 +233,31 @@ def run(args: argparse.Namespace) -> int:
             raw_path.write_bytes(raw)
             entry = {"order": order, "page": page, "http_status": response.get("http_status"),
                      "bytes": len(raw), "sha256": file_sha256(raw_path), "error": failure,
-                     "fallback_all_v2": entry_fallback}
+                     "fallback_all_v2": entry_fallback,
+                     "primary_error": primary_error,
+                     "primary_api_code": primary_payload.get("code"),
+                     "primary_v_voucher": primary_challenged,
+                     "fallback_error": fallback_error}
+            if entry_fallback:
+                primary_raw = json.dumps(primary_payload, ensure_ascii=False).encode("utf-8")
+                primary_path = out / f"bili-search-{order}-page-{page}-primary.json"
+                primary_path.write_bytes(primary_raw)
+                entry["primary_sha256"] = file_sha256(primary_path)
+                entry["primary_bytes"] = len(primary_raw)
             hint = data.get("numResults")
             if isinstance(hint, int):
                 hints.append(hint)
-            challenged = bool(data.get("v_voucher"))
+            final_challenged = bool(data.get("v_voucher"))
+            challenged = bool(primary_challenged or final_challenged or
+                              (isinstance(primary_error, dict) and primary_error.get("code") == "ANTI_BOT_VOUCHER"))
+            if challenged:
+                saw_voucher = True
             entry.update({"api_code": payload.get("code"), "rows": len(rows),
                           "num_pages": data.get("numPages"), "num_results": hint,
                           "anti_bot_challenge": challenged,
                           "challenge_type": "site_voucher" if challenged else None})
             pages_log.append(entry)
-            if challenged:
+            if final_challenged:
                 challenge = {"code": "ANTI_BOT_VOUCHER",
                              "message": "The site returned a voucher challenge instead of results; stop this run."}
                 if failure is None:
@@ -222,6 +266,9 @@ def run(args: argparse.Namespace) -> int:
                     failure = {**failure, "anti_bot_challenge": challenge}
                 entry["error"] = failure
             if failure or payload.get("code") != 0 or not rows:
+                if failure:
+                    code = str(failure.get("code") or "UPSTREAM_ERROR")
+                    terminal_stop = "anti_bot_voucher" if code == "ANTI_BOT_VOUCHER" else code
                 break
             for row in rows:
                 if not isinstance(row, dict):
@@ -241,6 +288,7 @@ def run(args: argparse.Namespace) -> int:
             time.sleep(0.25)
     # Last stable fallback: the public mobile search page ships SSR __INITIAL_STATE__.
     ssr_meta = None
+    had_wbi_rows = bool(by_id)
     if not by_id:
         ssr_rows, ssr_meta = mobile_ssr_search(args.query, args.page_size, args.timeout)
         for node in ssr_rows:
@@ -251,13 +299,35 @@ def run(args: argparse.Namespace) -> int:
         pages_log.append(ssr_meta)
     # Preserve Bilibili's own relevance/order ranking rather than sorting alphabetically by bvid.
     nodes = list(by_id.values())
+    recovered_by_ssr = (not had_wbi_rows) and bool(ssr_meta and ssr_meta.get("rows"))
+    effective_terminal = None if recovered_by_ssr else terminal_stop
+    if nodes:
+        status = "partial" if effective_terminal else "ok"
+    else:
+        status = "failed"
+    ssr_transport = bool(ssr_meta and str(ssr_meta.get("error") or "").startswith("transport:"))
+    if not nodes and ssr_transport:
+        stop_reason = "mobile_ssr_upstream_error"
+    elif effective_terminal:
+        stop_reason = effective_terminal
+    elif nodes:
+        stop_reason = None
+    elif saw_voucher:
+        stop_reason = "anti_bot_voucher"
+    else:
+        stop_reason = "no_results"
+    receipt_error = None
+    if status == "failed":
+        receipt_error = {"code": stop_reason}
+        if ssr_meta and ssr_meta.get("error_type"):
+            receipt_error.update(type=ssr_meta.get("error_type"), message=ssr_meta.get("error"))
     result = {
-        "schema": SCHEMA, "retrieved_at": utc_now(), "status": "ok" if nodes else "failed",
+        "schema": SCHEMA, "retrieved_at": utc_now(), "status": status,
+        "error": receipt_error,
         "query": args.query, "route": ENDPOINT, "orders": list(args.orders),
         "pages": pages_log, "videos": nodes, "videos_returned": len(nodes),
         "num_results_hint": max(hints) if hints else None,
-        "stop_reason": None if nodes and ssr_meta else ("anti_bot_voucher" if any(x.get("anti_bot_challenge") for x in pages_log)
-                       else ("cursor_window_end" if pages_log else "not_started")),
+        "stop_reason": stop_reason,
         "via": "mobile_bilibili_ssr" if ssr_meta and ssr_meta.get("rows") else "wbi_api",
         "authentication": "anonymous_bilibili_nav_keys", "cookie_values_persisted": False,
         "complete": False,
@@ -271,7 +341,7 @@ def run(args: argparse.Namespace) -> int:
     marker.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"schema": SCHEMA, "status": result["status"], "query": args.query,
         "videos_returned": len(nodes), "num_results_hint": result["num_results_hint"],
-        "pages": len(pages_log), "complete": False}))
+        "pages": len(pages_log), "stop_reason": stop_reason, "complete": False}))
     return 0 if nodes else 2
 
 
@@ -291,6 +361,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-
