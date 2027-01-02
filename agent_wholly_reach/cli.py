@@ -1276,7 +1276,9 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
                 if isinstance(signal, dict):
                     reason = signal.get('stop_reason') or signal.get('http_status') or signal.get('error')
                     if _search_stop(reason):
-                        terminal_boundary = route_boundary = str(reason) if not isinstance(reason, dict) else 'PLATFORM_BLOCKED'
+                        # A wall on one anonymous route is a boundary signal, not
+                        # a reason to skip the remaining independent routes.
+                        route_boundary = str(reason) if not isinstance(reason, dict) else 'PLATFORM_BLOCKED'
                         break
         audited = route.channel in evidence.CONTRACTS
         record = evidence.read_route(route.channel, route_dir) if audited else None
@@ -1664,7 +1666,7 @@ def _do_get(url: str, max_items: int, proxy_url: str, out_dir: str, timeout: int
     # archive comment API and still returns comments, but for zhihu the router knows
     # zhihu_question_answer_corpus, which the host table (-> zhihu_answer_comments) does not.
     _router_extra: dict = {}
-    if not documents and not terminal_boundary and not target:
+    if not documents and not target:
         try:
             from . import url_router as _router
             if _router.adapters_for(url):
