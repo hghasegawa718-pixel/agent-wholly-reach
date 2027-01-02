@@ -119,6 +119,25 @@ def _section(text: str, start: str, *, level: int = 2) -> str:
     return "\n".join(lines[start_idx:end_idx]).strip() + "\n"
 
 
+# Reread receipts must survive SKILL.md rewrites. Older releases used the two
+# headings below; current releases group the same obligations under 硬性流程 and
+# 反爬与多源调度. Try legacy headings first for receipt compatibility.
+REREAD_SECTION_CANDIDATES = {
+    "workflow": (("## 每轮执行流程与分支处置", 2), ("## 硬性流程", 2), ("## 回合约束", 2)),
+    "douban_ip": (("### 重点情况：豆瓣 IP 风控", 3), ("## 反爬与多源调度", 2), ("## 运行时与视频", 2)),
+}
+
+
+def _resolve_reread_section(text: str, key: str):
+    for start, level in REREAD_SECTION_CANDIDATES[key]:
+        try:
+            return start, level, _section(text, start, level=level)
+        except ValueError:
+            continue
+    tried = ", ".join(start for start, _ in REREAD_SECTION_CANDIDATES[key])
+    raise ValueError(f"SKILL section missing: {key} (tried: {tried})")
+
+
 # ---------------------------------------------------------------------------
 # P0.1 Reread receipt
 # ---------------------------------------------------------------------------
@@ -134,14 +153,12 @@ def make_reread_receipt(skill_path: Path = DEFAULT_SKILL,
     """
     skill_bytes = skill_path.read_bytes()
     skill_text = skill_bytes.decode("utf-8-sig")
-    workflow = _section(skill_text, "## 每轮执行流程与分支处置", level=2)
-    douban = _section(skill_text, "### 重点情况：豆瓣 IP 风控", level=3)
-    sections = {
-        "workflow": {"heading": "每轮执行流程与分支处置", "bytes": len(workflow.encode("utf-8")),
-                     "sha256": sha256_bytes(workflow.encode("utf-8"))},
-        "douban_ip": {"heading": "重点情况：豆瓣 IP 风控", "bytes": len(douban.encode("utf-8")),
-                      "sha256": sha256_bytes(douban.encode("utf-8"))},
-    }
+    sections = {}
+    for key in REREAD_SECTION_CANDIDATES:
+        start, _level, body = _resolve_reread_section(skill_text, key)
+        raw = body.encode("utf-8")
+        sections[key] = {"heading": start.lstrip("# ").strip(), "bytes": len(raw),
+                         "sha256": sha256_bytes(raw)}
     receipt = {
         "schema": SCHEMA_READ,
         "round": str(round_id),
@@ -177,9 +194,8 @@ def check_reread_receipt(receipt_path: Path, skill_path: Path = DEFAULT_SKILL) -
         errors.append("REREAD_STALE_SKILL_HASH")
     text = skill_path.read_text(encoding="utf-8-sig")
     try:
-        for key, start, level in (("workflow", "## 每轮执行流程与分支处置", 2),
-                                  ("douban_ip", "### 重点情况：豆瓣 IP 风控", 3)):
-            sec = _section(text, start, level=level)
+        for key in REREAD_SECTION_CANDIDATES:
+            _start, _level, sec = _resolve_reread_section(text, key)
             expected = sha256_bytes(sec.encode("utf-8"))
             if (r.get("sections") or {}).get(key, {}).get("sha256") != expected:
                 errors.append(f"REREAD_SECTION_HASH_MISMATCH:{key}")
